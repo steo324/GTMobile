@@ -24,8 +24,8 @@ namespace GT
         /// <summary>Groesster sinnvoller Einschlag: Kurvenradius am Griplimit plus Schraeglauf der Reifen.</summary>
         public float UsefulSteerDeg(float v)
         {
-            float a = 1.65f * (9.81f + downforce * v * v / mass);
-            float kin = Mathf.Atan(2.46f * a / Mathf.Max(25f, v * v)) * Mathf.Rad2Deg;
+            float a = 1.65f * gripScale * (9.81f + downforce * v * v / mass);
+            float kin = Mathf.Atan(wheelbase * a / Mathf.Max(25f, v * v)) * Mathf.Rad2Deg;
             return Mathf.Min(maxSteerDeg, kin + 6.3f);
         }
 

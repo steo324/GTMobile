@@ -17,7 +17,7 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - Android: `sh Tools/build_android.sh` → `Builds/Android/GTMobile.apk` (IL2CPP, ARM64, Android 8+).
   Braucht im Unity Hub das Modul "Android Build Support" mit OpenJDK und Android SDK & NDK.
   Aufs Handy: APK kopieren und installieren (Installation aus unbekannten Quellen erlauben) oder `adb install -r`.
-- Selbsttest am PC: `sh Tools/build_and_test.sh` baut `Builds/GT/GTRennen.exe` und fährt mit `-selftest -mobile`
+- Selbsttest am PC: `bash Tools/build_and_test.sh` baut `Builds/GT/GTRennen.exe` und fährt mit `-selftest -mobile`
   (Handy-Physik 120 Hz) KI-Rennen auf allen Strecken + Fahrtests. Ergebnis `Builds/GT/selftest.txt`, Exitcode 0 = OK.
 - Automodell: `Assets/GT/CarModels/Porsche992.glb` (glTFast) → `CarModels.RunAll` erzeugt `Resources/Cars/` (nicht versioniert).
   Lizenz CC-BY-NC-SA-4.0 (MattDoesBlender) – nur nicht-kommerziell, Nennung im Hilfe-Menü. Nicht in einen Store stellen.
@@ -31,12 +31,26 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - Handy-Modus (`Application.isMobilePlatform` oder `-mobile`): Physik 120 Hz, 60 fps, harte Schatten 70 m, Gelände 513².
 - Strecken `Tracks.All` → `TrackBuilder`; `RaceCar` Fahrphysik; `AiDriver` KI auf der Ideallinie.
 
+## Autos und Klassen
+
+- `CarSpec.cs`: technische Daten aller Autos (`CarSpecs.All`) und Klassen. `RaceCar.ApplySpec` macht daraus Fahrwerk, Motor, Getriebe,
+  Bremsen, Aero (relativ zum GT3: dessen Daten ergeben genau die alten Grundwerte). `CarSpec.Profile` = Tempoprofil je Auto für KI,
+  Bremshilfe, Ideallinie. Gegner fahren Autos derselben Klasse. Rekorde je Auto (`best.sc.<Strecke>.<Auto>`, GT3 ohne Zusatz).
+- Modelle: `Tools/blender/build_cars.py` (Blender 5.2, Quellen in `Tools/blender/quellen`) → `Assets/GT/CarModels/*.glb`:
+  `blender -b --factory-startup -P Tools/blender/build_cars.py -- Tools/blender/quellen <Ausgabe> [id ...]`, danach die .glb kopieren.
+  Vorne = −Y, Räder `WHEEL_xx`, Lenkrad `STEER_HR`, Lack-Material `Lack`. Für `Porsche992_KI` muss Porsche992.glb im Ausgabeordner liegen.
+- `Porsche992_KI` = Gegner-Fassung mit 36k statt 488k Dreiecken, teilt sich Materialien mit dem Original (`matsFrom`).
+- Neues Auto: Modell + Eintrag in `CarModels.Cars` + Eintrag in `CarSpecs.All`.
+- `RaceGame.Cars.cs`: Fahrzeugauswahl (Filter, Kacheln, drehbare Vorschau). Vorschau rendert eine eigene Kamera 1500 m über der Strecke;
+  solange die Seite offen ist, zeichnet die Hauptkamera nichts.
+
 ## Simcade
 
 - `RaceCar.Simcade.cs`: nur Spielerauto (`simcade`): mehr Grip, sanfter Abriss, Lenkung auf nutzbaren Einschlag skaliert,
   Stabilisierung ab 8° Schwimmwinkel, Windschatten. KI fährt immer die Simulationsphysik (Lenkung darauf abgestimmt).
 - `RaceGame.Simcade.cs`: Fahrmodell-Auswahl, Bremshilfe (aus/leicht/stark), Auto-Gas, farbige Ideallinie. Rekorde je Fahrmodell getrennt (`best.sc.*`).
-- Tests laufen parallel: `sh Tools/build_and_test.sh [alles|nur-build|nur-test] [rennen|simcade|fahrtest]`, Ergebnisse `Builds/GT/selftest_*.txt`.
+- Tests laufen parallel: `bash Tools/build_and_test.sh [alles|nur-build|nur-test] [rennen|simcade|fahrtest]`, Ergebnisse `Builds/GT/selftest_*.txt`.
+  31 Läufe (Rennen je Klasse, Daumen- und Fahrtest je Auto), höchstens 9 gleichzeitig (`GT_JOBS`), rund 90 s.
   "Daumen-Test" = grober Tastenfahrer mit Auto-Gas und starker Bremshilfe muss jede Strecke schaffen.
-- Bilder: `GTRennen.exe -screenshots -menuonly -mobile` (Menüs, Lenktasten, Ideallinie).
+- Bilder: `GTRennen.exe -screenshots -menuonly -mobile` (Fahrzeugauswahl, alle Autos in 3 Kameras, Menüs, Ideallinie).
 - Releases: `gh release create vX --repo steo324/GTMobile Builds/Android/GTMobile.apk`.

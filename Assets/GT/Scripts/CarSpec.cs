@@ -1,0 +1,126 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace GT
+{
+    public class CarClass
+    {
+        public string id, name, info;
+        public Color color;
+    }
+
+    /// <summary>
+    /// Technische Daten eines Autos. Daraus entstehen Fahrphysik (RaceCar.ApplySpec), das passende Tempoprofil fuer KI,
+    /// Bremshilfe und Ideallinie sowie die Werte in der Fahrzeugauswahl.
+    /// </summary>
+    public class CarSpec
+    {
+        public string id, name, cls, info;
+        public float kw, limiter, mass, front;      // Leistung, Drehzahlgrenze, Masse, Lastanteil Vorderachse
+        public float drive;                         // Antriebsanteil hinten: 1 Heck, 0 Front, dazwischen Allrad
+        public float downforce, drag, grip;         // Abtrieb/Luftwiderstand je (m/s)^2, Grip relativ zum GT3-Slick
+        public float vFirst;                        // Tempo im 1. Gang an der Drehzahlgrenze (km/h)
+        public int gears = 6, cyl = 6;
+        public float stiff = 1f, cgY = 0.30f, idle = 1000f;
+        public float ai = 1f;                       // KI-Tempo: gleicht aus, dass die KI viel Abtrieb nicht voll nutzt
+        public float[] ratios; public float final;  // feste Uebersetzung (sonst aus vFirst und Endtempo berechnet)
+        public Color color;                         // Werkslackierung
+
+        public int Ps => Mathf.RoundToInt(kw * 1.36f);
+        public string DriveName => drive >= 1f ? "Heck" : drive <= 0f ? "Front" : "Allrad";
+        const float Loss = 0.94f;                   // nutzbare Leistung im Mittel ueber das Drehzahlband
+        float PowerW => kw * 1000f * Loss;
+        /// <summary>Endgeschwindigkeit m/s aus Leistung und Luftwiderstand.</summary>
+        public float VMax => Mathf.Pow(PowerW * 0.93f / drag, 1f / 3f) * 0.97f;
+        // Anteil der Haftung, der beim Beschleunigen nutzbar ist (Radlast der Antriebsachse)
+        float Traction => drive >= 1f ? 0.58f : drive <= 0f ? 0.46f : 0.9f;
+
+        /// <summary>Uebersetzungen: Gangtempo waechst gleichmaessig vom 1. Gang bis knapp ueber das Endtempo.</summary>
+        public float[] MakeGears(float wheelRadius, out float finalDrive)
+        {
+            if (ratios != null) { finalDrive = final; return ratios; }
+            finalDrive = 3.4f;
+            var g = new float[gears];
+            float wl = limiter / 9.549f, v1 = vFirst / 3.6f, vt = VMax * 1.05f;
+            for (int i = 0; i < gears; i++) g[i] = wl * wheelRadius / Mathf.Lerp(v1, vt, i / (gears - 1f)) / finalDrive;
+            return g;
+        }
+
+        float[] accel;
+        /// <summary>Rechenwert 0 auf v (km/h) in Sekunden.</summary>
+        public float Accel(float kmh)
+        {
+            float t = 0, v = 0, dt = 0.01f, goal = kmh / 3.6f;
+            while (v < goal && t < 60f)
+            {
+                float a = Mathf.Min(PowerW * 0.93f / (mass * Mathf.Max(v, 3f)), 1.38f * grip * (9.81f + downforce * v * v / mass) * Mathf.Min(1f, Traction * 1.2f)) - drag * v * v / mass;
+                v += a * dt; t += dt;
+            }
+            return t + 0.1f;
+        }
+        /// <summary>Querbeschleunigung in g bei 150 km/h.</summary>
+        public float LatG => 1.5f * grip * (1f + downforce * 1736f / (mass * 9.81f));
+
+        /// <summary>Tempoprofil dieses Autos auf der Ideallinie der Strecke.</summary>
+        public float[] Profile(Track t) =>
+            cls == "gt3" ? t.SpeedProfile(1.38f) : t.SpeedProfile(1.38f * grip, mass, downforce, drag, PowerW * 0.95f, VMax, Traction);
+    }
+
+    public static class CarSpecs
+    {
+        public static readonly CarClass[] Classes =
+        {
+            new CarClass { id = "strasse", name = "Straße", color = new Color(0.45f, 0.75f, 0.40f), info = "Serienautos mit Straßenreifen. Gutmütig, ideal zum Lernen." },
+            new CarClass { id = "muscle", name = "Muscle Cars", color = new Color(0.95f, 0.60f, 0.20f), info = "Viel Hubraum, viel Gewicht, wenig Kurvengrip." },
+            new CarClass { id = "touren", name = "Tourenwagen", color = new Color(0.30f, 0.65f, 0.95f), info = "Leichte Renner auf Slicks mit kleinem Heckflügel." },
+            new CarClass { id = "super", name = "Supersportler", color = new Color(0.90f, 0.25f, 0.30f), info = "Extreme Leistung mit Straßenzulassung." },
+            new CarClass { id = "gt3", name = "GT3", color = new Color(1.00f, 0.80f, 0.20f), info = "Rennwagen mit Slicks und viel Abtrieb." },
+            new CarClass { id = "proto", name = "Prototyp", color = new Color(0.70f, 0.45f, 0.95f), info = "Langstrecken-Prototypen: leicht und mit sehr viel Abtrieb." },
+            new CarClass { id = "formel", name = "Formel", color = new Color(0.25f, 0.85f, 0.80f), info = "Offene Räder, höchste Kurventempi. Nichts für Anfänger." },
+        };
+
+        static Color C(float r, float g, float b) => new Color(r, g, b);
+
+        public static readonly CarSpec[] All =
+        {
+            new CarSpec { id = "Kompakt", name = "Falke 200", cls = "strasse", kw = 150, limiter = 7000, mass = 1240, front = 0.60f, drive = 0, cyl = 4,
+                downforce = 0.15f, drag = 0.42f, grip = 0.80f, vFirst = 58, stiff = 0.55f, cgY = 0.38f, color = C(0.90f, 0.48f, 0.05f),
+                info = "Kompakter Fronttriebler mit Turbomotor. Schiebt am Limit über die Vorderräder, dreht sich fast nie." },
+            new CarSpec { id = "Roadster", name = "Brisa Roadster", cls = "strasse", kw = 142, limiter = 7500, mass = 1120, front = 0.50f, drive = 1, cyl = 4,
+                downforce = 0.12f, drag = 0.41f, grip = 0.80f, vFirst = 60, stiff = 0.55f, cgY = 0.33f, color = C(0.05f, 0.25f, 0.75f),
+                info = "Leichter offener Zweisitzer mit Heckantrieb. Wenig Leistung, dafür flink in jeder Kurve." },
+            new CarSpec { id = "Muscle", name = "Bronco Sixty-Nine", cls = "muscle", kw = 316, limiter = 6500, mass = 1660, front = 0.54f, drive = 1, cyl = 8, gears = 5,
+                downforce = 0.2f, drag = 0.52f, grip = 0.82f, vFirst = 78, stiff = 0.6f, cgY = 0.38f, color = C(0.90f, 0.75f, 0.05f), idle = 850,
+                info = "Klassischer V8 mit langer Haube. Auf der Geraden stark, in der Kurve schwer." },
+            new CarSpec { id = "MuscleS", name = "Bronco Stripe R", cls = "muscle", kw = 338, limiter = 6800, mass = 1690, front = 0.54f, drive = 1, cyl = 8, gears = 5,
+                downforce = 0.35f, drag = 0.55f, grip = 0.82f, vFirst = 80, stiff = 0.7f, cgY = 0.36f, color = C(0.62f, 0.66f, 0.72f), idle = 850,
+                info = "Die scharfe Version: mehr Leistung, strafferes Fahrwerk, Rennstreifen." },
+            new CarSpec { id = "KompaktCup", name = "Falke Cup", cls = "touren", kw = 257, limiter = 7500, mass = 1200, front = 0.60f, drive = 0, cyl = 4,
+                downforce = 0.85f, drag = 0.50f, grip = 0.95f, vFirst = 78, stiff = 0.9f, cgY = 0.31f, color = C(0.10f, 0.65f, 0.35f), idle = 1300,
+                info = "Tourenwagen mit Frontantrieb, Slicks und Heckflügel. Spät bremsen, früh ans Gas." },
+            new CarSpec { id = "Limousine", name = "Regent TC", cls = "touren", kw = 265, limiter = 8000, mass = 1250, front = 0.51f, drive = 1, cyl = 6,
+                downforce = 0.85f, drag = 0.50f, grip = 0.93f, vFirst = 80, stiff = 0.9f, cgY = 0.31f, color = C(0.85f, 0.87f, 0.90f), idle = 1300,
+                info = "Renn-Limousine mit Heckantrieb. Ausgewogen und schnell aus engen Kurven heraus." },
+            new CarSpec { id = "Sport", name = "Vento GTS", cls = "super", kw = 478, limiter = 8500, mass = 1400, front = 0.43f, drive = 1, cyl = 8, gears = 7,
+                downforce = 1.0f, drag = 0.52f, grip = 0.95f, vFirst = 85, stiff = 0.85f, cgY = 0.30f, color = C(0.75f, 0.04f, 0.03f), idle = 1000,
+                info = "Mittelmotor-Sportler mit großem Flügel. Direkt, laut und hinten lebhaft." },
+            new CarSpec { id = "Hyper", name = "Concept H", cls = "super", kw = 588, limiter = 9000, mass = 1660, front = 0.45f, drive = 0.62f, cyl = 12, gears = 7,
+                downforce = 1.0f, drag = 0.54f, grip = 0.93f, vFirst = 90, stiff = 0.85f, cgY = 0.29f, color = C(0.55f, 0.02f, 0.06f), idle = 1000,
+                info = "Zwölfzylinder mit Allrad und mittigem Fahrersitz. Beschleunigt aus jeder Kurve wie ein Katapult." },
+            new CarSpec { id = "Porsche992", name = "Porsche 911 GT3 R", cls = "gt3", kw = 415, limiter = 9000, mass = 1300, front = 0.44f, drive = 1, cyl = 6,
+                downforce = 1.8f, drag = 0.54f, grip = 1f, vFirst = 98, stiff = 1f, cgY = 0.30f, idle = 1500, color = C(0.95f, 0.95f, 0.95f),
+                ratios = new[] { 3.15f, 2.30f, 1.82f, 1.50f, 1.27f, 1.10f }, final = 3.4f,
+                info = "Heckmotor-Rennwagen für die Langstrecke. Viel Traktion, stabil beim Bremsen." },
+            new CarSpec { id = "Prototyp", name = "Aero P2", cls = "proto", kw = 440, limiter = 9000, mass = 1000, front = 0.47f, drive = 1, cyl = 8, gears = 7,
+                downforce = 3.0f, drag = 0.60f, grip = 1.05f, vFirst = 100, ai = 1.06f, stiff = 1.4f, cgY = 0.24f, idle = 1700, color = C(0.10f, 0.25f, 0.65f),
+                info = "Geschlossener Prototyp. Je schneller du fährst, desto fester klebt er auf der Straße." },
+            new CarSpec { id = "Formel", name = "Monoposto F", cls = "formel", kw = 500, limiter = 12000, mass = 780, front = 0.46f, drive = 1, cyl = 10, gears = 8,
+                downforce = 3.5f, drag = 0.72f, grip = 1.10f, vFirst = 100, ai = 1.03f, stiff = 1.6f, cgY = 0.20f, idle = 3000, color = C(0.85f, 0.05f, 0.04f),
+                info = "Einsitzer mit freistehenden Rädern. Bremst und lenkt so hart, dass dir die Strecke kürzer vorkommt." },
+        };
+
+        public static CarSpec Get(string id) { foreach (var s in All) if (s.id == id) return s; return All[8]; }
+        public static CarClass Class(string id) { foreach (var c in Classes) if (c.id == id) return c; return Classes[0]; }
+        public static List<CarSpec> InClass(string cls) { var l = new List<CarSpec>(); foreach (var s in All) if (s.cls == cls) l.Add(s); return l; }
+    }
+}

@@ -104,6 +104,53 @@ namespace GT
             for (int i = 0; i < 4; i++) wheels[i].roughPhase = i * 17.3f;
         }
 
+        // Fahrzeugklasse
+        public CarSpec spec;
+        public float wheelbase = 2.46f, frontShare = 0.44f;
+        public int cylinders = 6;
+
+        /// <summary>
+        /// Fahrwerk, Motor, Bremsen und Aerodynamik aus den technischen Daten (nach ApplyModel). Alles ist relativ zum
+        /// abgestimmten GT3 gerechnet: mit dessen Daten kommen genau die Grundwerte heraus.
+        /// </summary>
+        public void ApplySpec(CarSpec s, CarModel m)
+        {
+            spec = s;
+            wheelbase = m.wheelCenters[0].z - m.wheelCenters[2].z;
+            frontShare = s.front;
+            mass = s.mass; rb.mass = mass;
+            float mr = mass / 1300f, wr = wheelbase / 2.46f;
+            rb.centerOfMass = new Vector3(0, s.cgY, (s.front - 0.5f) * wheelbase);
+            rb.inertiaTensor = new Vector3(1500f * wr * wr, 2100f * wr * wr, 450f) * mr;
+
+            limiterRpm = s.limiter; idleRpm = s.idle;
+            gears = s.MakeGears(wheelRadius, out finalDrive);
+            reverseRatio = gears[0] * 0.95f;
+            torqueScale = s.kw / 415f * (9000f / s.limiter);
+            cylinders = s.cyl;
+            rearTorqueSplit = s.drive;
+
+            gripScale = s.grip; downforce = s.downforce; dragCoef = s.drag;
+            aeroBalance = Mathf.Clamp(s.front - 0.02f, 0.3f, 0.6f);
+            // Radlast bei 60 m/s im Verhaeltnis zum GT3: danach richten sich Federn und Bremsen
+            float load = (mass * 9.81f + s.downforce * 3600f) / (1300f * 9.81f + 1.8f * 3600f);
+            springFront = 240000f * (s.front + 0.06f) * load * s.stiff;
+            springRear = 135000f / 0.56f * (1f - s.front) * load * s.stiff;
+            float dmp = Mathf.Sqrt(load * s.stiff * mr);
+            bumpDamp = 7000f * dmp; reboundDamp = 9000f * dmp;
+            arbFront = 40000f * load * s.stiff; arbRear = 25000f * load * s.stiff;
+            if (s.drive <= 0) { arbFront *= 0.8f; arbRear *= 1.25f; }      // Fronttriebler: weniger Untersteuern
+            brakeTorqueMax = 2400f * load * s.grip * wheelRadius / 0.345f;
+            brakeBias = Mathf.Clamp(s.front + 0.22f, 0.6f, 0.8f);
+            maxSteerDeg = Mathf.Clamp(20f * wr, 20f, 28f);
+
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 c = m.wheelCenters[i];
+                wheels[i].mount = new Vector3(c.x, c.y + suspLength - RestComp(wheels[i].front), c.z);
+            }
+        }
+
         /// <summary>Radpositionen, Radius, Masse und Leistung vom Automodell uebernehmen (nach Awake).</summary>
         public void ApplyModel(CarModel m)
         {
@@ -118,7 +165,7 @@ namespace GT
         }
 
         // Einfederung im Stand (Heckmotor: hinten ~56 % der Last)
-        public float RestComp(bool front) => mass * 9.81f * (front ? 0.44f : 0.56f) * 0.5f / (front ? springFront : springRear);
+        public float RestComp(bool front) => mass * 9.81f * (front ? frontShare : 1f - frontShare) * 0.5f / (front ? springFront : springRear);
 
         public void ResetState()
         {
@@ -136,8 +183,9 @@ namespace GT
             return 0;
         }
 
-        public static float EngineTorque(float rpm)
+        public float EngineTorque(float rpm)
         {
+            rpm *= 9000f / limiterRpm;   // Kurve ueber die Drehzahlgrenze normiert
             // 4,2-l-Sechszylinder-Sauger, ~550 PS
             float[] r = { 0, 1500, 3000, 4500, 6000, 7000, 8000, 8800, 9200 };
             float[] t = { 270, 360, 440, 485, 505, 500, 480, 450, 0 };
@@ -184,12 +232,13 @@ namespace GT
                 if (gear < 0) { float t = throttle; throttle = brake; brake = t; }
                 if (gear > 0 && shiftTimer <= 0)
                 {
+                    float rs = limiterRpm / 9000f;
                     // Schaltpunkte nach Fahrtempo (nicht Raddrehzahl: blockierte/durchdrehende Raeder sollen nicht schalten)
                     float groundOmega = Mathf.Max(0, vLong) / wheelRadius;
                     float rpmHere = groundOmega * Ratio(gear) * 9.549f;
                     float rpmLower = gear > 1 ? groundOmega * Ratio(gear - 1) * 9.549f : 0;
-                    if (rpmHere > limiterRpm - 450 && rpm > limiterRpm - 700 && gear < gears.Length) Shift(1);
-                    else if (gear > 1 && (rpmLower < limiterRpm - 1700 && (throttle < 0.5f || rpmHere < 3200) || rpmHere < 1800)) Shift(-1);
+                    if (rpmHere > limiterRpm - 450 * rs && rpm > limiterRpm - 700 * rs && gear < gears.Length) Shift(1);
+                    else if (gear > 1 && (rpmLower < limiterRpm - 1700 * rs && (throttle < 0.5f || rpmHere < limiterRpm * 0.52f) || rpmHere < 1800 * rs)) Shift(-1);
                 }
             }
             shiftTimer -= dt;
@@ -234,19 +283,19 @@ namespace GT
             }
             else
             {
-                float stall = 1600f;
+                float stall = Mathf.Max(1600f * limiterRpm / 9000f, idleRpm * 1.07f);
                 if (wheelRpm < stall)
                 {
                     // schleifende Kupplung (Anfahren)
-                    float target = Mathf.Max(idleRpm, idleRpm + throttle * 3800f);
+                    float target = Mathf.Max(idleRpm, idleRpm + throttle * 3800f * limiterRpm / 9000f);
                     rpm = Mathf.MoveTowards(rpm, Mathf.Max(target, wheelRpm), 8000f * dt);
                     engineTorqueOut = EngineTorque(rpm) * torqueScale * throttle * Mathf.Lerp(0.6f, 1f, wheelRpm / stall);
                 }
                 else
                 {
                     rpm = Mathf.Lerp(rpm, wheelRpm, clutchEngage);
-                    float tq = EngineTorque(rpm) * throttle;
-                    float engBrake = (1f - throttle) * (25f + rpm * 0.012f);
+                    float tq = EngineTorque(rpm) * torqueScale * throttle;
+                    float engBrake = (1f - throttle) * (25f + rpm * 0.012f) * Mathf.Min(1f, 9000f / limiterRpm);
                     engineTorqueOut = tq - engBrake;
                     if (rpm >= limiterRpm) engineTorqueOut = Mathf.Min(engineTorqueOut, -engBrake);
                 }
@@ -256,8 +305,8 @@ namespace GT
             float front = axleTorque * (1f - rearTorqueSplit) * 0.5f;
             float rear = axleTorque * rearTorqueSplit * 0.5f;
             // Sperrdifferenziale (viskos): gleichen Drehzahlunterschiede aus
-            float lsdF = 0;
-            float lsdR = (wheels[2].omega - wheels[3].omega) * 160f;   // Lamellensperre hinten
+            float lsdF = rearTorqueSplit < 1f ? (wheels[0].omega - wheels[1].omega) * 60f : 0;
+            float lsdR = rearTorqueSplit > 0f ? (wheels[2].omega - wheels[3].omega) * 160f : 0;   // Lamellensperre hinten
             wheels[0].drive = front - lsdF; wheels[1].drive = front + lsdF;
             wheels[2].drive = rear - lsdR; wheels[3].drive = rear + lsdR;
 
@@ -388,7 +437,7 @@ namespace GT
                 if (abs > 0 && w.brake > 0 && vx > 3f && sxN < -0.2f && comb > 0.95f) { brakeNow *= Mathf.Clamp01((1.4f - comb) / 0.45f); absActive = true; }
                 // Traktionskontrolle: Antriebsmoment kappen, wenn das Hinterrad durchdreht
                 float driveNow = w.drive;
-                if (tc > 0 && !w.front && vx > -0.5f)
+                if (tc > 0 && (w.front ? rearTorqueSplit < 1f : rearTorqueSplit > 0f) && vx > -0.5f)
                 {
                     float thr = 1.5f - tc * 0.15f;
                     // kombinierter Schlupf: auch in der Kurve (Seitenschlupf hoch) Leistung zuruecknehmen

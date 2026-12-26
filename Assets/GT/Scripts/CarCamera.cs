@@ -27,6 +27,12 @@ namespace GT
             PlayerPrefs.SetInt("cam.mode", (int)mode);
         }
 
+        CarModel Model()
+        {
+            if (model == null || modelOf != car) { modelOf = car; model = car.GetComponentInChildren<CarModel>(); }
+            return model;
+        }
+
         public void Snap() { if (car) { smoothDir = car.transform.forward; pos = car.transform.position - smoothDir * 6f + Vector3.up * 2f; } }
 
         void LateUpdate()
@@ -59,16 +65,18 @@ namespace GT
                     break;
                 }
                 case Mode.Motorhaube:
-                    transform.position = t.TransformPoint(new Vector3(0, 1.12f, 0.9f));
+                {
+                    var b = Model() ? model.body : new Bounds(new Vector3(0, 0.6f, 0), new Vector3(1.9f, 1.2f, 4.5f));
+                    transform.position = t.TransformPoint(new Vector3(0, Mathf.Clamp(b.max.y * 0.93f, 0.95f, 1.2f), b.max.z * 0.45f));
                     transform.rotation = Quaternion.LookRotation(t.forward, Vector3.Lerp(t.up, Vector3.up, 0.5f));
                     break;
+                }
                 case Mode.Cockpit:
-                    if (model == null || modelOf != car) { modelOf = car; model = car.GetComponentInChildren<CarModel>(); }
-                    transform.position = t.TransformPoint(model ? model.eye : new Vector3(-0.38f, 1.18f, -0.15f));
+                    transform.position = t.TransformPoint(Model() ? model.eye : new Vector3(-0.38f, 1.18f, -0.15f));
                     transform.rotation = Quaternion.LookRotation(t.forward, Vector3.Lerp(t.up, Vector3.up, 0.3f));
                     break;
                 case Mode.Stoßstange:
-                    transform.position = t.TransformPoint(new Vector3(0, 0.55f, 2.15f));
+                    transform.position = t.TransformPoint(new Vector3(0, 0.55f, Model() ? model.body.max.z - 0.05f : 2.15f));
                     transform.rotation = t.rotation;
                     break;
             }

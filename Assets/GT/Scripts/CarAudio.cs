@@ -11,6 +11,7 @@ namespace GT
         public float volume = 0.6f;
         public bool spatial;              // Gegner: 3D-Ton, leiser
         volatile float rpm = 1000, load, speed, slip, surfaceNoise, cut;
+        volatile float fire = 3f;         // Zuendungen je Umdrehung (halbe Zylinderzahl)
         double phase;
         volatile bool mul;
         float lp1, lp2, brown, rate;
@@ -39,7 +40,7 @@ namespace GT
         void Update()
         {
             if (!car) return;
-            rpm = car.rpm;
+            rpm = car.rpm; fire = car.cylinders * 0.5f;
             load = Mathf.Lerp(load, car.throttleIn, Time.deltaTime * 10f);
             speed = car.rb.linearVelocity.magnitude;
             slip = Mathf.Lerp(slip, car.avgSlip, Time.deltaTime * 8f);
@@ -58,7 +59,7 @@ namespace GT
         void OnAudioFilterRead(float[] data, int channels)
         {
             if (rate <= 0) return;
-            float f = rpm / 60f * 3f;    // Zuendungen pro Sekunde (Sechszylinder)
+            float f = rpm / 60f * fire;    // Zuendungen pro Sekunde
             float l = load, sp = speed, sl = slip, sn = surfaceNoise;
             float vol = volume;
             for (int i = 0; i < data.Length; i += channels)

@@ -273,14 +273,27 @@ namespace GT
             }
 
             lineSpeed = SpeedProfile(1.38f);
-            idealLap = 0;
-            for (int i = 0; i < N; i++) idealLap += Vector3.Distance(LinePoint(i), LinePoint(i + 1)) / Mathf.Max(1f, lineSpeed[i]);
+            idealLap = LapTime(lineSpeed);
+        }
+
+        /// <summary>Tempoprofil des Spielerautos uebernehmen (Bremshilfe, Farben der Ideallinie, Soll-Rundenzeit).</summary>
+        public void UseProfile(float[] v)
+        {
+            lineSpeed = v;
+            idealLap = LapTime(v);
+        }
+
+        public float LapTime(float[] v)
+        {
+            float t = 0;
+            for (int i = 0; i < N; i++) t += Vector3.Distance(LinePoint(i), LinePoint(i + 1)) / Mathf.Max(1f, v[i]);
+            return t;
         }
 
         /// <summary>Tempoprofil fuer einen Reibwert mu (mit Abtrieb), Masse 1300 kg, ~400 kW.</summary>
-        public float[] SpeedProfile(float mu)
+        public float[] SpeedProfile(float mu, float m = 1300f, float D = 1.8f, float drag = 0.54f, float P = 390000f, float vMax = 84f, float traction = 0.58f)
         {
-            const float g = 9.81f, m = 1300f, D = 1.8f, drag = 0.54f, P = 390000f, vMax = 84f;
+            const float g = 9.81f;
             var v = new float[N];
             for (int i = 0; i < N; i++)
             {
@@ -306,7 +319,7 @@ namespace GT
                 {
                     int i = Wrap(c), nx = Wrap(c + 1);
                     float vi = Mathf.Max(3f, v[i]);
-                    float grip = mu * (g + D * vi * vi / m) * 0.58f;
+                    float grip = mu * (g + D * vi * vi / m) * traction;
                     float lat = vi * vi * Mathf.Abs(lineK[i]);
                     float trac = Mathf.Sqrt(Mathf.Max(0, grip * grip - lat * lat * 0.34f));
                     float a = Mathf.Min(P / (m * vi), trac) - drag * vi * vi / m;

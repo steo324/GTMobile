@@ -36,7 +36,7 @@ namespace GT
         public void SetLivery(int index)
         {
             if (index <= 0) return;
-            if (!string.IsNullOrEmpty(colorProperty) && liveryHues.Length > 0) { Recolor(index); return; }
+            if (!string.IsNullOrEmpty(colorProperty) && liveryHues.Length > 0) { SetPaint(LiveryPaint(index)); return; }
             if (liveries.Length == 0 || string.IsNullOrEmpty(skinProperty)) return;
             var tex = liveries[(index - 1) % liveries.Length];
             foreach (var r in GetComponentsInChildren<Renderer>())
@@ -54,11 +54,17 @@ namespace GT
             }
         }
 
-        /// <summary>Lackmaterial in einer Farbe aus liveryHues (Index 0 = Original); ein gemeinsames Material fuer alle Teile.</summary>
-        void Recolor(int index)
+        Color LiveryPaint(int index)
         {
             float hue = liveryHues[index % liveryHues.Length];
-            if (hue < 0) return;
+            // Weiss/Gelb heller, sonst kraeftig
+            return Color.HSVToRGB(Mathf.Max(0, hue), hue > 0.1f && hue < 0.2f ? 0.85f : 0.8f, hue > 0.6f && hue < 0.7f ? 0.55f : 0.8f);
+        }
+
+        /// <summary>Lack umfaerben; ein gemeinsames Material fuer alle Teile.</summary>
+        public void SetPaint(Color n)
+        {
+            if (string.IsNullOrEmpty(colorProperty)) return;
             Material shared = null;
             foreach (var r in GetComponentsInChildren<Renderer>())
             {
@@ -70,10 +76,7 @@ namespace GT
                     if (!shared)
                     {
                         shared = new Material(mats[i]);
-                        Color c = mats[i].GetColor(colorProperty);
-                        // Weiss/Gelb heller, sonst kraeftig
-                        float s = hue > 0.1f && hue < 0.2f ? 0.85f : 0.8f, v = hue > 0.6f && hue < 0.7f ? 0.55f : 0.8f;
-                        Color n = Color.HSVToRGB(hue, s, v); n.a = c.a;
+                        n.a = mats[i].GetColor(colorProperty).a;
                         shared.SetColor(colorProperty, n);
                     }
                     mats[i] = shared; changed = true;

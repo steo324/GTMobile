@@ -6,14 +6,6 @@ namespace GT
     /// <summary>Erzeugt Rennwagen aus dem aufbereiteten Modell (Resources/Cars/&lt;id&gt;) mit Physik; Ersatz: Grundkoerper-Auto.</summary>
     public static class CarSpawner
     {
-        public static readonly string[] Ids = { "Porsche992" };
-
-        public static string Title(string id)
-        {
-            var p = Resources.Load<GameObject>("Cars/" + id);
-            var m = p ? p.GetComponent<CarModel>() : null;
-            return m ? m.title : id;
-        }
 
         public static int LiveryCount(string id)
         {
@@ -23,25 +15,45 @@ namespace GT
         }
 
         /// <summary>Farbe fuer Minimap/Tabelle je Lackierung (grob passend zur Farbverschiebung).</summary>
-        public static Color LiveryColor(int livery)
+        public static Color LiveryColor(string id, int livery)
         {
-            if (livery % 12 == 0) return new Color(0.95f, 0.95f, 0.95f);   // Original: weiss
+            if (livery % 12 == 0) return CarSpecs.Get(id).color;   // Werkslackierung
             float[] hues = { 0.40f, 0.58f, 0.0f, 0.08f, 0.13f, 0.75f, 0.52f, 0.92f, 0.66f, 0.30f, 0.02f, 0.47f };
             return Color.HSVToRGB(hues[((livery % hues.Length) + hues.Length) % hues.Length], 0.8f, 0.95f);
         }
 
-        public static RaceCar Build(string id, int livery, string name)
+        /// <summary>Nur die Optik (Fahrzeugauswahl), ohne Physik.</summary>
+        public static GameObject BuildVisual(string id, int livery, Transform parent)
         {
             var prefab = Resources.Load<GameObject>("Cars/" + id);
+            if (!prefab) return null;
+            var g = Object.Instantiate(prefab, parent, false);
+            Paint(g.GetComponent<CarModel>(), id, livery);
+            foreach (var tr in g.GetComponentsInChildren<Transform>()) tr.gameObject.layer = 2;
+            return g;
+        }
+
+        static void Paint(CarModel m, string id, int livery)
+        {
+            // Werkslackierung: die eigenen Modelle teilen sich ein Lackmaterial namens "Lack"
+            if (livery % 12 == 0 && m.paintMaterial == "Lack") m.SetPaint(CarSpecs.Get(id).color);
+            else m.SetLivery(livery);
+        }
+
+        /// <summary>slim: vereinfachtes Modell fuer Gegner, falls vorhanden (&lt;id&gt;_KI).</summary>
+        public static RaceCar Build(string id, int livery, string name, bool slim = false)
+        {
+            var prefab = slim ? Resources.Load<GameObject>("Cars/" + id + "_KI") : null;
+            if (!prefab) prefab = Resources.Load<GameObject>("Cars/" + id);
             RaceCar car;
-            if (prefab && prefab.GetComponent<CarModel>()) car = FromModel(prefab, livery);
-            else car = Fallback(LiveryColor(livery));
+            if (prefab && prefab.GetComponent<CarModel>()) car = FromModel(prefab, id, livery);
+            else { Debug.LogError("Auto-Modell fehlt: " + id); car = Fallback(LiveryColor(id, livery)); }
             car.gameObject.name = name;
             foreach (var tr in car.GetComponentsInChildren<Transform>()) tr.gameObject.layer = 2;   // Ignore Raycast
             return car;
         }
 
-        static RaceCar FromModel(GameObject prefab, int livery)
+        static RaceCar FromModel(GameObject prefab, string id, int livery)
         {
             var root = new GameObject("Auto");
             root.layer = 2;
@@ -49,9 +61,10 @@ namespace GT
             var inst = Object.Instantiate(prefab, root.transform, false);
             inst.name = "Optik";
             var model = inst.GetComponent<CarModel>();
-            model.SetLivery(livery);
+            Paint(model, id, livery);
             var car = root.AddComponent<RaceCar>();
             car.ApplyModel(model);
+            car.ApplySpec(CarSpecs.Get(id), model);
 
             var b = model.body;
             float bottom = Mathf.Max(b.min.y, 0.12f), top = b.max.y;
@@ -117,11 +130,11 @@ namespace GT
         public static string Credits()
         {
             var sb = new System.Text.StringBuilder();
-            foreach (var id in Ids)
+            foreach (var s in CarSpecs.All)
             {
-                var p = Resources.Load<GameObject>("Cars/" + id);
+                var p = Resources.Load<GameObject>("Cars/" + s.id);
                 var m = p ? p.GetComponent<CarModel>() : null;
-                if (m) sb.Append(m.credit);
+                if (m) sb.Append($"\n• {s.name}: {m.credit}");
             }
             return sb.ToString();
         }

@@ -14,6 +14,8 @@ namespace GT
         public Track track;
         public float pace = 0.97f;          // Anteil des Tempoprofils
         public float basePace = 0.97f;       // Ausgangswert, nach dem Ziel wird pace gesenkt
+        public float[] profile;             // Tempoprofil des eigenen Autos (sonst das der Strecke)
+        float[] V => profile ?? track.lineSpeed;
         public float lineError;             // persoenliche Abweichung von der Linie (m)
         public int idx = -1;
         public bool active;
@@ -92,12 +94,15 @@ namespace GT
             Vector3 local = car.transform.InverseTransformPoint(target);
             float d2 = Mathf.Max(1f, local.x * local.x + local.z * local.z);
             float k = 2f * local.x / d2;
-            float steerDeg = Mathf.Atan(k * 2.46f) * Mathf.Rad2Deg;
+            float steerDeg = Mathf.Atan(k * car.wheelbase) * Mathf.Rad2Deg;
             // Vorsteuerung Schraeglauf: Reifen brauchen bei Querbeschleunigung zusaetzlichen Einschlag (~0,22 Grad je m/s^2)
             float kAhead = 0;
             for (int s = 0; s < 6; s++) kAhead += track.lineK[track.Wrap(idx + 2 + s * Mathf.Max(1, Mathf.RoundToInt(speed * 0.05f)))];
             kAhead /= 6f;
-            steerDeg += Mathf.Clamp(speed * speed * kAhead * 0.22f, -6f, 6f);
+            // Mehr Radlast (Abtrieb) = weniger Schraeglauf; Bezug ist der GT3, auf den der Wert abgestimmt ist
+            float v2 = speed * speed;
+            float stiffer = (1f + car.downforce * v2 / (car.mass * 9.81f)) / (1f + 1.8f * v2 / (1300f * 9.81f));
+            steerDeg += Mathf.Clamp(v2 * kAhead * 0.22f / (Mathf.Max(0.5f, car.gripScale) * stiffer), -6f, 6f);
             // Querabweichung zur (versetzten) Linie direkt ausregeln
             float latErr = (track.lineOffset[idx] + lane) - track.Lateral(car.transform.position, idx);
             steerDeg += Mathf.Clamp(latErr * 0.45f, -4f, 4f);
@@ -109,7 +114,7 @@ namespace GT
 
             // ---- Tempo ----
             int ahead2 = track.Wrap(idx + Mathf.RoundToInt((2f + speed * 0.2f) / track.spacing));
-            float vt = Mathf.Min(track.lineSpeed[idx], track.lineSpeed[ahead2]) * pace;
+            float vt = Mathf.Min(V[idx], V[ahead2]) * pace;
             // abseits der Linie langsamer (engerer Radius)
             vt *= 1f - Mathf.Clamp01(Mathf.Abs(lane) / 6f) * 0.08f;
             vt = Mathf.Min(vt, speedCap);
@@ -118,7 +123,7 @@ namespace GT
             // Untersteuern: Auto liegt kurvenaussen neben der Linie -> Tempo raus, bis die Vorderreifen wieder fassen
             float outside = Mathf.Abs(kAhead) > 0.0015f ? latErr * Mathf.Sign(kAhead) : 0f;
             // (Untergrenze: diese Regeln wirken relativ zum aktuellen Tempo und duerfen nicht bis zum Stillstand herunterregeln)
-            float floorV = Mathf.Max(12f, track.lineSpeed[idx] * pace * 0.6f);
+            float floorV = Mathf.Max(12f, V[idx] * pace * 0.6f);
             bool onTrack = Mathf.Abs(myLat) < track.halfWidth + 0.5f;
             if (onTrack && outside > 0.8f) vt = Mathf.Min(vt, Mathf.Max(floorV, speed * (1f - Mathf.Clamp01((outside - 0.8f) * 0.04f) - (car.frontSlip > 0.95f ? 0.02f : 0f))));
             // Streckenrand: nahe am Rand und weiter nach aussen unterwegs -> vom Gas
@@ -134,13 +139,13 @@ namespace GT
                 car.steerIn = Mathf.Clamp(steerDeg / car.maxSteerDeg, -1f, 1f);
             }
             // vorausschauend bremsen: noetige Verzoegerung bis zu jeder Stelle im Bremsweg
-            float aCap = 1.25f * (9.81f + car.downforce * speed * speed / car.mass);
+            float aCap = 1.25f * car.gripScale * (9.81f + car.downforce * speed * speed / car.mass);
             float aNeed = 0;
             float reach = speed * speed / (2f * aCap * 0.6f) + speed * 0.3f + 10f;
             for (float dd = 6f; dd < reach; dd += 6f)
             {
                 int j = track.Wrap(idx + Mathf.RoundToInt(dd / track.spacing));
-                float vj = track.lineSpeed[j] * pace;
+                float vj = V[j] * pace;
                 if (vj < speed) aNeed = Mathf.Max(aNeed, (speed * speed - vj * vj) / (2f * Mathf.Max(1f, dd - speed * 0.15f)));
             }
             float err = vt - speed;

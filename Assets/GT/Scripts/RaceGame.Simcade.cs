@@ -28,8 +28,8 @@ namespace GT
             PlayerPrefs.SetInt("sc.brake", brakeHelp);
         }
 
-        // Rekorde getrennt: Simcade hat mehr Grip
-        string BestKeyFor(string id) => (simcade ? "best.sc." : "best.") + id;
+        // Rekorde getrennt nach Fahrmodell und Auto (der GT3 behaelt die alten Namen)
+        string BestKeyFor(string id) => (simcade ? "best.sc." : "best.") + id + (carId == "Porsche992" ? "" : "." + carId);
 
         /// <summary>Spielerauto nach den Einstellungen einrichten (auch nach der Auslaufrunde der KI).</summary>
         void ApplyCarSettings()
@@ -70,7 +70,7 @@ namespace GT
             c.throttleIn = gas; c.brakeIn = brake; c.clutchIn = 0; c.handbrakeIn = 0;
         }
 
-        float BrakeCap(float v) => 1.25f * (9.81f + me.car.downforce * v * v / me.car.mass);
+        float BrakeCap(float v) => 1.25f * me.car.gripScale * (9.81f + me.car.downforce * v * v / me.car.mass);
 
         /// <summary>Noetige Bremsleistung bis zur naechsten Kurve, 1 = Reifen am Limit.</summary>
         float BrakeNeed(float pace)
@@ -218,8 +218,8 @@ namespace GT
                     int li = track.Wrap(me.idx + Mathf.RoundToInt((8f + v * 0.5f) / track.spacing));
                     Vector3 l = c.transform.InverseTransformPoint(track.LinePoint(li));
                     // gewuenschte Kruemmung im Verhaeltnis zur groesstmoeglichen
-                    float want = 2f * l.x / Mathf.Max(1f, l.x * l.x + l.z * l.z) * v * v / (1.5f * (9.81f + c.downforce * v * v / c.mass));
-                    if (v < 18f) want = Mathf.Atan(2f * l.x / Mathf.Max(1f, l.x * l.x + l.z * l.z) * 2.46f) * Mathf.Rad2Deg / c.UsefulSteerDeg(v) * 1.3f;
+                    float want = 2f * l.x / Mathf.Max(1f, l.x * l.x + l.z * l.z) * v * v / (1.5f * c.gripScale * (9.81f + c.downforce * v * v / c.mass));
+                    if (v < 18f) want = Mathf.Atan(2f * l.x / Mathf.Max(1f, l.x * l.x + l.z * l.z) * c.wheelbase) * Mathf.Rad2Deg / c.UsefulSteerDeg(v) * 1.3f;
                     float e = Mathf.Clamp(want, -1, 1) - c.steerIn;
                     press = e > 0.12f ? 1 : e < -0.12f ? -1 : 0;
                 }
@@ -235,7 +235,7 @@ namespace GT
                 yield return null;
             }
             if (me.lap < 3 || slow > 2f || maxBeta > 40f || off > 6f) ok = false;
-            L($"  Simcade Daumen-Test {Tracks.All[ti].name}: beste Runde {Fmt(me.bestLap)} (ideal {Fmt(track.idealLap)}), max {maxV:0} km/h, ganz neben der Strecke {off:0.0} s, Schwimmwinkel max {maxBeta:0} Grad, Stillstand {slow:0.0} s -> {(ok ? "OK" : "FEHLER")}");
+            L($"  Simcade Daumen-Test {carId} {Tracks.All[ti].name}: beste Runde {Fmt(me.bestLap)} (ideal {Fmt(track.idealLap)}), max {maxV:0} km/h, ganz neben der Strecke {off:0.0} s, Schwimmwinkel max {maxBeta:0} Grad, Stillstand {slow:0.0} s -> {(ok ? "OK" : "FEHLER")}");
             done(ok);
         }
 

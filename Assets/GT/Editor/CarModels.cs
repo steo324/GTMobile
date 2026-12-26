@@ -30,14 +30,30 @@ namespace GT.EditorTools
             public float skinHue;              // Farbton der Grundfarbe in der Lackier-Textur (0..1)
             public string paintMask;           // Schattierungs-Maske im UV-Layout des Lacks (weiss = Aussenhaut, dunkel = Innenraum/Unterboden)
             public string fabric;              // Stoff-Textur fuer Sitze/Polster
+            public float eyeUp;                // Fahrerauge zusaetzlich hoeher (m)
+            public string matsFrom;            // Materialien (gleiche Namen) von diesem schon aufbereiteten Auto uebernehmen
         }
+
+        const string PorscheCredit = "\"porsche_992_gt3_r\" von MattDoesBlender (sketchfab.com/MattDoesBlender), CC-BY-NC-SA-4.0, verändert - nur nicht-kommerziell";
+        const string Rgs = "nach \"Free Low Poly Vehicles Pack\" von Rgsdev, CC0, verändert";
+
+        /// <summary>Modell aus Tools/blender/build_cars.py: Raeder WHEEL_xx, Lenkrad STEER_HR, Lackmaterial "Lack".</summary>
+        static Def Own(string id, float length, float tyreR, string credit, float eyeUp = 0) => new Def { id = id, eyeUp = eyeUp, title = id, credit = credit, length = length, tyreR = tyreR,
+            power = 1f, mass = 1300f, eyeX = -0.36f, nameWheels = true, steeringWheel = "STEER_HR", paintMaterial = "Lack" };
 
         public static readonly Def[] Cars =
         {
             new Def { id = "Porsche992", title = "Porsche 911 GT3 R (992)", yaw = 0, eyeX = -0.38f, length = 4.62f, tyreR = 0.345f,
                 power = 1f, mass = 1300f, exclude = new[] { "RIM_BLUR" }, nameWheels = true, steeringWheel = "STEER_HR",
                 paintMaterial = "EXT_Carpaint_Inst", paintMask = "Assets/GT/CarModels/Porsche992_PaintMask.jpg", fabric = "Assets/GT/CarModels/Porsche992_Alcantara.png",
-                credit = "\"porsche_992_gt3_r\" von MattDoesBlender (sketchfab.com/MattDoesBlender), CC-BY-NC-SA-4.0 - nur nicht-kommerziell" },
+                credit = PorscheCredit },
+            // Gegner-Fassung (siehe Tools/blender/build_cars.py), teilt sich Materialien und Texturen mit dem Original
+            new Def { id = "Porsche992_KI", title = "Porsche 911 GT3 R (992)", yaw = 0, eyeX = -0.38f, length = 4.62f, tyreR = 0.345f,
+                power = 1f, mass = 1300f, nameWheels = true, steeringWheel = "STEER_HR", paintMaterial = "EXT_Carpaint_Inst", matsFrom = "Porsche992", credit = PorscheCredit },
+            Own("Kompakt", 4.05f, 0.315f, Rgs), Own("KompaktCup", 4.08f, 0.32f, Rgs), Own("Limousine", 4.65f, 0.33f, Rgs), Own("Roadster", 4.15f, 0.315f, Rgs),
+            Own("Muscle", 4.84f, 0.34f, Rgs), Own("MuscleS", 4.84f, 0.34f, Rgs), Own("Sport", 4.45f, 0.345f, Rgs),
+            Own("Hyper", 4.36f, 0.38f, "\"Car Concept\" © 2024 Darmstadt Graphics Group GmbH, Modell und Texturen Eric Chadwick, CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht und verändert", 0.09f),
+            Own("Prototyp", 5.10f, 0.35f, "eigenes Modell"), Own("Formel", 5.24f, 0.345f, "eigenes Modell"),
         };
 
         /// <summary>Farbtoene der Lackierungen (Index 0 = Original).</summary>
@@ -106,6 +122,7 @@ namespace GT.EditorTools
             // ---- Reifen finden: rund in der Seitenansicht, unten, je Ecke der groesste ----
             var cands = all.FindAll(p =>
             {
+                if (d.nameWheels && !p.name.ToUpperInvariant().Contains("WHEEL_")) return false;
                 var s = p.b.size;
                 return s.y > 0.5f && s.y < 0.9f && Mathf.Abs(s.y - s.z) < 0.12f * s.y && s.x > 0.1f && s.x < 0.5f && p.b.center.y < B.min.y + 0.6f;
             });
@@ -230,9 +247,10 @@ namespace GT.EditorTools
                 var t = Build(root.transform, "Lenkrad", sw, Matrix4x4.Translate(-(sb.center)), meshDir, d.id + "_steer");
                 t.localPosition = pivot;
                 model.steeringWheel = t;
+                if (!string.IsNullOrEmpty(d.matsFrom)) axis = AssetDatabase.LoadAssetAtPath<GameObject>($"{OutDir}/{d.matsFrom}.prefab").GetComponent<GT.CarModel>().steerAxis;
                 model.steerAxis = axis;
                 // Auge hinter dem Lenkrad
-                model.eye = new Vector3(pivot.x, pivot.y + 0.2f, pivot.z - 0.55f);
+                model.eye = new Vector3(pivot.x, pivot.y + 0.2f + d.eyeUp, pivot.z - 0.55f);
                 Debug.Log($"[Auto] {d.id}: Lenkrad bei {pivot}, Achse {axis}");
             }
 
@@ -264,6 +282,10 @@ namespace GT.EditorTools
             Texture2D mask = string.IsNullOrEmpty(d.paintMask) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(d.paintMask);
             Texture2D fabric = string.IsNullOrEmpty(d.fabric) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(d.fabric);
             var map = new Dictionary<Material, Material>();
+            var shared = new Dictionary<string, Material>();
+            if (!string.IsNullOrEmpty(d.matsFrom))
+                foreach (var r in AssetDatabase.LoadAssetAtPath<GameObject>($"{OutDir}/{d.matsFrom}.prefab").GetComponentsInChildren<Renderer>(true))
+                    foreach (var m in r.sharedMaterials) if (m) shared[System.Text.RegularExpressions.Regex.IsMatch(AssetDatabase.GetAssetPath(m), "_Mats/") ? System.Text.RegularExpressions.Regex.Replace(m.name, "_\\d+$", "") : m.name] = m;
             int changed = 0;
             foreach (var r in root.GetComponentsInChildren<Renderer>(true))
             {
@@ -272,8 +294,10 @@ namespace GT.EditorTools
                 {
                     var src = mats[i];
                     if (!src) continue;
-                    if (!map.TryGetValue(src, out var dst))
+                    if (!map.TryGetValue(src, out var dst) && shared.TryGetValue(src.name, out dst)) map[src] = dst;
+                    if (!dst)
                     {
+                        if (shared.Count > 0) Debug.LogWarning($"[Auto] {d.id}: Material {src.name} fehlt in {d.matsFrom}");
                         dst = Restyle(d, src, mask, fabric);
                         if (dst)
                         {

@@ -14,7 +14,7 @@ namespace GT
     public partial class RaceGame : MonoBehaviour
     {
         enum State { None, Countdown, Racing, Finished }
-        enum Page { Main, Controls, Options, Help }
+        enum Page { Main, Controls, Options, Help, Cars }
 
         class Racer
         {
@@ -103,7 +103,7 @@ namespace GT
             laps = PlayerPrefs.GetInt("gt.laps", 3);
             gridChoice = PlayerPrefs.GetInt("gt.grid", 1);
             aiPace = PlayerPrefs.GetFloat("gt.ai", 0.95f);
-            livery = PlayerPrefs.GetInt("gt.livery", 0);
+            LoadCar();
             LoadSimcade();
 
             input = gameObject.AddComponent<RaceInput>();
@@ -153,37 +153,43 @@ namespace GT
             var def = Tracks.All[trackIdx];
             float t0 = Time.realtimeSinceStartup;
             track = TrackBuilder.Build(def);
-            if (selfTest) L($"{def.name}: {track.length:0} m, Ideallinie {Fmt(track.idealLap)}, Aufbau {Time.realtimeSinceStartup - t0:0.0} s");
+            var mySpec = CarSpecs.Get(carId);
+            track.UseProfile(mySpec.Profile(track));
+            if (selfTest) L($"{def.name}: {track.length:0} m, {mySpec.name}, Ideallinie {Fmt(track.idealLap)}, Aufbau {Time.realtimeSinceStartup - t0:0.0} s");
 
-            string carId = CarSpawner.Ids[0];
+            // Gegner fahren Autos derselben Klasse; jedes Modell bekommt sein eigenes Tempoprofil
+            var field = CarSpecs.InClass(mySpec.cls);
+            var profiles = new Dictionary<string, float[]>();
+            foreach (var s in field) profiles[s.id] = s.id == carId ? track.lineSpeed : s.Profile(track);
             int total = mode == 0 ? 1 + Mathf.Clamp(opponents, 0, 9) : 1;
             int mySlot = mode != 0 ? 0 : gridChoice switch { 0 => total - 1, 1 => total / 2, 2 => 0, _ => Random.Range(0, total) };
-            int liveries = CarSpawner.LiveryCount(carId);
+
             var rnd = new System.Random(1234 + trackIdx);
             int ai = 0;
             for (int g = 0; g < total; g++)
             {
                 bool isMe = g == mySlot;
-                int liv = isMe ? livery : (livery + 1 + ai) % Mathf.Max(1, liveries);
-                var r = new Racer { player = isMe, livery = liv, color = CarSpawner.LiveryColor(liv), name = isMe ? "Du" : AiNames[ai % AiNames.Length] };
-                r.car = CarSpawner.Build(carId, liv, r.name);
+                string id = isMe ? carId : field[(ai + 1) % field.Count].id;
+                int liv = isMe ? livery : (livery + 1 + ai) % Mathf.Max(1, CarSpawner.LiveryCount(id));
+                var r = new Racer { player = isMe, livery = liv, color = CarSpawner.LiveryColor(id, liv), name = isMe ? "Du" : AiNames[ai % AiNames.Length] };
+                r.car = CarSpawner.Build(id, liv, r.name, !isMe);
                 r.car.gameObject.AddComponent<AudioSource>();
                 var au = r.car.gameObject.AddComponent<CarAudio>();
                 au.car = r.car;
                 au.spatial = !isMe;
                 r.car.gameObject.AddComponent<CarDust>().car = r.car;
                 r.ai = r.car.gameObject.AddComponent<AiDriver>();
-                r.ai.car = r.car; r.ai.track = track;
+                r.ai.car = r.car; r.ai.track = track; r.ai.profile = profiles[id];
                 if (selfTest) { var rn = r; r.ai.OnReset = a => L($"      Reset {rn.name}: {a.lastReason}"); }
                 if (isMe)
                 {
                     me = r; audioCar = au;
-                    r.ai.basePace = 0.97f;
+                    r.ai.basePace = 0.97f * mySpec.ai;
                 }
                 else
                 {
                     r.car.automatic = true; r.car.steerAssist = false; r.car.abs = 1; r.car.tc = 2;
-                    r.ai.basePace = aiPace * (0.97f + 0.03f * (float)rnd.NextDouble());
+                    r.ai.basePace = aiPace * r.car.spec.ai * (0.97f + 0.03f * (float)rnd.NextDouble());
                     r.ai.lineError = 0.2f + 0.8f * (float)rnd.NextDouble();
                     ai++;
                 }
@@ -259,6 +265,7 @@ namespace GT
         // ======================= Ablauf =======================
         void Update()
         {
+            UpdateStudio();
             if (input.MenuTap) { menuOpen = !menuOpen; page = Page.Main; }
             Time.timeScale = menuOpen && !selfTest ? 0 : 1;
             if (messageTimer > 0) messageTimer -= Time.unscaledDeltaTime;
@@ -475,6 +482,7 @@ namespace GT
             // Bildschirmraender (Kamera-Ausschnitt/abgerundete Ecken) freihalten
             var sa = Screen.safeArea;
             safeL = sa.xMin / scale; safeR = (Screen.width - sa.xMax) / scale;
+            if (menuOpen && !selfTest && page == Page.Cars) { CarsPage(W, H); return; }
             if (track != null && me != null) Hud(W, H);
             if (menuOpen && !selfTest) Menu(W, H);
         }
@@ -690,13 +698,13 @@ namespace GT
 
         void MainPage()
         {
-            Title("GT3 RENNEN MOBILE");
+            Title("GT RENNEN MOBILE");
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(mode == 0 ? "▶  Rennen starten" : "▶  Zeitfahren starten", btn))
             {
                 PlayerPrefs.SetInt("gt.track", trackIdx); PlayerPrefs.SetInt("gt.mode", mode); PlayerPrefs.SetInt("gt.opp", opponents);
                 PlayerPrefs.SetInt("gt.laps", laps); PlayerPrefs.SetInt("gt.grid", gridChoice); PlayerPrefs.SetFloat("gt.ai", aiPace);
-                PlayerPrefs.SetInt("gt.livery", livery); PlayerPrefs.Save();
+                SaveCar();
                 mapMin = mapMax = Vector2.zero;
                 BuildSession();
                 menuOpen = false;
@@ -709,7 +717,7 @@ namespace GT
             if (GUILayout.Button("Optionen", btn)) Go(Page.Options);
             if (GUILayout.Button("Hilfe", btn)) Go(Page.Help);
             GUILayout.EndHorizontal();
-            GUILayout.Space(10);
+            CarBanner();
             GUILayout.Label("Strecke", label);
             GUILayout.BeginHorizontal();
             for (int i = 0; i < Tracks.All.Length; i++) if (GUILayout.Toggle(trackIdx == i, Tracks.All[i].name, btn)) trackIdx = i;
@@ -730,8 +738,7 @@ namespace GT
                 for (int i = 0; i < GridNames.Length; i++) if (GUILayout.Toggle(gridChoice == i, GridNames[i], btn)) gridChoice = i;
                 GUILayout.EndHorizontal();
             }
-            int lc = CarSpawner.LiveryCount(CarSpawner.Ids[0]);
-            livery = Stepper($"{CarSpawner.Title(CarSpawner.Ids[0])} – Lackierung", livery + 1, 1, lc, true) - 1;
+
             GUILayout.Space(20);
         }
 
@@ -851,7 +858,8 @@ namespace GT
                 "Dicht hinter einem anderen Auto bist du im Windschatten schneller. Bremshilfe, automatisches Gas und das Fahrmodell \"Simulation\" findest du unter Optionen.\n\n" +
                 "Fahrtipps: Die Tafeln 3-2-1 stehen 150/100/50 m vor der Kurve. Gerade anbremsen, sanft einlenken, " +
                 "erst am Scheitel wieder Gas. Mit viel Tempo drückt der Abtrieb das Auto auf die Straße.\n\n" +
-                "Automodell: " + CarSpawner.Credits() + "\nDas Modell darf nur nicht-kommerziell verwendet werden.", label);
+                "Autos: Unter \"Auto wechseln\" stehen 7 Klassen. Die Gegner fahren immer Autos deiner Klasse. Rekorde zählen je Auto.\n\n" +
+                "Automodelle:" + CarSpawner.Credits() + "\nDas Porsche-Modell darf nur nicht-kommerziell verwendet werden.", label);
             GUILayout.Space(10);
             if (GUILayout.Button("Zurück", btn)) Go(Page.Main);
         }
@@ -878,6 +886,7 @@ namespace GT
             int onlyTrack = ti_ >= 0 && args.Length > ti_ + 1 ? int.Parse(args[ti_ + 1]) : -1;
             int[][] runs = onlyTrack >= 0 ? new[] { new[] { onlyTrack, 7, 2 } } : quick ? new[] { new[] { 1, 5, 2 } } : new[] { new[] { 0, 7, 2 }, new[] { 1, 5, 2 }, new[] { 2, 7, 2 } };
             // Teil-Laeufe fuer parallele Prozesse: "-part simcade -track N" oder "-part drive", Ergebnis in "-out Datei"
+            if (Arg(args, "-car") != null) carId = CarSpecs.Get(Arg(args, "-car")).id;
             string part = Arg(args, "-part") ?? "";
             string outFile = Arg(args, "-out") ?? "selftest.txt";
             if (part != "") runs = new int[0][];
@@ -921,13 +930,13 @@ namespace GT
                 L($"  Rennen {Tracks.All[trackIdx].name}, {laps} Runden: {finishCount}/{racers.Count} im Ziel, Spieler max {maxSpeed:0} km/h");
                 foreach (var r in order)
                 {
-                    L($"    {r.pos}. {r.name,-14} {(r.finished ? Fmt(r.finishTime) : "nicht im Ziel")}  beste Runde {Fmt(r.bestLap)}  Zuruecksetzen {r.ai.resets}x");
+                    L($"    {r.pos}. {r.name,-14} {r.car.spec.id,-11} {(r.finished ? Fmt(r.finishTime) : "nicht im Ziel")}  beste Runde {Fmt(r.bestLap)}  Zuruecksetzen {r.ai.resets}x");
                     if (!r.finished || r.ai.resets > 2) fail = true;
                 }
                 if (me.lastLap < 0 || me.lastLap > track.idealLap * 1.45f) fail = true;
             }
             autopilot = false;
-            if (part == "drive" || part == "" && !quick && onlyTrack < 0) { simcade = false; ApplyCarSettings(); yield return DriveTests(); yield return AbuseTest(r => fail |= !r); }
+            if (part == "drive" || part == "" && !quick && onlyTrack < 0) { BuildSession(); simcade = false; ApplyCarSettings(); yield return DriveTests(); yield return AbuseTest(r => fail |= !r); }
             L(fail ? "ERGEBNIS: FEHLER" : "ERGEBNIS: OK");
             File.WriteAllText(Path.Combine(Application.dataPath, "..", outFile), log.ToString());
             Application.Quit(fail ? 1 : 0);
@@ -972,7 +981,7 @@ namespace GT
                 if (car.speedKmh >= 200) t200 = Time.time - ta;
                 yield return null;
             }
-            L($"  Beschleunigung: 0-100 {t100:0.0} s, 0-200 {t200:0.0} s");
+            L($"  Beschleunigung: 0-100 {t100:0.0} s, 0-200 {t200:0.0} s (Anzeige in der Auswahl: 0-100 {car.spec.Accel(100):0.0} s, Spitze {car.spec.VMax * 3.6f:0} km/h)");
             // Bremsweg
             foreach (float v in new[] { 100f, 250f })
             {
@@ -1079,6 +1088,8 @@ namespace GT
                 for (int f = 0; f < 5; f++) yield return null;
                 ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"menu_{pg}.png")); yield return null;
             }
+            yield return CarShots(dir);
+            mode = 0; BuildSession();
             var oldCtrl = input.ctrl;
             input.ctrl = RaceInput.Ctrl.Tasten; input.showShift = true;
             menuOpen = false;
