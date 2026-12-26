@@ -13,6 +13,7 @@ namespace GT
         public RaceCar car;
         public Track track;
         public float pace = 0.97f;          // Anteil des Tempoprofils
+        public float basePace = 0.97f;       // Ausgangswert, nach dem Ziel wird pace gesenkt
         public float lineError;             // persoenliche Abweichung von der Linie (m)
         public int idx = -1;
         public bool active;

@@ -8,7 +8,7 @@ namespace GT
     /// Liefert das Rueckstellmoment der Vorderraeder fuer das Force Feedback.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
-    public class RaceCar : MonoBehaviour
+    public partial class RaceCar : MonoBehaviour
     {
         public class Wheel
         {
@@ -152,7 +152,7 @@ namespace GT
             float B = Mathf.Tan(Mathf.PI / (2f * C));
             float f = Mathf.Sin(C * Mathf.Atan(B * s));
             // Gleitreibung: auch voll blockiert/rutschend bleibt ein Grossteil der Haftung
-            return s > 1f ? Mathf.Max(f, 0.8f) : f;
+            return s > 1f ? Mathf.Max(f, simcade ? 0.94f : 0.8f) : f;
         }
 
         public void Shift(int dir)
@@ -196,7 +196,7 @@ namespace GT
             shiftCut = shiftTimer > 0;
 
             // ---- Lenkung ----
-            steerAngle = steerIn * maxSteerDeg;
+            steerAngle = steerIn * (simcade ? UsefulSteerDeg(Mathf.Max(0, vLong)) : maxSteerDeg);
             if (speedSteer) { float vs = Mathf.Max(0, vLong) / 42f; steerAngle /= 1f + vs * vs; }
             if (steerAssist)
             {
@@ -280,7 +280,8 @@ namespace GT
             frontRoadKick = (wheels[0].compVel - wheels[1].compVel);
 
             // ---- Luftwiderstand / Abtrieb ----
-            rb.AddForce(-vel * vel.magnitude * dragCoef);
+            rb.AddForce(-vel * vel.magnitude * dragCoef * (1f - 0.35f * slipstream));
+            Stabilize(vel);
             float vF = Mathf.Max(0, Vector3.Dot(vel, transform.forward));
             float dfN = downforce * vF * vF;
             rb.AddForceAtPosition(-up * dfN * aeroBalance, transform.TransformPoint(new Vector3(0, 0.25f, wheels[0].mount.z)));
@@ -374,7 +375,7 @@ namespace GT
             float den = Mathf.Max(Mathf.Abs(vx), 2.5f);
             w.sy = vy / den;
             float syN = w.sy / (p.peakAngle * (w.front ? 1.1f : 0.9f));   // hinten seitensteifer (breitere Reifen): Heck folgt schneller, bricht nicht aus
-            float muFz = p.mu * gripScale * (w.front ? 1f : 1.07f) * w.fz * (1f - 0.12f * Mathf.Clamp01(w.fz / 5000f - 0.5f));   // Lastempfindlichkeit (Slicks)
+            float muFz = p.mu * gripScale * GripBonus(w) * (w.front ? 1f : 1.07f) * w.fz * (1f - 0.12f * Mathf.Clamp01(w.fz / 5000f - 0.5f));   // Lastempfindlichkeit (Slicks)
 
             float sumFx = 0, sumFy = 0;
             for (int k = 0; k < SubSteps; k++)
@@ -408,7 +409,7 @@ namespace GT
                 w.sNorm = s;
             }
             float Fx = sumFx / SubSteps, Fy = sumFy / SubSteps;
-            float roll = -p.rolling * w.fz * Mathf.Clamp(vx / 0.5f, -1f, 1f);
+            float roll = -p.rolling * RollFactor(w) * w.fz * Mathf.Clamp(vx / 0.5f, -1f, 1f);
             w.fx = Fx; w.fy = Fy;
             rb.AddForceAtPosition(fwd * (Fx + roll) + right * Fy, w.contact);
 

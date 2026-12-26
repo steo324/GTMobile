@@ -11,6 +11,7 @@ namespace GT
         Camera cam;
         CarModel model; RaceCar modelOf;
         Vector3 smoothDir;
+        float speedFov;
         Vector3 pos;
 
         void Awake()
@@ -33,14 +34,16 @@ namespace GT
             if (!car) return;
             var t = car.transform;
             Vector3 vel = car.rb.linearVelocity;
-            cam.fieldOfView = mode >= Mode.Motorhaube ? fov + 5f : fov;
+            // Tempogefuehl: Sichtfeld waechst mit der Geschwindigkeit
+            speedFov = Mathf.Lerp(speedFov, Mathf.Clamp01((vel.magnitude - 15f) / 60f), 1f - Mathf.Exp(-Time.deltaTime * 3f));
+            cam.fieldOfView = mode >= Mode.Motorhaube ? fov + 5f + speedFov * 7f : fov + speedFov * 14f;
             switch (mode)
             {
                 case Mode.Verfolger:
                 case Mode.Weit:
                 {
                     float dist = mode == Mode.Weit ? 8.5f : 5.8f;
-                    float height = mode == Mode.Weit ? 2.8f : 1.9f;
+                    float height = mode == Mode.Weit ? 3.6f : 2.7f;
                     Vector3 want = t.forward;
                     if (vel.magnitude > 3f && Vector3.Dot(vel.normalized, t.forward) > -0.2f) want = Vector3.Lerp(t.forward, vel.normalized, 0.45f);
                     want.y = 0;
@@ -52,7 +55,7 @@ namespace GT
                         target.y = Mathf.Max(target.y, hit.point.y + 0.8f);
                     pos = Vector3.Lerp(pos, target, 1f - Mathf.Exp(-Time.deltaTime * 12f));
                     transform.position = pos;
-                    transform.rotation = Quaternion.LookRotation(t.position + Vector3.up * 0.9f + smoothDir * 2f - pos);
+                    transform.rotation = Quaternion.LookRotation(t.position + Vector3.up * 0.9f + smoothDir * 5f - pos);
                     break;
                 }
                 case Mode.Motorhaube:

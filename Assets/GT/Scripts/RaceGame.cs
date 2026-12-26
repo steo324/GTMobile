@@ -11,7 +11,7 @@ namespace GT
     /// Rundenzeiten (ungueltig bei Verlassen der Strecke), HUD mit Tabelle und Streckenkarte, Ergebnis, Menue.
     /// "-selftest": KI-Rennen auf beiden Strecken + Fahrtests; "-screenshots": Bilder zum Pruefen der Optik.
     /// </summary>
-    public class RaceGame : MonoBehaviour
+    public partial class RaceGame : MonoBehaviour
     {
         enum State { None, Countdown, Racing, Finished }
         enum Page { Main, Controls, Options, Help }
@@ -104,6 +104,7 @@ namespace GT
             gridChoice = PlayerPrefs.GetInt("gt.grid", 1);
             aiPace = PlayerPrefs.GetFloat("gt.ai", 0.95f);
             livery = PlayerPrefs.GetInt("gt.livery", 0);
+            LoadSimcade();
 
             input = gameObject.AddComponent<RaceInput>();
 
@@ -139,7 +140,7 @@ namespace GT
             else if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-screenshots") >= 0) StartCoroutine(Screenshots());
         }
 
-        string BestKey => "best." + Tracks.All[trackIdx].id;
+        string BestKey => BestKeyFor(Tracks.All[trackIdx].id);
 
         // ======================= Aufbau =======================
         void BuildSession()
@@ -177,17 +178,12 @@ namespace GT
                 if (isMe)
                 {
                     me = r; audioCar = au;
-                    r.car.automatic = PlayerPrefs.GetInt("car.auto", 1) == 1;
-                    r.car.steerAssist = PlayerPrefs.GetInt("car.assist", 1) == 1;
-                    r.car.speedSteer = PlayerPrefs.GetInt("car.speedsteer", 1) == 1;
-                    r.car.abs = PlayerPrefs.GetInt("car.abs", 1);
-                    r.car.tc = PlayerPrefs.GetInt("car.tc", 2);
-                    r.ai.pace = 0.97f;
+                    r.ai.basePace = 0.97f;
                 }
                 else
                 {
                     r.car.automatic = true; r.car.steerAssist = false; r.car.abs = 1; r.car.tc = 2;
-                    r.ai.pace = aiPace * (0.97f + 0.03f * (float)rnd.NextDouble());
+                    r.ai.basePace = aiPace * (0.97f + 0.03f * (float)rnd.NextDouble());
                     r.ai.lineError = 0.2f + 0.8f * (float)rnd.NextDouble();
                     ai++;
                 }
@@ -195,7 +191,6 @@ namespace GT
                 AiDriver.AllCars.Add(r.car);
             }
             cam.car = me.car;
-            input.showShift = !me.car.automatic;
             bestEver = PlayerPrefs.GetFloat(BestKey, -1);
             PlaceGrid();
         }
@@ -213,9 +208,10 @@ namespace GT
                 r.idx = gi; r.ai.idx = gi;
                 r.lap = 0; r.finished = false; r.lapInvalid = false; r.lastLap = r.bestLap = -1; r.split = r.bestSplit = null;
                 r.cp.Clear();
-                r.ai.active = false; r.ai.resets = 0;
+                r.ai.active = false; r.ai.resets = 0; r.ai.pace = r.ai.basePace;
                 r.car.inputLocked = true;
             }
+            ApplyCarSettings();
             cam.Snap();
             finishCount = 0;
             lightsOn = 0;
@@ -243,7 +239,7 @@ namespace GT
         {
             if (me == null) return;
             me.ai.active = autopilot && state == State.Racing;
-            if (autopilot) { me.car.steerAssist = false; me.car.speedSteer = false; }
+            if (autopilot) AiTakesPlayerCar();
         }
 
         void SetLights(int n)
@@ -270,11 +266,8 @@ namespace GT
 
             if (!me.ai.active && !testDrive)
             {
-                me.car.steerIn = input.Steer;
-                me.car.throttleIn = input.Throttle;
-                me.car.brakeIn = input.Brake;
-                me.car.clutchIn = input.Clutch;
-                me.car.handbrakeIn = 0;
+                input.carSpeed = me.car.rb.linearVelocity.magnitude;
+                DrivePlayer(input.Steer, input.Throttle, input.Brake);
             }
             if (!menuOpen)
             {
@@ -284,6 +277,8 @@ namespace GT
                 if (input.ResetCar && state == State.Racing && !me.finished) { me.ai.idx = me.idx; me.ai.Respawn(); me.lapInvalid = true; Msg("Zurückgesetzt – Runde ungültig", 2f); }
                 if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) PlaceGrid();
             }
+            UpdateSlipstream();
+            UpdateLine();
             if (menuOpen && !selfTest) return;
 
             switch (state)
@@ -355,6 +350,7 @@ namespace GT
                             state = State.Finished;
                             resultsTimer = 0;
                             Msg(r.pos == 1 ? "SIEG!" : $"Ziel – Platz {r.pos}", 5f);
+                            AiTakesPlayerCar();
                             r.ai.pace = 0.7f;
                             r.ai.active = true;   // Auslaufrunde
                         }
@@ -498,6 +494,8 @@ namespace GT
             Shadow(new Rect(x, y + 92, 300, 30), (car.automatic ? "Automatik" : "Sequenziell") + $"   {car.rpm:0} U/min", small);
             Lamp(new Rect(x, y + 126, 80, 28), "ABS", car.abs > 0, car.absActive);
             Lamp(new Rect(x + 90, y + 126, 80, 28), car.tc > 0 ? $"TC {car.tc}" : "TC", car.tc > 0, car.tcActive);
+            if (brakeHelp > 0) Lamp(new Rect(x + 180, y + 126, 110, 28), "BREMSH.", true, brakeHelpActive);
+            if (car.slipstream > 0.3f) Shadow(new Rect(W / 2 - 200, H - 290, 400, 34), "WINDSCHATTEN", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold });
 
             // Runde / Zeiten
             float now = Time.time;
@@ -716,7 +714,7 @@ namespace GT
             GUILayout.BeginHorizontal();
             for (int i = 0; i < Tracks.All.Length; i++) if (GUILayout.Toggle(trackIdx == i, Tracks.All[i].name, btn)) trackIdx = i;
             GUILayout.EndHorizontal();
-            GUILayout.Label(Tracks.All[trackIdx].info + (PlayerPrefs.GetFloat("best." + Tracks.All[trackIdx].id, -1) > 0 ? $"   ·   Rekord {Fmt(PlayerPrefs.GetFloat("best." + Tracks.All[trackIdx].id))}" : ""), small);
+            GUILayout.Label(Tracks.All[trackIdx].info + (PlayerPrefs.GetFloat(BestKey, -1) > 0 ? $"   ·   Rekord {Fmt(PlayerPrefs.GetFloat(BestKey))}" : ""), small);
             GUILayout.Label("Modus", label);
             GUILayout.BeginHorizontal();
             if (GUILayout.Toggle(mode == 0, "Rennen gegen KI", btn)) mode = 0;
@@ -804,27 +802,26 @@ namespace GT
         void OptionsPage()
         {
             Title("Optionen");
-            var car = me?.car;
+            SimcadeOptions();
+            GUILayout.Label("Getriebe", label);
             bool auto = PlayerPrefs.GetInt("car.auto", 1) == 1;
             GUILayout.BeginHorizontal();
             if (GUILayout.Toggle(auto, "Automatik", btn)) auto = true;
             if (GUILayout.Toggle(!auto, "Selbst schalten (+/−)", btn)) auto = false;
             GUILayout.EndHorizontal();
             PlayerPrefs.SetInt("car.auto", auto ? 1 : 0);
-            if (car) car.automatic = auto;
-            input.showShift = !auto;
+            if (!simcade)
+            {
             bool assist = Toggle(PlayerPrefs.GetInt("car.assist", 1) == 1, "Lenkhilfe (Räder schlagen nur so weit ein, wie die Reifen greifen)");
             PlayerPrefs.SetInt("car.assist", assist ? 1 : 0);
-            if (car) car.steerAssist = assist;
             bool ss = Toggle(PlayerPrefs.GetInt("car.speedsteer", 1) == 1, "Weniger Lenkeinschlag bei hohem Tempo");
             PlayerPrefs.SetInt("car.speedsteer", ss ? 1 : 0);
-            if (car) car.speedSteer = ss;
             bool abs = Toggle(PlayerPrefs.GetInt("car.abs", 1) == 1, "ABS");
             PlayerPrefs.SetInt("car.abs", abs ? 1 : 0);
-            if (car) car.abs = abs ? 1 : 0;
             int tc = Stepper("Traktionskontrolle (0 = aus)", PlayerPrefs.GetInt("car.tc", 2), 0, 3);
             PlayerPrefs.SetInt("car.tc", tc);
-            if (car) car.tc = tc;
+            }
+            if (me != null && !me.ai.active) ApplyCarSettings();
             GUILayout.Space(8);
             GUILayout.BeginHorizontal();
             GUILayout.Label("Kamera: " + cam.mode, label, GUILayout.Height(76));
@@ -850,6 +847,8 @@ namespace GT
                 "Steuerung: Neigen – das Handy wie ein Lenkrad kippen. Oder Lenktasten ◀ ▶ links unten. Umschalten unter \"Steuerung\".\n" +
                 "GAS rechts unten, BREMSE links unten (bei Lenktasten neben dem Gas). Oben rechts: RESET zurücksetzen, CAM Kamera, II Pause.\n\n" +
                 "Track Limits: Sind alle vier Räder neben der Strecke (hinter der weißen Linie), wird die Runde ungültig (Zeit rot).\n\n" +
+                "Simcade: Dein Auto hat mehr Grip und fängt Dreher ab. Folge der Ideallinie: grün Gas, gelb lupfen, rot bremsen. " +
+                "Dicht hinter einem anderen Auto bist du im Windschatten schneller. Bremshilfe, automatisches Gas und das Fahrmodell \"Simulation\" findest du unter Optionen.\n\n" +
                 "Fahrtipps: Die Tafeln 3-2-1 stehen 150/100/50 m vor der Kurve. Gerade anbremsen, sanft einlenken, " +
                 "erst am Scheitel wieder Gas. Mit viel Tempo drückt der Abtrieb das Auto auf die Straße.\n\n" +
                 "Automodell: " + CarSpawner.Credits() + "\nDas Modell darf nur nicht-kommerziell verwendet werden.", label);
@@ -859,6 +858,8 @@ namespace GT
 
         // ======================= Selbsttest =======================
         void L(string s) { log.AppendLine(s); Debug.Log("[SELFTEST] " + s); }
+
+        static string Arg(string[] a, string n) { int i = System.Array.IndexOf(a, n); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
         IEnumerator SelfTest()
         {
@@ -876,6 +877,11 @@ namespace GT
             int ti_ = System.Array.IndexOf(args, "-track");
             int onlyTrack = ti_ >= 0 && args.Length > ti_ + 1 ? int.Parse(args[ti_ + 1]) : -1;
             int[][] runs = onlyTrack >= 0 ? new[] { new[] { onlyTrack, 7, 2 } } : quick ? new[] { new[] { 1, 5, 2 } } : new[] { new[] { 0, 7, 2 }, new[] { 1, 5, 2 }, new[] { 2, 7, 2 } };
+            // Teil-Laeufe fuer parallele Prozesse: "-part simcade -track N" oder "-part drive", Ergebnis in "-out Datei"
+            string part = Arg(args, "-part") ?? "";
+            string outFile = Arg(args, "-out") ?? "selftest.txt";
+            if (part != "") runs = new int[0][];
+            if (part == "simcade") yield return SimcadeTest(Mathf.Max(0, onlyTrack), r => fail |= !r);
             foreach (var run in runs)
             {
                 trackIdx = run[0]; mode = 0; opponents = run[1]; laps = run[2]; gridChoice = 1; aiPace = 0.95f;
@@ -921,9 +927,9 @@ namespace GT
                 if (me.lastLap < 0 || me.lastLap > track.idealLap * 1.45f) fail = true;
             }
             autopilot = false;
-            if (!quick && onlyTrack < 0) yield return DriveTests();
+            if (part == "drive" || part == "" && !quick && onlyTrack < 0) { simcade = false; ApplyCarSettings(); yield return DriveTests(); yield return AbuseTest(r => fail |= !r); }
             L(fail ? "ERGEBNIS: FEHLER" : "ERGEBNIS: OK");
-            File.WriteAllText(Path.Combine(Application.dataPath, "..", "selftest.txt"), log.ToString());
+            File.WriteAllText(Path.Combine(Application.dataPath, "..", outFile), log.ToString());
             Application.Quit(fail ? 1 : 0);
         }
 
@@ -1079,6 +1085,7 @@ namespace GT
             for (int f = 0; f < 5; f++) yield return null;
             ScreenCapture.CaptureScreenshot(Path.Combine(dir, "tasten.png")); yield return null;
             input.ctrl = oldCtrl; input.showShift = !me.car.automatic;
+            yield return LineShots(dir);
             if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-menuonly") >= 0) { Application.Quit(0); yield break; }
             for (int ti = 0; ti < Tracks.All.Length; ti++)
             {

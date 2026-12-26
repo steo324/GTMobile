@@ -22,6 +22,7 @@ namespace GT
         public bool tiltInvert;
         public float tiltDead = 1.5f;      // Totzone in Grad
         public float steerSpeed = 3.2f;    // Tasten-Lenkung: Anstieg pro Sekunde
+        public float carSpeed;             // m/s, setzt das Spiel
         public bool showShift;             // Schalttasten sichtbar (Handschaltung)
 
         // Ausgaenge
@@ -120,6 +121,14 @@ namespace GT
             return Zone.None;
         }
 
+        /// <summary>Tasten-Lenkung: bei hohem Tempo ruhiger, damit kurzes Antippen fein dosiert.</summary>
+        public static float Ramp(float cur, float target, float speed, float dt, float carSpeed)
+        {
+            bool back = target == 0 || Mathf.Sign(target) != Mathf.Sign(cur);
+            speed *= Mathf.Lerp(1f, 0.45f, Mathf.InverseLerp(10f, 60f, carSpeed));
+            return Mathf.MoveTowards(cur, target, (back ? speed * 1.5f : speed) * dt);
+        }
+
         bool Tap(Zone z) => held[(int)z] && !prevHeld[(int)z];
 
         void Update()
@@ -147,8 +156,7 @@ namespace GT
             // Tasten-Lenkung (Touch oder Tastatur): weich ansteigen, schnell zurueck
             float btnTarget = (held[(int)Zone.Right] ? 1 : 0) - (held[(int)Zone.Left] ? 1 : 0);
             if (kbTarget != 0) btnTarget = kbTarget;
-            float rate = btnTarget == 0 || Mathf.Sign(btnTarget) != Mathf.Sign(kbSteer) ? steerSpeed * 2f : steerSpeed;
-            kbSteer = Mathf.MoveTowards(kbSteer, btnTarget, rate * dt);
+            kbSteer = Ramp(kbSteer, btnTarget, steerSpeed, dt, carSpeed);
 
             // Neigen
             TiltDeg = Mathf.DeltaAngle(tiltCenter, RawTilt()) * (tiltInvert ? -1 : 1);

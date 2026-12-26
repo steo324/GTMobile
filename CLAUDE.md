@@ -30,3 +30,13 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
   `RaceGame.Controls` zeichnet dieselben Rechtecke (`ZoneRect`). Am PC: Maus = Finger, Tastatur WASD.
 - Handy-Modus (`Application.isMobilePlatform` oder `-mobile`): Physik 120 Hz, 60 fps, harte Schatten 70 m, Gelände 513².
 - Strecken `Tracks.All` → `TrackBuilder`; `RaceCar` Fahrphysik; `AiDriver` KI auf der Ideallinie.
+
+## Simcade
+
+- `RaceCar.Simcade.cs`: nur Spielerauto (`simcade`): mehr Grip, sanfter Abriss, Lenkung auf nutzbaren Einschlag skaliert,
+  Stabilisierung ab 8° Schwimmwinkel, Windschatten. KI fährt immer die Simulationsphysik (Lenkung darauf abgestimmt).
+- `RaceGame.Simcade.cs`: Fahrmodell-Auswahl, Bremshilfe (aus/leicht/stark), Auto-Gas, farbige Ideallinie. Rekorde je Fahrmodell getrennt (`best.sc.*`).
+- Tests laufen parallel: `sh Tools/build_and_test.sh [alles|nur-build|nur-test] [rennen|simcade|fahrtest]`, Ergebnisse `Builds/GT/selftest_*.txt`.
+  "Daumen-Test" = grober Tastenfahrer mit Auto-Gas und starker Bremshilfe muss jede Strecke schaffen.
+- Bilder: `GTRennen.exe -screenshots -menuonly -mobile` (Menüs, Lenktasten, Ideallinie).
+- Releases: `gh release create vX --repo steo324/GTMobile Builds/Android/GTMobile.apk`.
