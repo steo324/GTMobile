@@ -14,7 +14,7 @@ namespace GT
     public partial class RaceGame : MonoBehaviour
     {
         enum State { None, Countdown, Racing, Finished }
-        enum Page { Main, Controls, Options, Help, Cars }
+        enum Page { Main, Controls, Options, Help, Cars, Credits }
 
         class Racer
         {
@@ -682,6 +682,7 @@ namespace GT
                 case Page.Controls: ControlsPage(); break;
                 case Page.Options: OptionsPage(); break;
                 case Page.Help: HelpPage(); break;
+                case Page.Credits: CreditsPage(); break;
             }
             GUILayout.EndScrollView();
             GUILayout.EndArea();
@@ -858,10 +859,18 @@ namespace GT
                 "Dicht hinter einem anderen Auto bist du im Windschatten schneller. Bremshilfe, automatisches Gas und das Fahrmodell \"Simulation\" findest du unter Optionen.\n\n" +
                 "Fahrtipps: Die Tafeln 3-2-1 stehen 150/100/50 m vor der Kurve. Gerade anbremsen, sanft einlenken, " +
                 "erst am Scheitel wieder Gas. Mit viel Tempo drückt der Abtrieb das Auto auf die Straße.\n\n" +
-                "Autos: Unter \"Auto wechseln\" stehen 7 Klassen. Die Gegner fahren immer Autos deiner Klasse. Rekorde zählen je Auto.\n\n" +
-                "Automodelle:" + CarSpawner.Credits() + "\nDas Porsche-Modell darf nur nicht-kommerziell verwendet werden.", label);
+                "Autos: Unter \"Auto wechseln\" stehen " + CarSpecs.Classes.Length + " Klassen. Die Gegner fahren immer Autos deiner Klasse. Rekorde zählen je Auto.", label);
             GUILayout.Space(10);
+            if (GUILayout.Button("Automodelle und Lizenzen", btn)) Go(Page.Credits);
             if (GUILayout.Button("Zurück", btn)) Go(Page.Main);
+        }
+
+        void CreditsPage()
+        {
+            Title("Automodelle und Lizenzen");
+            GUILayout.Label(CarSpawner.Credits() + "\n\nDas Porsche-Modell darf nur nicht-kommerziell verwendet werden.", label);
+            GUILayout.Space(10);
+            if (GUILayout.Button("Zurück", btn)) Go(Page.Help);
         }
 
         // ======================= Selbsttest =======================
@@ -981,7 +990,7 @@ namespace GT
                 if (car.speedKmh >= 200) t200 = Time.time - ta;
                 yield return null;
             }
-            L($"  Beschleunigung: 0-100 {t100:0.0} s, 0-200 {t200:0.0} s (Anzeige in der Auswahl: 0-100 {car.spec.Accel(100):0.0} s, Spitze {car.spec.VMax * 3.6f:0} km/h)");
+            L($"  Beschleunigung: 0-100 {t100:0.0} s, 0-200 {t200:0.0} s (Anzeige in der Auswahl: 0-100 {car.spec.t100:0.0} s, Spitze {car.spec.VMax * 3.6f:0} km/h)");
             // Bremsweg
             foreach (float v in new[] { 100f, 250f })
             {
@@ -1082,7 +1091,7 @@ namespace GT
             string dir = Path.Combine(Application.dataPath, "..", "shots");
             Directory.CreateDirectory(dir);
             // Menueseiten und Lenktasten-Layout
-            foreach (var pg in new[] { Page.Main, Page.Controls, Page.Options })
+            foreach (var pg in new[] { Page.Main, Page.Controls, Page.Options, Page.Help, Page.Credits })
             {
                 page = pg; menuOpen = true;
                 for (int f = 0; f < 5; f++) yield return null;

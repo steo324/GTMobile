@@ -129,15 +129,22 @@ namespace GT
 
         public static string Credits()
         {
+            if (credits != null) return credits;
             var sb = new System.Text.StringBuilder();
+            string many = "";   // Autos mit gleichem Urheber und gleicher Lizenz zusammenfassen: "Titel" von ...
             foreach (var s in CarSpecs.All)
             {
                 var p = Resources.Load<GameObject>("Cars/" + s.id);
                 var m = p ? p.GetComponent<CarModel>() : null;
-                if (m) sb.Append($"\n• {s.name}: {m.credit}");
+                if (!m) continue;
+                int cut = m.credit.IndexOf(ZhabCredit);
+                if (cut > 0) many += (many == "" ? "" : ", ") + s.name + " (" + m.credit.Substring(0, cut).Trim() + ")";
+                else sb.Append($"\n\n• {s.name}: {m.credit}");
             }
-            return sb.ToString();
+            return credits = "\n• " + many + ": Modelle" + ZhabCredit + " (sketchfab.com/DanielZhabotinsky), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), verändert" + sb;
         }
+        const string ZhabCredit = " von Daniel Zhabotinsky";
+        static string credits;
     }
 
     /// <summary>Dreht das Lenkrad im Cockpit mit dem Lenkeinschlag.</summary>

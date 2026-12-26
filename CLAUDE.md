@@ -39,6 +39,10 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - Modelle: `Tools/blender/build_cars.py` (Blender 5.2, Quellen in `Tools/blender/quellen`) → `Assets/GT/CarModels/*.glb`:
   `blender -b --factory-startup -P Tools/blender/build_cars.py -- Tools/blender/quellen <Ausgabe> [id ...]`, danach die .glb kopieren.
   Vorne = −Y, Räder `WHEEL_xx`, Lenkrad `STEER_HR`, Lack-Material `Lack`. Für `Porsche992_KI` muss Porsche992.glb im Ausgabeordner liegen.
+- Zehn Autos stammen von Daniel Zhabotinsky (`zhab()` im Skript). Die Originale (.glb, 2k) liegen nicht im Repo: Links in der README, Download nur mit
+  Sketchfab-Anmeldung, Ablage als `quellen/zhab/<name>_-_low_poly_model.glb`. Alle teilen sich dieselben Texturen: nur Kompakt, Sport und KompaktCup
+  enthalten Bilder, `CarModels.common` verteilt die Materialien (`UCB_*`, `RB1c_*`) nach Namen. Diese drei müssen in `Cars` zuerst stehen.
+- `CarSpec.t100` ist die im Fahrtest gemessene 0–100-Zeit; nach Änderungen an Motor oder Grip neu eintragen.
 - `Porsche992_KI` = Gegner-Fassung mit 36k statt 488k Dreiecken, teilt sich Materialien mit dem Original (`matsFrom`).
 - Neues Auto: Modell + Eintrag in `CarModels.Cars` + Eintrag in `CarSpecs.All`.
 - `RaceGame.Cars.cs`: Fahrzeugauswahl (Filter, Kacheln, drehbare Vorschau). Vorschau rendert eine eigene Kamera 1500 m über der Strecke;
@@ -50,7 +54,7 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
   Stabilisierung ab 8° Schwimmwinkel, Windschatten. KI fährt immer die Simulationsphysik (Lenkung darauf abgestimmt).
 - `RaceGame.Simcade.cs`: Fahrmodell-Auswahl, Bremshilfe (aus/leicht/stark), Auto-Gas, farbige Ideallinie. Rekorde je Fahrmodell getrennt (`best.sc.*`).
 - Tests laufen parallel: `bash Tools/build_and_test.sh [alles|nur-build|nur-test] [rennen|simcade|fahrtest]`, Ergebnisse `Builds/GT/selftest_*.txt`.
-  31 Läufe (Rennen je Klasse, Daumen- und Fahrtest je Auto), höchstens 9 gleichzeitig (`GT_JOBS`), rund 90 s.
+  38 Läufe (Rennen je Klasse, Daumen- und Fahrtest je Auto), höchstens 9 gleichzeitig (`GT_JOBS`), rund 90 s.
   "Daumen-Test" = grober Tastenfahrer mit Auto-Gas und starker Bremshilfe muss jede Strecke schaffen.
 - Bilder: `GTRennen.exe -screenshots -menuonly -mobile` (Fahrzeugauswahl, alle Autos in 3 Kameras, Menüs, Ideallinie).
 - Releases: `gh release create vX --repo steo324/GTMobile Builds/Android/GTMobile.apk`.

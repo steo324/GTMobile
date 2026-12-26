@@ -35,11 +35,17 @@ namespace GT.EditorTools
         }
 
         const string PorscheCredit = "\"porsche_992_gt3_r\" von MattDoesBlender (sketchfab.com/MattDoesBlender), CC-BY-NC-SA-4.0, verändert - nur nicht-kommerziell";
-        const string Rgs = "nach \"Free Low Poly Vehicles Pack\" von Rgsdev, CC0, verändert";
 
         /// <summary>Modell aus Tools/blender/build_cars.py: Raeder WHEEL_xx, Lenkrad STEER_HR, Lackmaterial "Lack".</summary>
         static Def Own(string id, float length, float tyreR, string credit, float eyeUp = 0) => new Def { id = id, eyeUp = eyeUp, title = id, credit = credit, length = length, tyreR = tyreR,
             power = 1f, mass = 1300f, eyeX = -0.36f, nameWheels = true, steeringWheel = "STEER_HR", paintMaterial = "Lack" };
+
+        static Def Zhab(string id, float length, float tyreR, string title, float eyeUp = 0) =>
+            Own(id, length, tyreR, $"\"{title}\" von Daniel Zhabotinsky (sketchfab.com/DanielZhabotinsky), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), verändert", eyeUp);
+
+        /// <summary>Materialien, die mehrere Autos gemeinsam nutzen (gleicher Name = gleiche Texturen); das erste Auto liefert sie.</summary>
+        static bool IsShared(string mat) => mat.StartsWith("UCB_") || mat.StartsWith("RB1c_");
+        static readonly Dictionary<string, Material> common = new Dictionary<string, Material>();
 
         public static readonly Def[] Cars =
         {
@@ -50,8 +56,11 @@ namespace GT.EditorTools
             // Gegner-Fassung (siehe Tools/blender/build_cars.py), teilt sich Materialien und Texturen mit dem Original
             new Def { id = "Porsche992_KI", title = "Porsche 911 GT3 R (992)", yaw = 0, eyeX = -0.38f, length = 4.62f, tyreR = 0.345f,
                 power = 1f, mass = 1300f, nameWheels = true, steeringWheel = "STEER_HR", paintMaterial = "EXT_Carpaint_Inst", matsFrom = "Porsche992", credit = PorscheCredit },
-            Own("Kompakt", 4.05f, 0.315f, Rgs), Own("KompaktCup", 4.08f, 0.32f, Rgs), Own("Limousine", 4.65f, 0.33f, Rgs), Own("Roadster", 4.15f, 0.315f, Rgs),
-            Own("Muscle", 4.84f, 0.34f, Rgs), Own("MuscleS", 4.84f, 0.34f, Rgs), Own("Sport", 4.45f, 0.345f, Rgs),
+            // Kompakt, Sport und KompaktCup zuerst: sie bringen die gemeinsamen Texturen aller Zhabotinsky-Autos mit
+            Zhab("Kompakt", 4.33f, 0.322f, "Sigil '07", 0.09f), Zhab("Sport", 4.51f, 0.367f, "Saba V12 '95", 0.04f), Zhab("KompaktCup", 3.90f, 0.303f, "Asti Stradale '89"),
+            Zhab("Roadster", 3.74f, 0.301f, "Roadster '00"), Zhab("Muscle", 4.72f, 0.306f, "Palomino Special '67"), Zhab("MuscleS", 5.24f, 0.316f, "Duke '69"),
+            Zhab("Limousine", 4.58f, 0.314f, "Kiri '94 Racemod"), Zhab("Coupe", 4.68f, 0.325f, "JDM Sport '99", 0.05f), Zhab("Tuner", 4.41f, 0.303f, "Tozzo '98 Tuned", 0.05f),
+            Zhab("Mittelmotor", 4.44f, 0.327f, "NFR '90", 0.05f),
             Own("Hyper", 4.36f, 0.38f, "\"Car Concept\" © 2024 Darmstadt Graphics Group GmbH, Modell und Texturen Eric Chadwick, CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht und verändert", 0.09f),
             Own("Prototyp", 5.10f, 0.35f, "eigenes Modell"), Own("Formel", 5.24f, 0.345f, "eigenes Modell"),
         };
@@ -76,6 +85,7 @@ namespace GT.EditorTools
         [MenuItem("GT/Auto-Modelle aufbereiten")]
         public static void RunAll()
         {
+            common.Clear();
             foreach (var d in Cars) Run(d);
             AssetDatabase.SaveAssets();
         }
@@ -294,7 +304,13 @@ namespace GT.EditorTools
                 {
                     var src = mats[i];
                     if (!src) continue;
-                    if (!map.TryGetValue(src, out var dst) && shared.TryGetValue(src.name, out dst)) map[src] = dst;
+                    if (!map.TryGetValue(src, out var dst) && (shared.TryGetValue(src.name, out dst) || common.TryGetValue(src.name, out dst))) map[src] = dst;
+                    if (!dst && IsShared(src.name))
+                    {
+                        bool tex = src.HasProperty("baseColorTexture") && src.GetTexture("baseColorTexture");
+                        if (!tex) Debug.LogError($"[Auto] {d.id}: gemeinsames Material {src.name} hat keine Textur");
+                        map[src] = common[src.name] = dst = src;
+                    }
                     if (!dst)
                     {
                         if (shared.Count > 0) Debug.LogWarning($"[Auto] {d.id}: Material {src.name} fehlt in {d.matsFrom}");

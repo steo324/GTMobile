@@ -1,6 +1,6 @@
 """Baut die Automodelle fuer GT Rennen Mobile (Blender 5.x, headless).
 blender -b --factory-startup -P build_cars.py -- <Quellen-Ordner> <Ausgabe-Ordner> [id ...]
-Quellen: khronos/CarConcept.glb (CC-BY 4.0) und rgs/... (CC0). Formel und Prototyp entstehen komplett hier.
+Quellen: khronos/CarConcept.glb (CC-BY 4.0) und zhab/<name>_-_low_poly_model.glb (Daniel Zhabotinsky, CC-BY 4.0, nicht im Repo, Links in README). Formel und Prototyp entstehen komplett hier.
 Vorne = -Y, oben = Z, Meter, Boden z = 0, links = +X. Raeder heissen WHEEL_xx, Lenkrad STEER_HR."""
 import bpy, bmesh, sys, math, os
 from mathutils import Vector, Matrix
@@ -193,41 +193,6 @@ def prototyp():
     o.append(box('da',(-.40,-.72,.42),(.40,-.42,.60),'Innen',.05)); o+=seat(.20,.18,.14)
     return [join(o,'Koerper'),steering(.20,-.33,.66,.14,True)]+wheels4(.80,.80,-1.5,1.5,.35,.35,.32,.33,rim=.70,spokes=10,dark=True,slick=True,wide=.026)
 
-def rgs(name,L,W,H,r,paint,wf=.62,yaw=0,dark=False,spokes=5,opened=False,ww=.215,wing_=False):
-    p=f"{SRC}/rgs/Free Low Poly Vehicles Pack by Rgsdev/{name}/{name}.fbx"; before=set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=p); bpy.context.view_layer.update()
-    new=[o for o in bpy.data.objects if o not in before]; b=[o for o in new if o.name.split('.')[0]==name and o.type=='MESH'][0]
-    me=b.data.copy(); me.transform(b.matrix_world); 
-    for o in new: bpy.data.objects.remove(o)
-    xs=[v.co.x for v in me.vertices]; ys=[v.co.y for v in me.vertices]; zs=[v.co.z for v in me.vertices]
-    top=max(zs); low=min(zs); fy=L/(max(ys)-min(ys)); y0=0
-    fx=W/2.36                               # 2,36 m = Karosserie ohne Spiegel
-    arch=.86 if name in ('Roadster','Sports') else .83; za=2*r+.035   # Radlauf-Oberkante im Original -> knapp ueber den Reifen
-    names=[m.name.split('.')[0] for m in me.materials]
-    mp={'body black':'Schwarz','body white':'Weiss','body beige':'Beige','body dark blue':'Streifen','windows':'Scheibe','rear lights':'Ruecklicht','headlights':'Licht','tires':'Schwarz','wheels':'Felge'}
-    if opened: mp['windows']='Glas'      # Frontscheibe hat auch eine Innenseite
-    remat(me,['Lack' if n==paint else mp.get(n,'Kante') for n in names])
-    for v in me.vertices:
-        z=v.co.z; v.co=(v.co.x*fx, v.co.y*fy, .14+(z-low)*(za-.14)/(arch-low) if z<arch else za+(z-arch)*(H-za)/(top-arch))
-    bm=bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=.002); bmesh.ops.dissolve_degenerate(bm,edges=bm.edges,dist=.001); bm.to_mesh(me); bm.free()
-    if me.has_custom_normals: me.free_normals_split() if hasattr(me,'free_normals_split') else None
-    b=link(bpy.data.objects.new('b',me)); o=[]
-    if not opened:
-        sh=me.copy(); bm=bmesh.new(); bm.from_mesh(sh); wi=[i for i,m in enumerate(sh.materials) if m.name=='Scheibe']
-        bmesh.ops.delete(bm,geom=[f for f in bm.faces if f.material_index in wi],context='FACES'); bm.normal_update()
-        for v in bm.verts: v.co-=v.normal*.018
-        bmesh.ops.reverse_faces(bm,faces=bm.faces); bm.to_mesh(sh); bm.free(); sh.materials.clear(); sh.materials.append(mat('Innen'))
-        for q in sh.polygons: q.material_index=0
-        o.append(link(bpy.data.objects.new('s',sh)))
-    bv=b.modifiers.new('b','BEVEL'); bv.width=.028; bv.segments=2; bv.limit_method='ANGLE'; bv.angle_limit=math.radians(18); bv.use_clamp_overlap=True; apply(b); smooth(b,50)
-    wn=b.modifiers.new('w','WEIGHTED_NORMAL'); wn.keep_sharp=True; apply(b); o.append(b)
-    ax=1.61*fy; side=max(abs(v.co.x) for v in me.vertices if abs(abs(v.co.y)-ax)<.55 and v.co.z<za+.12); tx=min(W/2,side)-ww/2-.02
-    dy=-.115*L; o.append(box('da',(-W*.40,dy-.42,.50*H),(W*.40,dy-.16,.625*H),'Innen',.04)); 
-    if not opened: o+=seat(.36,dy+.62,.22)+seat(-.36,dy+.62,.22)
-    if wing_:
-        zt=H*.86; o.append(wing('sw',-W*.42,W*.42,L/2-.34,zt+.12,.24,'Kante',.12))
-        for s in (1,-1): o.append(box('st',(s*W*.3-.012,L/2-.30,zt-.16),(s*W*.3+.012,L/2-.16,zt+.12),'Schwarz',.004))
-    return [join(o,'Koerper'),steering(.36,dy-.02,(.76 if opened else .635)*H,.17)]+wheels4(tx,tx,-ax,ax,r,r,ww,ww,rim=wf,spokes=spokes,dark=dark)
-
 def decimate(o,ratio):
     d=o.modifiers.new('d','DECIMATE'); d.ratio=ratio; d.use_collapse_triangulate=True; apply(o)
 def tris(o): return sum(len(p.vertices)-2 for p in o.data.polygons)
@@ -270,20 +235,52 @@ def porsche_ki():
         if t>150 : decimate(o, .06 if t>4000 else .12 if t>800 else .3)
     return [o for o in bpy.data.objects]
 
+def zhab(file, tex=False, rename={}, drop=()):
+    """Autos von Daniel Zhabotinsky (CC-BY 4.0, Sketchfab). Alle teilen sich dieselben Texturen: nur Modelle mit tex=True
+    bringen Bilder mit, der Rest bekommt die Materialien beim Aufbereiten in Unity (gleicher Name)."""
+    bpy.ops.import_scene.gltf(filepath=f"{SRC}/zhab/{file}_-_low_poly_model.glb"); bpy.context.view_layer.update()
+    ms=[o for o in bpy.data.objects if o.type=='MESH']; W={o:o.matrix_world.copy() for o in ms}
+    def ctr(o): p=[W[o]@v.co for v in o.data.vertices]; return sum(p,Vector())/len(p)
+    is_w=lambda n:any(k in n for k in ('WheelS','WhellS'))
+    wh=[ctr(o) for o in ms if is_w(o.name)]; mid=sum(wh,Vector())/len(wh); hl=[ctr(o) for o in ms if 'eadlights' in o.name][0]-mid
+    R=Matrix.Rotation(round((math.radians(-90)-math.atan2(hl.y,hl.x))/(math.pi/2))*math.pi/2,4,'Z')      # Scheinwerfer nach vorn (-Y)
+    lo=min((W[o]@v.co).z for o in ms if is_w(o.name) for v in o.data.vertices); M=R@Matrix.Translation((-mid.x,-mid.y,-lo)); grp={}
+    for o in ms:
+        n=o.name; m0=o.data.materials[0].name.split('.')[0]
+        if m0.startswith(('Carbadges','Numberplates')) or any(k in n for k in drop): continue      # Embleme und Kennzeichen weglassen
+        me=o.data.copy(); T=M@W[o]; me.transform(T)
+        if T.determinant()<0: me.flip_normals()
+        if 'odymat' in m0 or m0.endswith('_Body'): remat(me,['Lack'])
+        if 'Transperent' in m0 and ('Windshield' in n or not any(k in n for k in ('eadl','aill','earl','rakel'))):      # Scheiben nur von aussen getoent, sonst ist es im Cockpit dunkel
+            cab=Vector((0,.1,.75)); bm=bmesh.new(); bm.from_mesh(me); bm.normal_update()
+            bmesh.ops.delete(bm,geom=[f for f in bm.faces if f.normal.dot(cab-f.calc_center_median())>0],context='FACES'); bm.to_mesh(me); bm.free()
+        c=link(bpy.data.objects.new('n',me)); q=(R@(ctr(o)-mid)); tag=('F' if q.y<0 else 'R')+('L' if q.x>0 else 'R')
+        g='WHEEL_'+tag if is_w(n) else 'SUSP_'+tag if 'Caliper' in n else 'STEER_HR' if 'Steering_Wheel' in n or '_SW_' in n else 'Koerper'
+        grp.setdefault(g,[]).append(c)
+    keep=[c for v in grp.values() for c in v]
+    for o in list(bpy.data.objects):
+        if o not in keep: bpy.data.objects.remove(o)
+    r=[join(v,k) for k,v in grp.items()]
+    for m in {m for o in r for m in o.data.materials}:
+        b=m.name.split('.')[0]; m.name=rename.get(b,b)
+        if 'Transperent' in b: m.use_backface_culling=True
+        for nd in m.node_tree.nodes:
+            if nd.type=='TEX_IMAGE' and nd.image and nd.image.size[0]>1024: nd.image.scale(1024,1024)
+        if b=='UCB_BOTTOM' and rename:      # Asti hat als einziges eine Normalmap, unnoetig
+            for l in [l for l in m.node_tree.links if l.to_socket.name=='Normal']: m.node_tree.links.remove(l)
+    y=[v.co.y for o in r for v in o.data.vertices if o.name[:5]=='WHEEL']; z=[v.co.z for o in r for v in o.data.vertices if o.name[:5]=='WHEEL']
+    print('RAD %s Radius %.3f'%(file,max(z)/2)); r[0]['tex']=tex; return r
+
 CARS={'Formel':formel,'Prototyp':prototyp,'Hyper':hyper,'Porsche992_KI':porsche_ki,
- 'Kompakt':lambda:rgs('Hatchback',4.05,1.78,1.44,.315,'body dark yellow',spokes=7,wing_=False),
- 'KompaktCup':lambda:rgs('Hatchback',4.08,1.84,1.38,.32,'body dark yellow',spokes=9,dark=True,ww=.24,wf=.7,wing_=True),
- 'Limousine':lambda:rgs('Sedan',4.65,1.88,1.38,.33,'body grey',spokes=10,dark=True,wing_=True),
- 'Roadster':lambda:rgs('Roadster',4.15,1.80,1.22,.315,'body blue',spokes=5,opened=True),
- 'Muscle':lambda:rgs('Muscle',4.85,1.90,1.34,.34,'body light yellow',spokes=5,wf=.58,ww=.25),
- 'MuscleS':lambda:rgs('Muscle 2',4.85,1.92,1.32,.34,'body grey',spokes=5,wf=.62,dark=True,ww=.27),
- 'Sport':lambda:rgs('Sports',4.45,1.94,1.22,.345,'body red',spokes=10,wf=.7,ww=.28,wing_=True)}
+ 'Kompakt':lambda:zhab('sigil_07',True), 'Sport':lambda:zhab('saba_v12_95',True), 'KompaktCup':lambda:zhab('asti_stradale_89',True,{'UCB_BOTTOM':'UCB_BOTTOM_Asti'}),
+ 'Roadster':lambda:zhab('roadster_00'), 'Muscle':lambda:zhab('palomino_special_67'), 'MuscleS':lambda:zhab('duke_69'), 'Limousine':lambda:zhab('kiri_94_racemod'),
+ 'Coupe':lambda:zhab('jdm_sport_99'), 'Tuner':lambda:zhab('tozzo_98_tuned',drop=('TrimStock',)), 'Mittelmotor':lambda:zhab('nfr_90')}
 
 def shot(path):
     sc=bpy.context.scene; w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.55,.62,.7,1); w.node_tree.nodes['Background'].inputs[1].default_value=.9
     l=link(bpy.data.objects.new('s',bpy.data.lights.new('s','SUN'))); l.data.energy=3.5; l.rotation_euler=(.6,.3,-.6)
     bpy.ops.mesh.primitive_plane_add(size=60)
-    cam=link(bpy.data.objects.new('c',bpy.data.cameras.new('c'))); sc.camera=cam; cam.data.lens=50; sc.render.engine='BLENDER_EEVEE'; sc.render.resolution_x=800; sc.render.resolution_y=460
+    cam=link(bpy.data.objects.new('c',bpy.data.cameras.new('c'))); sc.camera=cam; cam.data.lens=62; sc.render.engine='BLENDER_EEVEE'; sc.render.resolution_x=800; sc.render.resolution_y=460
     for t,loc in (('v',(4.6,-6.4,2.3)),('h',(-4.8,6.4,2.6))):
         cam.location=loc; cam.rotation_euler=(Vector((0,0,.45))-cam.location).to_track_quat('-Z','Y').to_euler(); sc.render.filepath=f"{path}_{t}.png"; bpy.ops.render.render(write_still=True)
 
@@ -293,5 +290,5 @@ for n,fn in CARS.items():
     ob=fn(); ms=[o for o in bpy.data.objects if o.type=='MESH']; bpy.context.view_layer.update()
     pts=[o.matrix_world@v.co for o in ms for v in o.data.vertices]; d=[max(p[i] for p in pts)-min(p[i] for p in pts) for i in range(3)]
     print('CAR',n,'LxBxH %.2f %.2f %.2f'%(d[1],d[0],d[2]),'Dreiecke',sum(tris(o) for o in ms),'Teile',len(ms))
-    bpy.ops.export_scene.gltf(filepath=f"{OUT}/{n}.glb",export_format='GLB',export_yup=True,export_animations=False,export_apply=False,export_image_format='NONE' if n.endswith('_KI') else 'AUTO')
+    bpy.ops.export_scene.gltf(filepath=f"{OUT}/{n}.glb",export_format='GLB',export_yup=True,export_animations=False,export_apply=False,export_image_format='NONE' if n.endswith('_KI') or any(o.get('tex')==False for o in ms) else 'AUTO')
     if os.environ.get('SHOT'): shot(os.environ['SHOT']+'/'+n)

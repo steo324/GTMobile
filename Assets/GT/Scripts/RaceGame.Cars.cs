@@ -148,7 +148,7 @@ namespace GT
         float[] StatsOf(CarSpec s)
         {
             if (!stats.TryGetValue(s.id, out var v))
-                stats[s.id] = v = new[] { s.Ps, s.mass, s.VMax * 3.6f, s.Accel(100), s.LatG };
+                stats[s.id] = v = new[] { s.Ps, s.mass, s.VMax * 3.6f, s.t100, s.LatG };
             return v;
         }
 
