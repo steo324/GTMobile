@@ -1,0 +1,15 @@
+/Library/
+/Temp/
+/Logs/
+/Builds/
+/UserSettings/
+/obj/
+/Native/out/
+*.csproj
+*.sln
+.vs/
+.idea/
+
+# Auto-Prefabs werden beim Build aus Assets/GT/CarModels/*.glb erzeugt (CarModels.RunAll)
+/Assets/GT/Resources/Cars/
+/Assets/GT/Resources/Cars.meta

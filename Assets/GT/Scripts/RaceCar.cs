@@ -1,0 +1,453 @@
+using UnityEngine;
+
+namespace GT
+{
+    /// <summary>
+    /// Eigene Fahrphysik fuer einen GT3-Rennwagen (Heckantrieb, Slicks, Abtrieb, ABS/Traktionskontrolle): Raycast-Federung mit Stabi, Reifen nach vereinfachter Magic Formula
+    /// mit Reibkreis, Radrotation mit Unterschritten (stabil auch im Stand), Motor/Getriebe/Kupplung.
+    /// Liefert das Rueckstellmoment der Vorderraeder fuer das Force Feedback.
+    /// </summary>
+    [RequireComponent(typeof(Rigidbody))]
+    public class RaceCar : MonoBehaviour
+    {
+        public class Wheel
+        {
+            public Vector3 mount;          // Federbein oben (lokal)
+            public bool front, left;
+            public float omega, spin, compression, prevCompression, compVel;
+            public bool grounded;
+            public Vector3 contact, normal, fwd, right;
+            public float fz, fx, fy, sx, sy, sNorm, vx;
+            public SurfaceType surface;
+            public SurfaceProps props;
+            public float drive, brake;
+            public Transform visual;
+            public Transform knuckle;      // lenkt mit, dreht nicht (Bremssattel)
+            public float roughPhase;
+        }
+
+        // --- Abmessungen / Fahrwerk ---
+        public float mass = 1300f;
+        public float wheelRadius = 0.345f;
+        public float wheelInertia = 1.6f;
+        public float suspLength = 0.16f;
+        public float springFront = 120000f, springRear = 135000f;   // Heckmotor: hinten mehr Last
+        public float bumpDamp = 7000f, reboundDamp = 9000f;
+        public float arbFront = 40000f, arbRear = 25000f;   // vorn steifer: stabiles Heck
+        public float maxSteerDeg = 20f;
+        public float brakeTorqueMax = 2400f;   // pro Rad (mal Verteilung*2): reicht auch mit vollem Abtrieb zum Blockieren
+        public float brakeBias = 0.66f;          // vorn: Heck bleibt beim Anbremsen in der Kurve stabil
+        public float handbrakeTorque = 0f;
+
+        // --- Motor / Getriebe ---
+        public float idleRpm = 1500f, limiterRpm = 9000f;
+        public float[] gears = { 3.15f, 2.30f, 1.82f, 1.50f, 1.27f, 1.10f };
+        public float reverseRatio = 3.0f, finalDrive = 3.4f;
+        public bool automatic = true;
+        public bool steerAssist = true;
+        public bool speedSteer = false;         // Spieler: weniger Radeinschlag bei hohem Tempo (Lenkrad wirkt ruhiger)
+        public float rearTorqueSplit = 1f;      // Heckantrieb
+        public float torqueScale = 1f;          // je Automodell / KI-Staerke
+        public int abs = 1;                     // ABS: 0 aus, 1 an
+        public int tc = 2;                      // Traktionskontrolle: 0 aus, 1..3 (3 = stark)
+        public float downforce = 1.8f;          // N je (m/s)^2 (bei 250 km/h knapp 9 kN)
+        public float aeroBalance = 0.42f;       // Anteil Abtrieb vorn
+        public float dragCoef = 0.54f;          // 0,5 * rho * cw * A
+        public float gripScale = 1f;            // KI-Staerke / Reifenzustand
+        public bool absActive, tcActive;        // fuer HUD-Lampen
+
+        // --- Eingaben (vom Spiel bzw. KI-Fahrer gesetzt) ---
+        [HideInInspector] public float steerIn, throttleIn, brakeIn, clutchIn, handbrakeIn;
+        [HideInInspector] public bool inputLocked;   // Start-Countdown: Bremse fest
+
+        // --- Zustand ---
+        public Wheel[] wheels;
+        public Rigidbody rb;
+        public int gear = 1;                    // -1 R, 0 N, 1..6
+        public float rpm = 1000f;
+        public float steerAngle;
+        public float speedKmh;
+        public float alignTorque;               // Rueckstellmoment Lenkachse (Nm, + = nach rechts)
+        public float frontRoadKick;             // Stoesse von der Strasse an der Lenkung
+        public float frontSlip;                 // groesster normierter Schlupf vorne
+        public float avgSlip;
+        public bool shiftCut;
+        float shiftTimer, revTimer;
+        public float distanceDriven;
+
+        public System.Action<float> OnPhysicsStep;   // z. B. Force Feedback (dt)
+
+        const int SubSteps = 8;
+        const int RaycastMask = ~(1 << 2);           // Auto liegt auf "Ignore Raycast"
+
+        void Awake()
+        {
+            rb = GetComponent<Rigidbody>();
+            rb.mass = mass;
+            rb.linearDamping = 0;
+            rb.angularDamping = 0.05f;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            rb.centerOfMass = new Vector3(0, 0.30f, -0.15f);  // tief, hinten (Heckmotor)
+            rb.inertiaTensor = new Vector3(1500f, 2100f, 450f);
+            rb.inertiaTensorRotation = Quaternion.identity;
+            rb.maxAngularVelocity = 30f;
+
+            float tf = 0.82f, tr = 0.82f, zf = 1.23f, zr = -1.23f, y = 0.39f;
+            wheels = new[]
+            {
+                new Wheel { mount = new Vector3(-tf, y, zf), front = true, left = true },
+                new Wheel { mount = new Vector3( tf, y, zf), front = true, left = false },
+                new Wheel { mount = new Vector3(-tr, y, zr), front = false, left = true },
+                new Wheel { mount = new Vector3( tr, y, zr), front = false, left = false },
+            };
+            for (int i = 0; i < 4; i++) wheels[i].roughPhase = i * 17.3f;
+        }
+
+        /// <summary>Radpositionen, Radius, Masse und Leistung vom Automodell uebernehmen (nach Awake).</summary>
+        public void ApplyModel(CarModel m)
+        {
+            wheelRadius = m.wheelRadius;
+            mass = m.massKg; rb.mass = mass;
+            torqueScale = m.powerScale;
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 c = m.wheelCenters[i];
+                wheels[i].mount = new Vector3(c.x, c.y + suspLength - RestComp(wheels[i].front), c.z);
+            }
+        }
+
+        // Einfederung im Stand (Heckmotor: hinten ~56 % der Last)
+        public float RestComp(bool front) => mass * 9.81f * (front ? 0.44f : 0.56f) * 0.5f / (front ? springFront : springRear);
+
+        public void ResetState()
+        {
+            foreach (var w in wheels) { w.omega = 0; w.compression = w.prevCompression = RestComp(w.front); }
+            rpm = idleRpm;
+            gear = 1;
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+        }
+
+        float Ratio(int g)
+        {
+            if (g > 0) return gears[g - 1] * finalDrive;
+            if (g < 0) return -reverseRatio * finalDrive;
+            return 0;
+        }
+
+        public static float EngineTorque(float rpm)
+        {
+            // 4,2-l-Sechszylinder-Sauger, ~550 PS
+            float[] r = { 0, 1500, 3000, 4500, 6000, 7000, 8000, 8800, 9200 };
+            float[] t = { 270, 360, 440, 485, 505, 500, 480, 450, 0 };
+            for (int i = 1; i < r.Length; i++)
+                if (rpm < r[i]) return Mathf.Lerp(t[i - 1], t[i], (rpm - r[i - 1]) / (r[i] - r[i - 1]));
+            return 0;
+        }
+
+        float MF(float s, float C)
+        {
+            // normierte Magic Formula: Maximum 1 bei s = 1
+            float B = Mathf.Tan(Mathf.PI / (2f * C));
+            float f = Mathf.Sin(C * Mathf.Atan(B * s));
+            // Gleitreibung: auch voll blockiert/rutschend bleibt ein Grossteil der Haftung
+            return s > 1f ? Mathf.Max(f, 0.8f) : f;
+        }
+
+        public void Shift(int dir)
+        {
+            int ng = Mathf.Clamp(gear + dir, -1, gears.Length);
+            if (ng == gear) return;
+            gear = ng;
+            shiftTimer = 0.12f;
+        }
+
+        void FixedUpdate()
+        {
+            float dt = Time.fixedDeltaTime;
+            Vector3 up = transform.up;
+            Vector3 vel = rb.linearVelocity;
+            float vLong = Vector3.Dot(vel, transform.forward);
+            speedKmh = vel.magnitude * 3.6f;
+            distanceDriven += vel.magnitude * dt;
+
+            float throttle = inputLocked ? 0 : throttleIn;
+            float brake = inputLocked ? 1 : brakeIn;
+
+            // ---- Automatik / Rueckwaerts ----
+            if (automatic && !inputLocked)
+            {
+                if (gear > 0 && Mathf.Abs(vLong) < 1.0f && brake > 0.3f && throttle < 0.05f) { revTimer += dt; if (revTimer > 0.35f) { gear = -1; revTimer = 0; } }
+                else if (gear < 0 && Mathf.Abs(vLong) < 1.0f && throttle > 0.3f && brake < 0.05f) { gear = 1; }
+                else revTimer = 0;
+                if (gear < 0) { float t = throttle; throttle = brake; brake = t; }
+                if (gear > 0 && shiftTimer <= 0)
+                {
+                    // Schaltpunkte nach Fahrtempo (nicht Raddrehzahl: blockierte/durchdrehende Raeder sollen nicht schalten)
+                    float groundOmega = Mathf.Max(0, vLong) / wheelRadius;
+                    float rpmHere = groundOmega * Ratio(gear) * 9.549f;
+                    float rpmLower = gear > 1 ? groundOmega * Ratio(gear - 1) * 9.549f : 0;
+                    if (rpmHere > limiterRpm - 450 && rpm > limiterRpm - 700 && gear < gears.Length) Shift(1);
+                    else if (gear > 1 && (rpmLower < limiterRpm - 1700 && (throttle < 0.5f || rpmHere < 3200) || rpmHere < 1800)) Shift(-1);
+                }
+            }
+            shiftTimer -= dt;
+            shiftCut = shiftTimer > 0;
+
+            // ---- Lenkung ----
+            steerAngle = steerIn * maxSteerDeg;
+            if (speedSteer) { float vs = Mathf.Max(0, vLong) / 42f; steerAngle /= 1f + vs * vs; }
+            if (steerAssist)
+            {
+                // Lenkhilfe: Raeder hoechstens so weit einschlagen, wie die Vorderreifen noch Seitenkraft aufbauen.
+                // Fenster um die tatsaechliche Fahrtrichtung der Vorderachse -> Gegenlenken im Drift bleibt frei.
+                Vector3 vFront = rb.GetPointVelocity(transform.TransformPoint(new Vector3(0, 0, wheels[0].mount.z)));
+                float fx = Vector3.Dot(vFront, transform.forward), fy = Vector3.Dot(vFront, transform.right);
+                float sp = vFront.magnitude;
+                if (sp > 4f && fx > 0)
+                {
+                    float travel = Mathf.Atan2(fy, fx) * Mathf.Rad2Deg;
+                    float peak = Surfaces.Get(wheels[0].grounded ? wheels[0].surface : Surfaces.DefaultOffroad).peakAngle * 1.2f;
+                    float window = Mathf.Atan(peak * 0.95f) * Mathf.Rad2Deg;   // nur bis zum Grip-Maximum
+                    float lo = travel - window, hi = travel + window;
+                    float limited = Mathf.Clamp(steerAngle, lo, hi);
+                    float blend = Mathf.InverseLerp(4f, 12f, sp);
+                    steerAngle = Mathf.Lerp(steerAngle, Mathf.Clamp(limited, -maxSteerDeg, maxSteerDeg), blend);
+                }
+            }
+
+            // ---- Federung ----
+            for (int i = 0; i < 4; i++) Suspension(wheels[i], up, dt);
+            AntiRoll(wheels[0], wheels[1], arbFront, up);
+            AntiRoll(wheels[2], wheels[3], arbRear, up);
+
+            // ---- Antrieb ----
+            float ratio = Ratio(gear);
+            float clutchEngage = (1f - clutchIn) * (shiftCut ? 0f : 1f);
+            float wheelRpm = Mathf.Abs(DrivenOmega() * ratio) * 9.549f;
+            float engineTorqueOut = 0;
+            if (gear == 0 || clutchEngage < 0.05f)
+            {
+                float target = idleRpm + throttle * (limiterRpm - idleRpm);
+                rpm = Mathf.MoveTowards(rpm, target, (target > rpm ? 9000f : 5000f) * dt);
+            }
+            else
+            {
+                float stall = 1600f;
+                if (wheelRpm < stall)
+                {
+                    // schleifende Kupplung (Anfahren)
+                    float target = Mathf.Max(idleRpm, idleRpm + throttle * 3800f);
+                    rpm = Mathf.MoveTowards(rpm, Mathf.Max(target, wheelRpm), 8000f * dt);
+                    engineTorqueOut = EngineTorque(rpm) * torqueScale * throttle * Mathf.Lerp(0.6f, 1f, wheelRpm / stall);
+                }
+                else
+                {
+                    rpm = Mathf.Lerp(rpm, wheelRpm, clutchEngage);
+                    float tq = EngineTorque(rpm) * throttle;
+                    float engBrake = (1f - throttle) * (25f + rpm * 0.012f);
+                    engineTorqueOut = tq - engBrake;
+                    if (rpm >= limiterRpm) engineTorqueOut = Mathf.Min(engineTorqueOut, -engBrake);
+                }
+                rpm = Mathf.Clamp(rpm, idleRpm * 0.8f, limiterRpm + 200);
+            }
+            float axleTorque = engineTorqueOut * ratio * 0.9f * clutchEngage;
+            float front = axleTorque * (1f - rearTorqueSplit) * 0.5f;
+            float rear = axleTorque * rearTorqueSplit * 0.5f;
+            // Sperrdifferenziale (viskos): gleichen Drehzahlunterschiede aus
+            float lsdF = 0;
+            float lsdR = (wheels[2].omega - wheels[3].omega) * 160f;   // Lamellensperre hinten
+            wheels[0].drive = front - lsdF; wheels[1].drive = front + lsdF;
+            wheels[2].drive = rear - lsdR; wheels[3].drive = rear + lsdR;
+
+            for (int i = 0; i < 4; i++)
+            {
+                var w = wheels[i];
+                w.brake = brake * brakeTorqueMax * (w.front ? brakeBias : 1f - brakeBias) * 2f;
+                if (!w.front) w.brake += handbrakeIn * handbrakeTorque;
+            }
+
+            // ---- Reifen ----
+            alignTorque = 0;
+            absActive = tcActive = false;
+            frontSlip = 0;
+            avgSlip = 0;
+            for (int i = 0; i < 4; i++) Tire(wheels[i], dt);
+            avgSlip /= 4f;
+
+            // Strassenstoesse an der Lenkung: Unterschied der Einfederungsgeschwindigkeit vorne links/rechts
+            frontRoadKick = (wheels[0].compVel - wheels[1].compVel);
+
+            // ---- Luftwiderstand / Abtrieb ----
+            rb.AddForce(-vel * vel.magnitude * dragCoef);
+            float vF = Mathf.Max(0, Vector3.Dot(vel, transform.forward));
+            float dfN = downforce * vF * vF;
+            rb.AddForceAtPosition(-up * dfN * aeroBalance, transform.TransformPoint(new Vector3(0, 0.25f, wheels[0].mount.z)));
+            rb.AddForceAtPosition(-up * dfN * (1f - aeroBalance), transform.TransformPoint(new Vector3(0, 0.25f, wheels[2].mount.z)));
+
+
+            OnPhysicsStep?.Invoke(dt);
+        }
+
+        float DrivenOmega()
+        {
+            return (wheels[0].omega + wheels[1].omega) * 0.5f * (1f - rearTorqueSplit) + (wheels[2].omega + wheels[3].omega) * 0.5f * rearTorqueSplit;
+        }
+
+        float Roughness(Wheel w, Vector3 pos)
+        {
+            float a = w.props.roughness;
+            if (a <= 0) return 0;
+            float s = 1f / w.props.roughScale;
+            return a * (Mathf.PerlinNoise(pos.x * s + w.roughPhase, pos.z * s) * 2f - 1f
+                     + 0.5f * (Mathf.PerlinNoise(pos.x * s * 3.1f, pos.z * s * 3.1f + w.roughPhase) * 2f - 1f));
+        }
+
+        void Suspension(Wheel w, Vector3 up, float dt)
+        {
+            Vector3 origin = transform.TransformPoint(w.mount);
+            float max = suspLength + wheelRadius;
+            w.prevCompression = w.compression;
+            if (Physics.Raycast(origin, -up, out RaycastHit hit, max + 0.1f, RaycastMask, QueryTriggerInteraction.Ignore))
+            {
+                w.surface = Surfaces.Of(hit.collider);
+                w.props = Surfaces.Get(w.surface);
+                float bump = Roughness(w, hit.point);
+                float comp = max - hit.distance + bump;
+                w.grounded = comp > 0;
+                w.compression = Mathf.Clamp(comp, 0, suspLength);
+                w.contact = hit.point;
+                w.normal = hit.normal;
+                float over = comp - suspLength * 0.92f;
+                float k = w.front ? springFront : springRear;
+                w.compVel = (w.compression - w.prevCompression) / dt;
+                float damp = w.compVel > 0 ? bumpDamp : reboundDamp;
+                float f = k * w.compression + damp * w.compVel;
+                if (over > 0) f += over * 350000f;   // Anschlag
+                w.fz = w.grounded ? Mathf.Max(0, f) : 0;
+            }
+            else
+            {
+                w.grounded = false;
+                w.compression = 0;
+                w.compVel = (w.compression - w.prevCompression) / dt;
+                w.fz = 0;
+            }
+            if (w.grounded) rb.AddForceAtPosition(up * w.fz, w.contact);
+        }
+
+        void AntiRoll(Wheel l, Wheel r, float k, Vector3 up)
+        {
+            float d = (l.compression - r.compression) * k;
+            if (l.grounded) rb.AddForceAtPosition(up * d, l.contact);
+            if (r.grounded) rb.AddForceAtPosition(-up * d, r.contact);
+            l.fz = Mathf.Max(0, l.fz + d);
+            r.fz = Mathf.Max(0, r.fz - d);
+        }
+
+        void Tire(Wheel w, float dt)
+        {
+            float h = dt / SubSteps;
+            float r = wheelRadius;
+            if (!w.grounded)
+            {
+                for (int k = 0; k < SubSteps; k++)
+                {
+                    w.omega += w.drive / wheelInertia * h;
+                    w.omega = BrakeStep(w.omega, w.brake + 5f, h);
+                }
+                w.fx = w.fy = w.sx = w.sy = w.sNorm = 0;
+                return;
+            }
+
+            Quaternion steer = w.front ? Quaternion.AngleAxis(steerAngle, transform.up) : Quaternion.identity;
+            Vector3 fwd = Vector3.ProjectOnPlane(steer * transform.forward, w.normal).normalized;
+            Vector3 right = Vector3.Cross(w.normal, fwd);
+            w.fwd = fwd; w.right = right;
+            Vector3 v = rb.GetPointVelocity(w.contact);
+            float vx = Vector3.Dot(v, fwd);
+            float vy = Vector3.Dot(v, right);
+            w.vx = vx;
+
+            var p = w.props;
+            float den = Mathf.Max(Mathf.Abs(vx), 2.5f);
+            w.sy = vy / den;
+            float syN = w.sy / (p.peakAngle * (w.front ? 1.1f : 0.9f));   // hinten seitensteifer (breitere Reifen): Heck folgt schneller, bricht nicht aus
+            float muFz = p.mu * gripScale * (w.front ? 1f : 1.07f) * w.fz * (1f - 0.12f * Mathf.Clamp01(w.fz / 5000f - 0.5f));   // Lastempfindlichkeit (Slicks)
+
+            float sumFx = 0, sumFy = 0;
+            for (int k = 0; k < SubSteps; k++)
+            {
+                float sx = (w.omega * r - vx) / den;
+                float sxN = sx / p.peakSlip;
+                // ABS: Bremsdruck zuruecknehmen, sobald das Rad ueber das Schlupfmaximum hinaus verzoegert
+                float brakeNow = w.brake;
+                float comb = Mathf.Sqrt(sxN * sxN + syN * syN);
+                if (abs > 0 && w.brake > 0 && vx > 3f && sxN < -0.2f && comb > 0.95f) { brakeNow *= Mathf.Clamp01((1.4f - comb) / 0.45f); absActive = true; }
+                // Traktionskontrolle: Antriebsmoment kappen, wenn das Hinterrad durchdreht
+                float driveNow = w.drive;
+                if (tc > 0 && !w.front && vx > -0.5f)
+                {
+                    float thr = 1.5f - tc * 0.15f;
+                    // kombinierter Schlupf: auch in der Kurve (Seitenschlupf hoch) Leistung zuruecknehmen
+                    if (sxN > 0.1f && comb > thr) { driveNow *= Mathf.Clamp01((thr + 0.4f - comb) / 0.4f); tcActive = true; }
+                }
+                float s = Mathf.Sqrt(sxN * sxN + syN * syN);
+                float fx = 0, fy = 0;
+                if (s > 1e-5f)
+                {
+                    float f = muFz * MF(s, p.shape);
+                    fx = f * sxN / s;
+                    fy = -f * syN / s;
+                }
+                w.omega += (driveNow - fx * r) / wheelInertia * h;
+                w.omega = BrakeStep(w.omega, brakeNow, h);
+                sumFx += fx; sumFy += fy;
+                w.sx = sx;
+                w.sNorm = s;
+            }
+            float Fx = sumFx / SubSteps, Fy = sumFy / SubSteps;
+            float roll = -p.rolling * w.fz * Mathf.Clamp(vx / 0.5f, -1f, 1f);
+            w.fx = Fx; w.fy = Fy;
+            rb.AddForceAtPosition(fwd * (Fx + roll) + right * Fy, w.contact);
+
+            avgSlip += w.sNorm;
+            if (w.front)
+            {
+                // Rueckstellmoment: Reifennachlauf faellt mit dem Schraeglauf, Nachlauf (Caster) bleibt
+                float pneu = 0.05f * Mathf.Clamp01(1f - Mathf.Abs(syN) / 1.5f);   // faellt nach dem Grip-Maximum deutlich: Lenkung wird leicht
+                float caster = 0.022f;
+                alignTorque += -Fy * (pneu + caster);
+                frontSlip = Mathf.Max(frontSlip, w.sNorm);
+            }
+        }
+
+        float BrakeStep(float omega, float brakeTorque, float h)
+        {
+            if (brakeTorque <= 0) return omega;
+            float d = brakeTorque / wheelInertia * h;
+            if (Mathf.Abs(omega) <= d) return 0;
+            return omega - Mathf.Sign(omega) * d;
+        }
+
+        void LateUpdate()
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                var w = wheels[i];
+                if (!w.visual) continue;
+                w.spin += w.omega * Mathf.Rad2Deg * Time.deltaTime;
+                w.spin %= 360f;
+                Vector3 local = w.mount - Vector3.up * (suspLength - w.compression);
+                w.visual.localPosition = local;
+                w.visual.localRotation = Quaternion.Euler(0, w.front ? steerAngle : 0, 0) * Quaternion.Euler(w.spin, 0, 0);
+                if (w.knuckle)
+                {
+                    w.knuckle.localPosition = local;
+                    w.knuckle.localRotation = Quaternion.Euler(0, w.front ? steerAngle : 0, 0);
+                }
+            }
+        }
+    }
+}

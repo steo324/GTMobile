@@ -1,0 +1,319 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace GT
+{
+    /// <summary>Erfundener Rundkurs: Stuetzpunkte (x, Hoehe, z) als geschlossene Kurve, Start/Ziel bei Punkt 0.</summary>
+    public class TrackDef
+    {
+        public string id, name, info;
+        public Vector3[] pts;
+        public float width = 12f;
+        public int pitSide = -1;          // Boxenseite an der Start-Ziel-Geraden: -1 links, +1 rechts
+        public float forest = 0.6f;       // Baumdichte
+        public Color grass = new Color(0.30f, 0.45f, 0.18f);
+    }
+
+    public static class Tracks
+    {
+        public static readonly TrackDef[] All =
+        {
+            new TrackDef
+            {
+                id = "waldring", name = "Waldring", info = "3,9 km · 12 Kurven · schnelle Schikanen, zwei Haarnadeln",
+                pitSide = 1, forest = 0.75f,
+                pts = new[]
+                {
+                    new Vector3(0, 0, 0), new Vector3(330, 1, 0), new Vector3(640, 2, 0),
+                    new Vector3(760, 4, -40), new Vector3(795, 6, -140), new Vector3(780, 10, -300),
+                    new Vector3(715, 12, -400), new Vector3(745, 13, -500), new Vector3(680, 14, -590),
+                    new Vector3(560, 13, -640), new Vector3(420, 12, -625),
+                    new Vector3(150, 8, -600), new Vector3(-150, 4, -610),
+                    new Vector3(-262, 3, -562), new Vector3(-292, 2, -470), new Vector3(-240, 3, -400),
+                    new Vector3(-100, 5, -390), new Vector3(60, 6, -380),
+                    new Vector3(180, 8, -335), new Vector3(255, 9, -260), new Vector3(200, 8, -195),
+                    new Vector3(60, 6, -180), new Vector3(-100, 5, -170),
+                    new Vector3(-275, 3, -150), new Vector3(-350, 1.5f, -75), new Vector3(-285, 0.5f, -2),
+                },
+            },
+            new TrackDef
+            {
+                id = "bergring", name = "Bergring", info = "3,4 km · gegen den Uhrzeigersinn · Kuppen und Senken, enge Spitzkehre",
+                pitSide = -1, forest = 0.5f, grass = new Color(0.33f, 0.47f, 0.2f),
+                pts = Polar(new Vector2(0, 0), 0f, new[]
+                {
+                    new Vector2(270, 420), new Vector2(285, 435), new Vector2(300, 485), new Vector2(320, 430), new Vector2(340, 330),
+                    new Vector2(0, 360), new Vector2(20, 500), new Vector2(40, 560), new Vector2(60, 470), new Vector2(78, 270),
+                    new Vector2(95, 255), new Vector2(110, 330), new Vector2(128, 520), new Vector2(145, 540), new Vector2(162, 420),
+                    new Vector2(180, 330), new Vector2(198, 400), new Vector2(215, 470), new Vector2(228, 480), new Vector2(240, 485),
+                    new Vector2(255, 435),
+                }),
+            },
+            new TrackDef
+            {
+                id = "kuestenring", name = "Küstenring", info = "3,2 km · schnell und flüssig · lange Gerade, weite Bögen, enge Kehre, Schlängelpassage",
+                pitSide = 1, forest = 0.3f, width = 13f, grass = new Color(0.40f, 0.50f, 0.24f),
+                pts = new[]
+                {
+                    new Vector3(0, 0, 0), new Vector3(350, 1, 0), new Vector3(700, 2, 0),
+                    new Vector3(880, 4, -60), new Vector3(950, 6, -220), new Vector3(930, 8, -380),
+                    new Vector3(870, 9, -490), new Vector3(760, 8, -460), new Vector3(640, 7, -390),
+                    new Vector3(500, 6, -420), new Vector3(380, 5, -385), new Vector3(260, 5, -420),
+                    new Vector3(120, 4, -500), new Vector3(-60, 3, -500), new Vector3(-210, 2, -430),
+                    new Vector3(-300, 1, -300), new Vector3(-290, 0.5f, -160), new Vector3(-200, 0, -30),
+                },
+            },
+        };
+
+        /// <summary>Punkte aus (Winkel, Radius) um einen Mittelpunkt; Hoehe als sanfte Wellen.</summary>
+        static Vector3[] Polar(Vector2 c, float rot, Vector2[] ar)
+        {
+            var p = new Vector3[ar.Length];
+            for (int i = 0; i < ar.Length; i++)
+            {
+                float a = (ar[i].x + rot) * Mathf.Deg2Rad;
+                float y = 14f * Mathf.Sin(a) + 7f * Mathf.Sin(3f * a + 1f) + 20f;
+                p[i] = new Vector3(c.x + Mathf.Cos(a) * ar[i].y, y, c.y + Mathf.Sin(a) * ar[i].y);
+            }
+            return p;
+        }
+
+        public static TrackDef Get(string id)
+        {
+            foreach (var t in All) if (t.id == id) return t;
+            return All[0];
+        }
+    }
+
+    /// <summary>Abgetastete Strecke (alle 2 m) mit Ideallinie und Tempoprofil fuer die KI.</summary>
+    public class Track
+    {
+        public TrackDef def;
+        public GameObject root;
+        public float spacing = 2f;
+        public List<Vector3> center = new List<Vector3>();
+        public List<Vector3> right = new List<Vector3>();
+        public float[] curvature;        // + = Rechtskurve
+        public float halfWidth;
+        public float length;
+        public int N => center.Count;
+
+        // Streckenrand je Seite (0 = links, 1 = rechts)
+        public bool[][] kerb;            // Curb am Rand
+        public bool[][] gravel;          // Kiesbett statt Wiese
+        public float[][] wall;           // Abstand der Leitplanke von der Mitte (0 = keine)
+
+        // Ideallinie
+        public float[] lineOffset;       // seitlicher Versatz (+ = rechts)
+        public float[] lineSpeed;        // Zieltempo m/s
+        public float[] lineK;            // Kruemmung der Linie
+        public float idealLap;           // Rundenzeit nach Tempoprofil
+        public Renderer[] startLights;   // Startampel (5 Lampen)
+
+        public Vector3 Forward(int i)
+        {
+            Vector3 f = center[(i + 1) % N] - center[(i - 1 + N) % N];
+            return f.normalized;
+        }
+
+        public Vector3 LinePoint(int i, float extra = 0) => center[Wrap(i)] + right[Wrap(i)] * (lineOffset[Wrap(i)] + extra);
+
+        public int Wrap(int i) { i %= N; return i < 0 ? i + N : i; }
+
+        /// <summary>Signierter Indexabstand a -> b (kuerzester Weg auf der Runde).</summary>
+        public int Delta(int a, int b)
+        {
+            int d = Wrap(b - a);
+            return d > N / 2 ? d - N : d;
+        }
+
+        public int Nearest(Vector3 p, int hint, int window = 30)
+        {
+            int best = 0; float bd = float.MaxValue;
+            if (hint < 0)
+            {
+                for (int i = 0; i < N; i += 2)
+                {
+                    float d = (center[i] - p).sqrMagnitude;
+                    if (d < bd) { bd = d; best = i; }
+                }
+                hint = best; window = 4;
+            }
+            for (int k = -window; k <= window; k++)
+            {
+                int i = Wrap(hint + k);
+                float d = (center[i] - p).sqrMagnitude;
+                if (d < bd) { bd = d; best = i; }
+            }
+            return best;
+        }
+
+        /// <summary>Seitlicher Abstand von der Mitte (+ = rechts).</summary>
+        public float Lateral(Vector3 p, int i) => Vector3.Dot(p - center[i], right[i]);
+
+        // ---------------- Aufbau ----------------
+        public static Track Sample(TrackDef def)
+        {
+            var t = new Track { def = def, halfWidth = def.width * 0.5f };
+            // Catmull-Rom (zentripetal), geschlossen, dicht abtasten
+            var dense = new List<Vector3>();
+            int n = def.pts.Length;
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 p0 = def.pts[(i - 1 + n) % n], p1 = def.pts[i], p2 = def.pts[(i + 1) % n], p3 = def.pts[(i + 2) % n];
+                int steps = Mathf.CeilToInt(Vector3.Distance(p1, p2) / 0.5f);
+                for (int s = 0; s < steps; s++) dense.Add(CatmullRom(p0, p1, p2, p3, s / (float)steps));
+            }
+            // gleichmaessig alle 2 m
+            float acc = 0;
+            t.center.Add(dense[0]);
+            for (int i = 1; i <= dense.Count; i++)
+            {
+                Vector3 a = dense[i - 1], b = dense[i % dense.Count];
+                float seg = Vector3.Distance(a, b);
+                while (acc + seg >= t.spacing)
+                {
+                    float u = (t.spacing - acc) / seg;
+                    a = Vector3.Lerp(a, b, u);
+                    seg = Vector3.Distance(a, b);
+                    acc = 0;
+                    t.center.Add(a);
+                }
+                acc += seg;
+            }
+            if (Vector3.Distance(t.center[t.N - 1], t.center[0]) < t.spacing * 0.6f) t.center.RemoveAt(t.N - 1);
+            t.length = t.N * t.spacing;
+
+            // Richtung, Kruemmung (geglaettet)
+            t.curvature = new float[t.N];
+            for (int i = 0; i < t.N; i++)
+            {
+                Vector3 f = t.Forward(i); f.y = 0; f.Normalize();
+                t.right.Add(Vector3.Cross(Vector3.up, f));
+            }
+            var raw = new float[t.N];
+            for (int i = 0; i < t.N; i++)
+            {
+                Vector3 a = t.Forward(t.Wrap(i - 2)), b = t.Forward(t.Wrap(i + 2));
+                a.y = 0; b.y = 0;
+                float ang = Vector3.SignedAngle(a, b, Vector3.up) * Mathf.Deg2Rad;
+                raw[i] = ang / (4f * t.spacing);
+            }
+            for (int i = 0; i < t.N; i++)
+            {
+                float s = 0; for (int k = -3; k <= 3; k++) s += raw[t.Wrap(i + k)];
+                t.curvature[i] = s / 7f;
+            }
+            return t;
+        }
+
+        static Vector3 CatmullRom(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, float t)
+        {
+            // zentripetal (alpha 0,5): keine Schleifen/Spitzen
+            float t0 = 0, t1 = t0 + Mathf.Pow(Vector3.Distance(p0, p1), 0.5f), t2 = t1 + Mathf.Pow(Vector3.Distance(p1, p2), 0.5f), t3 = t2 + Mathf.Pow(Vector3.Distance(p2, p3), 0.5f);
+            float u = Mathf.Lerp(t1, t2, t);
+            Vector3 a1 = (t1 - u) / (t1 - t0) * p0 + (u - t0) / (t1 - t0) * p1;
+            Vector3 a2 = (t2 - u) / (t2 - t1) * p1 + (u - t1) / (t2 - t1) * p2;
+            Vector3 a3 = (t3 - u) / (t3 - t2) * p2 + (u - t2) / (t3 - t2) * p3;
+            Vector3 b1 = (t2 - u) / (t2 - t0) * a1 + (u - t0) / (t2 - t0) * a2;
+            Vector3 b2 = (t3 - u) / (t3 - t1) * a2 + (u - t1) / (t3 - t1) * a3;
+            return (t2 - u) / (t2 - t1) * b1 + (u - t1) / (t2 - t1) * b2;
+        }
+
+        // ---------------- Ideallinie ----------------
+        /// <summary>
+        /// Linie mit moeglichst geringer Kruemmung innerhalb der Fahrbahn (iterative Glaettung, grob -> fein),
+        /// dann Tempoprofil: Kurvengrenze aus Haftung + Abtrieb, rueckwaerts Bremsen, vorwaerts Beschleunigen.
+        /// </summary>
+        public void ComputeRacingLine()
+        {
+            float lim = halfWidth - 1.7f;   // Platz fuer Fahrzeugbreite + Reserve (Track Limits)
+            lineOffset = new float[N];
+            // Mehrgitter: grob (40 m) -> fein (2 m). Je Stufe: Glaettung der 2. Ableitung (bi-harmonisch, minimale Kruemmung)
+            int[] steps = { 20, 10, 5, 2, 1 };
+            int[] iters = { 2500, 1500, 1000, 600, 300 };
+            for (int lv = 0; lv < steps.Length; lv++)
+            {
+                int s = steps[lv], M = N / s;
+                if (M < 8) continue;
+                var idx = new int[M];
+                var co = new float[M];
+                for (int j = 0; j < M; j++) { idx[j] = Mathf.RoundToInt(j * N / (float)M) % N; co[j] = lineOffset[idx[j]]; }
+                Vector3 Pt(int j) { j = ((j % M) + M) % M; return center[idx[j]] + right[idx[j]] * co[j]; }
+                for (int it = 0; it < iters[lv]; it++)
+                    for (int j = 0; j < M; j++)
+                    {
+                        Vector3 tgt = (-Pt(j - 2) + 4f * Pt(j - 1) + 4f * Pt(j + 1) - Pt(j + 2)) / 6f;
+                        int i = idx[j];
+                        float target = Vector3.Dot(tgt - center[i], right[i]);
+                        co[j] = Mathf.Lerp(co[j], Mathf.Clamp(target, -lim, lim), 0.45f);
+                    }
+                for (int j = 0; j < M; j++)
+                {
+                    int i0 = idx[j], i1 = idx[(j + 1) % M];
+                    int span = Wrap(i1 - i0); if (span == 0) span = N;
+                    for (int k = 0; k < span; k++) lineOffset[Wrap(i0 + k)] = Mathf.Lerp(co[j], co[(j + 1) % M], k / (float)span);
+                }
+            }
+
+            // Kruemmung der Linie
+            lineK = new float[N];
+            var raw = new float[N];
+            for (int i = 0; i < N; i++)
+            {
+                Vector3 p0 = LinePoint(i - 3), p1 = LinePoint(i), p2 = LinePoint(i + 3);
+                Vector3 d1 = p1 - p0, d2 = p2 - p1; d1.y = 0; d2.y = 0;
+                float ang = Vector3.SignedAngle(d1, d2, Vector3.up) * Mathf.Deg2Rad;
+                raw[i] = ang / Mathf.Max(0.1f, (d1.magnitude + d2.magnitude) * 0.5f);
+            }
+            for (int i = 0; i < N; i++)
+            {
+                float s = 0; for (int k = -2; k <= 2; k++) s += raw[Wrap(i + k)];
+                lineK[i] = s / 5f;
+            }
+
+            lineSpeed = SpeedProfile(1.38f);
+            idealLap = 0;
+            for (int i = 0; i < N; i++) idealLap += Vector3.Distance(LinePoint(i), LinePoint(i + 1)) / Mathf.Max(1f, lineSpeed[i]);
+        }
+
+        /// <summary>Tempoprofil fuer einen Reibwert mu (mit Abtrieb), Masse 1300 kg, ~400 kW.</summary>
+        public float[] SpeedProfile(float mu)
+        {
+            const float g = 9.81f, m = 1300f, D = 1.8f, drag = 0.54f, P = 390000f, vMax = 84f;
+            var v = new float[N];
+            for (int i = 0; i < N; i++)
+            {
+                float k = Mathf.Abs(lineK[i]);
+                float den = k - mu * D / m;
+                v[i] = den <= 0 ? vMax : Mathf.Min(vMax, Mathf.Sqrt(mu * g / den));
+            }
+            // zweimal herum, damit der Uebergang Ziel/Start stimmt
+            for (int pass = 0; pass < 2; pass++)
+            {
+                // rueckwaerts: Bremsen
+                for (int c = 2 * N; c > 0; c--)
+                {
+                    int i = Wrap(c), nx = Wrap(c + 1);
+                    float vn = v[nx];
+                    float grip = mu * (g + D * vn * vn / m);
+                    float lat = vn * vn * Mathf.Abs(lineK[i]);
+                    float a = Mathf.Sqrt(Mathf.Max(0, grip * grip - lat * lat)) * 0.72f + drag * vn * vn / m;
+                    v[i] = Mathf.Min(v[i], Mathf.Sqrt(vn * vn + 2f * a * spacing));
+                }
+                // vorwaerts: Beschleunigen (Leistung, Traktion hinten, Luftwiderstand)
+                for (int c = 0; c < 2 * N; c++)
+                {
+                    int i = Wrap(c), nx = Wrap(c + 1);
+                    float vi = Mathf.Max(3f, v[i]);
+                    float grip = mu * (g + D * vi * vi / m) * 0.58f;
+                    float lat = vi * vi * Mathf.Abs(lineK[i]);
+                    float trac = Mathf.Sqrt(Mathf.Max(0, grip * grip - lat * lat * 0.34f));
+                    float a = Mathf.Min(P / (m * vi), trac) - drag * vi * vi / m;
+                    v[nx] = Mathf.Min(v[nx], Mathf.Sqrt(Mathf.Max(0, vi * vi + 2f * a * spacing)));
+                }
+            }
+            return v;
+        }
+    }
+}
