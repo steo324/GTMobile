@@ -19,6 +19,16 @@ namespace GT
         public float massKg = 1300f;
         public Vector3 eye = new Vector3(-0.37f, 0.95f, -0.25f);   // Fahrerauge (Cockpitkamera)
 
+        public float[] roof = new float[0];               // Dachhoehe ueber dem Auge bei Sitz -0,2 .. +0,2 m (Schritt 0,1); 99 = offen
+
+        public float RoofAt(float fwd)
+        {
+            if (roof.Length < 2) return 99f;
+            float f = Mathf.Clamp((fwd + 0.2f) / 0.1f, 0, roof.Length - 1.001f);
+            int i = (int)f;
+            return Mathf.Min(roof[i], roof[i + 1]);
+        }
+
         public Transform steeringWheel;                   // dreht um steerAxis (lokal)
         public Vector3 steerAxis = Vector3.forward;
 

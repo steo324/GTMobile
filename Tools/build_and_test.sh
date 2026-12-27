@@ -22,6 +22,7 @@ if [ "${T:-rennen}" = rennen ]; then
 fi
 if [ "${T:-simcade}" = simcade ]; then i=1; for c in $ALL; do go simcade_${c}_$((i%3)) -part simcade -track $((i%3)) -car $c; i=$((i+1)); done; fi
 if [ "${T:-fahrtest}" = fahrtest ]; then for c in $ALL; do go fahrtest_$c -part drive -car $c; done; fi
+if [ -z "$T" ] || [ "$T" = kamera ]; then go kamera -part kamera; fi
 if [ "${T:-crash}" = crash ]; then for c in $ALL; do go crash_$c -part crash -car $c; done; fi
 wait
 bad=0

@@ -30,6 +30,16 @@ namespace GT
         public bool ShiftUp, ShiftDown, ResetCar, CameraNext, MenuTap;
         public float TiltDeg { get; private set; }
 
+        // Umsehen: Finger, die neben den Touch-Feldern aufsetzen, bewegen die Kamera; zwei davon zoomen
+        public Vector2 Look;                      // Wischweg in diesem Bild, Anteil der Bildschirmhoehe
+        public float Zoom = 1f;                   // Faktor in diesem Bild (>1 = Finger auseinander)
+        public bool Looking;
+        public Rect lookBlock;                    // GUI-Bereich, in dem nicht umgesehen wird (Menue)
+        int lookA = NoFinger, lookB = NoFinger;
+        float pinch;
+        Vector3 lastMouse;
+        const int NoFinger = -99;
+
         // Zustand fuer die Anzeige
         public readonly bool[] held = new bool[16];
 
@@ -129,16 +139,61 @@ namespace GT
             return Mathf.MoveTowards(cur, target, (back ? speed * 1.5f : speed) * dt);
         }
 
+        bool LookStart(Vector2 screen)
+        {
+            var g = new Vector2(screen.x / Scale, (Screen.height - screen.y) / Scale);
+            return Hit(screen) == Zone.None && !lookBlock.Contains(g);
+        }
+
+        void UpdateLook()
+        {
+            Look = Vector2.zero; Zoom = 1f;
+            Vector2 pa = default, pb = default, da = default, db = default; bool a = false, b = false;
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                var t = Input.GetTouch(i);
+                bool up = t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled;
+                if (t.phase == TouchPhase.Began && LookStart(t.position))
+                {
+                    if (lookA == NoFinger) lookA = t.fingerId; else if (lookB == NoFinger) lookB = t.fingerId;
+                }
+                if (up) continue;
+                Vector2 d = t.phase == TouchPhase.Began ? Vector2.zero : t.deltaPosition;
+                if (t.fingerId == lookA) { a = true; pa = t.position; da = d; }
+                else if (t.fingerId == lookB) { b = true; pb = t.position; db = d; }
+            }
+            if (!a) lookA = NoFinger;
+            if (!b) lookB = NoFinger;
+            if (a && b)
+            {
+                float dist = Vector2.Distance(pa, pb);
+                if (pinch > 1f && dist > 1f) Zoom = dist / pinch;
+                pinch = dist;
+            }
+            else { pinch = 0; Look = (a ? da : b ? db : Vector2.zero) / Screen.height; }
+            Looking = a || b;
+
+            // PC: rechte Maustaste ziehen, Mausrad zoomt
+            if (Input.touchCount == 0)
+            {
+                if (Input.GetMouseButton(1) && !Input.GetMouseButtonDown(1)) { Look = (Input.mousePosition - lastMouse) / Screen.height; Looking = true; }
+                if (Input.mouseScrollDelta.y != 0) Zoom = Mathf.Pow(1.1f, Input.mouseScrollDelta.y);
+                lastMouse = Input.mousePosition;
+            }
+        }
+
         bool Tap(Zone z) => held[(int)z] && !prevHeld[(int)z];
 
         void Update()
         {
             System.Array.Copy(held, prevHeld, held.Length);
             System.Array.Clear(held, 0, held.Length);
+            UpdateLook();
             for (int i = 0; i < Input.touchCount; i++)
             {
                 var t = Input.GetTouch(i);
                 if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled) continue;
+                if (t.fingerId == lookA || t.fingerId == lookB) continue;   // wischt gerade, loest keine Taste aus
                 held[(int)Hit(t.position)] = true;
             }
             bool mouse = Input.touchCount == 0 && Input.GetMouseButton(0);

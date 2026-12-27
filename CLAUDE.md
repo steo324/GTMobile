@@ -54,8 +54,8 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - `RaceCar.Simcade.cs`: nur Spielerauto (`simcade`): mehr Grip, sanfter Abriss, Lenkung auf nutzbaren Einschlag skaliert,
   Stabilisierung ab 8° Schwimmwinkel, Windschatten. KI fährt immer die Simulationsphysik (Lenkung darauf abgestimmt).
 - `RaceGame.Simcade.cs`: Fahrmodell-Auswahl, Bremshilfe (aus/leicht/stark), Auto-Gas, farbige Ideallinie. Rekorde je Fahrmodell getrennt (`best.sc.*`).
-- Tests laufen parallel: `bash Tools/build_and_test.sh [alles|nur-build|nur-test] [rennen|simcade|fahrtest|crash]`, Ergebnisse `Builds/GT/selftest_*.txt`.
-  55 Läufe (Rennen je Klasse, Daumen-, Fahr- und Crashtest je Auto), höchstens 9 gleichzeitig (`GT_JOBS`), rund 2 min.
+- Tests laufen parallel: `bash Tools/build_and_test.sh [alles|nur-build|nur-test] [rennen|simcade|fahrtest|crash|kamera]`, Ergebnisse `Builds/GT/selftest_*.txt`.
+  56 Läufe (Rennen je Klasse, Daumen-, Fahr- und Crashtest je Auto, Kamera), höchstens 9 gleichzeitig (`GT_JOBS`), rund 2 min.
   "Daumen-Test" = grober Tastenfahrer mit Auto-Gas und starker Bremshilfe muss jede Strecke schaffen.
 - Bilder: `GTRennen.exe -screenshots -menuonly -mobile` (Fahrzeugauswahl, alle Autos in 3 Kameras, Menüs, Ideallinie).
 - Releases: `gh release create vX --repo steo324/GTMobile Builds/Android/GTMobile.apk`.
@@ -76,3 +76,9 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - Jedes Release braucht deshalb: Tag `v<bundleVersion>`, genau eine `.apk`, kein Entwurf/Prerelease, verständliche Notizen (stehen im Spiel unter "Das ist neu").
 - Signaturschlüssel ist `~/.android/debug.keystore` auf dem Bau-PC. Geht er verloren, müssen alle neu installieren. Nicht einchecken. `build_android.sh` prüft die Signatur.
 - Test (lädt die echte APK, nicht Teil der Standardläufe): `GTRennen.exe -batchmode -nographics -selftest -mobile -part update -out u.txt`.
+
+## Kamera
+
+- `RaceInput.UpdateLook`: Finger, die neben den Touch-Feldern aufsetzen, liefern `Look`/`Zoom` (PC: rechte Maustaste, Mausrad). `CarCamera.Look` wendet sie an.
+- Sitz: `CarModels.SeatHeight` misst beim Bauen das Dach über dem Fahrerauge (`CarModel.roof`) und setzt das Auge bis 9 cm höher; `CarCamera.Eye` begrenzt
+  die Sitzverstellung am Dach. Menüseite: `RaceGame.Camera.cs`.

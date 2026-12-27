@@ -265,6 +265,8 @@ namespace GT.EditorTools
                 Debug.Log($"[Auto] {d.id}: Lenkrad bei {pivot}, Achse {axis}");
             }
 
+            SeatHeight(d, model, root.transform.Find("Karosserie").GetComponent<MeshFilter>().sharedMesh);
+
             // ---- Lackierungen ----
             FixMaterials(d, root, model);
 
@@ -671,6 +673,39 @@ namespace GT.EditorTools
         }
 
         /// <summary>Teile je Material zu einem Mesh mit Submeshes zusammenfassen, als Asset speichern.</summary>
+        /// <summary>Formel bleibt: hoeher haette man den Halo genau vor den Augen. Fahrerauge so hoch wie moeglich setzen (hoechstens 9 cm ueber der bisherigen Lage), mit 9 cm Luft zum Dach.</summary>
+        static void SeatHeight(Def d, GT.CarModel model, Mesh body)
+        {
+            var v = body.vertices; var tri = body.triangles;
+            float Roof(float x, float y, float z)
+            {
+                float best = 99f;
+                for (int i = 0; i < tri.Length; i += 3)
+                {
+                    Vector3 a = v[tri[i]], b = v[tri[i + 1]], c = v[tri[i + 2]];
+                    if (a.y < y && b.y < y && c.y < y) continue;
+                    float den = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+                    if (Mathf.Abs(den) < 1e-9f) continue;
+                    float p = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / den, q = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / den;
+                    if (p < 0 || q < 0 || p + q > 1) continue;
+                    float h = p * a.y + q * b.y + (1 - p - q) * c.y;
+                    if (h > y && h < best) best = h;
+                }
+                return best;
+            }
+            Vector3 e = model.eye;
+            model.roof = new float[5];
+            for (int k = 0; k < 5; k++)
+            {
+                model.roof[k] = 99f;
+                foreach (float dx in new[] { -0.07f, 0f, 0.07f }) model.roof[k] = Mathf.Min(model.roof[k], Roof(e.x + dx, e.y + 0.02f, e.z - 0.2f + k * 0.1f));
+            }
+            float old = e.y, roof = Mathf.Min(model.roof[2], model.roof[3]);
+            e.y = Mathf.Max(old, Mathf.Min(old + (d.id == "Formel" ? 0f : 0.09f), roof - 0.09f));
+            model.eye = e;
+            Debug.Log($"[Auto] {d.id}: Auge {old:0.00} -> {e.y:0.00} m, Dach {roof:0.00}");
+        }
+
         static Transform Build(Transform parent, string name, List<Part> parts, Matrix4x4 toLocal, string dir, string assetName)
         {
             var go = new GameObject(name);

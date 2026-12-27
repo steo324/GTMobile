@@ -14,7 +14,7 @@ namespace GT
     public partial class RaceGame : MonoBehaviour
     {
         enum State { None, Countdown, Racing, Finished }
-        enum Page { Main, Controls, Options, Help, Cars, Credits, Update }
+        enum Page { Main, Controls, Options, Help, Cars, Credits, Update, Kamera }
 
         class Racer
         {
@@ -287,6 +287,9 @@ namespace GT
                 if (input.ResetCar && state == State.Racing && !me.finished) { me.ai.idx = me.idx; me.ai.Respawn(); me.lapInvalid = true; Msg("Zurückgesetzt und repariert – Runde ungültig", 2f); }
                 if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) PlaceGrid();
             }
+            bool camPage = menuOpen && page == Page.Kamera;
+            input.lookBlock = camPage ? camArea : Rect.zero;
+            if (!menuOpen || camPage) cam.Look(input.Look, input.Zoom, input.Looking, Time.unscaledDeltaTime);
             UpdateSlipstream();
             UpdateLine();
             if (menuOpen && !selfTest) return;
@@ -666,6 +669,7 @@ namespace GT
         {
             float mw = Mathf.Min(1300, W - safeL - safeR - 40), mh = H - 40;
             var area = new Rect(safeL + (W - safeL - safeR) / 2 - mw / 2, 20, mw, mh);
+            if (page == Page.Kamera) area = camArea = new Rect(safeL + 20, 20, Mathf.Min(860, W * 0.42f), mh);   // links, rechts bleibt die Vorschau frei
             // Mit dem Finger scrollen: ziehen verschiebt den Inhalt (IMGUI kann das nicht selbst)
             var ev = Event.current;
             if (ev.type == EventType.MouseDown) { dragging = false; dragSum = 0; }
@@ -688,6 +692,7 @@ namespace GT
                 case Page.Help: HelpPage(); break;
                 case Page.Credits: CreditsPage(); break;
                 case Page.Update: UpdatePage(); break;
+                case Page.Kamera: KameraPage(); break;
             }
             GUILayout.EndScrollView();
             GUILayout.EndArea();
@@ -838,12 +843,7 @@ namespace GT
             }
             if (me != null && !me.ai.active) ApplyCarSettings();
             GUILayout.Space(8);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("Kamera: " + cam.mode, label, GUILayout.Height(76));
-            if (GUILayout.Button("Kamera wechseln", btn, GUILayout.Width(380))) cam.Next();
-            GUILayout.EndHorizontal();
-            cam.fov = Mathf.Round(Slider("Sichtfeld", cam.fov, 45, 95, "0"));
-            PlayerPrefs.SetFloat("cam.fov", cam.fov);
+            if (GUILayout.Button("Kamera und Sitzposition", btn)) Go(Page.Kamera);
             if (audioCar)
             {
                 audioCar.volume = Slider("Lautstärke", audioCar.volume, 0, 1);
@@ -861,6 +861,8 @@ namespace GT
                 "Wer nach der eingestellten Rundenzahl zuerst über die Ziellinie fährt, gewinnt. Oben links stehen Position und Abstände.\n\n" +
                 "Steuerung: Neigen – das Handy wie ein Lenkrad kippen. Oder Lenktasten ◀ ▶ links unten. Umschalten unter \"Steuerung\".\n" +
                 "GAS rechts unten, BREMSE links unten (bei Lenktasten neben dem Gas). Oben rechts: RESET zurücksetzen, CAM Kamera, II Pause.\n\n" +
+                "Kamera: Wische neben den Tasten über den Bildschirm, um dich umzusehen, mit zwei Fingern zoomst du. Beim Fahren schwenkt sie von selbst zurück. " +
+                "Sitzhöhe und Sichtfeld stellst du unter Optionen → Kamera und Sitzposition ein.\n\n" +
                 "Track Limits: Sind alle vier Räder neben der Strecke (hinter der weißen Linie), wird die Runde ungültig (Zeit rot).\n\n" +
                 "Simcade: Dein Auto hat mehr Grip und fängt Dreher ab. Folge der Ideallinie: grün Gas, gelb lupfen, rot bremsen. " +
                 "Dicht hinter einem anderen Auto bist du im Windschatten schneller. Bremshilfe, automatisches Gas und das Fahrmodell \"Simulation\" findest du unter Optionen.\n\n" +
@@ -908,6 +910,7 @@ namespace GT
             string part = Arg(args, "-part") ?? "";
             string outFile = Arg(args, "-out") ?? "selftest.txt";
             if (part != "") runs = new int[0][];
+            if (part == "kamera") yield return CameraTest(r => fail |= !r);
             if (part == "update") yield return UpdateTest(r => fail |= !r);
             if (part == "crash") yield return CrashTest(null, r => fail |= !r);
             if (part == "simcade") yield return SimcadeTest(Mathf.Max(0, onlyTrack), r => fail |= !r);
@@ -1128,6 +1131,16 @@ namespace GT
             updater.step = GameUpdater.Step.Erlaubnis; for (int f = 0; f < 3; f++) yield return null;
             ScreenCapture.CaptureScreenshot(Path.Combine(dir, "update_erlaubnis.png")); yield return null;
             updater.step = GameUpdater.Step.Ruhe;
+            page = Page.Kamera; cam.mode = CarCamera.Mode.Cockpit; for (int f = 0; f < 5; f++) yield return null;
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "kamera_seite.png")); yield return null;
+            menuOpen = false;
+            foreach (var (n, m, y, p) in new[] { ("links", CarCamera.Mode.Cockpit, -60f, 0f), ("rechts", CarCamera.Mode.Cockpit, 60f, 5f), ("orbit", CarCamera.Mode.Verfolger, 90f, -10f), ("vorn", CarCamera.Mode.Weit, 165f, 5f) })
+            {
+                cam.mode = m; cam.Snap(); cam.yaw = y; cam.pitch = p;
+                for (int f = 0; f < 40; f++) yield return null;
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"kamera_{n}.png")); yield return null;
+            }
+            cam.Snap();
             yield return CarShots(dir);
             mode = 0; BuildSession();
             var oldCtrl = input.ctrl;
