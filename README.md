@@ -1,6 +1,6 @@
 # GT Rennen Mobile
 
-Rundstreckenrennen fürs Android-Handy gegen KI-Gegner: 16 Autos in 8 Klassen, drei erfundene Strecken.
+Rundstreckenrennen fürs Android-Handy gegen KI-Gegner und Freunde im selben WLAN: 16 Autos in 8 Klassen, drei erfundene Strecken.
 Steuerung: Handy neigen oder Lenktasten (im Menü umschaltbar), Gas/Bremse als Touch-Felder.
 Unity 6000.0.85f2. Bauen: `sh Tools/build_android.sh` → `Builds/Android/GTMobile.apk`.
 

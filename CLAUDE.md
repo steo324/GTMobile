@@ -55,8 +55,8 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - `RaceCar.Simcade.cs`: nur Spielerauto (`simcade`): mehr Grip, sanfter Abriss, Lenkung auf nutzbaren Einschlag skaliert,
   Stabilisierung ab 8° Schwimmwinkel, Windschatten. KI fährt immer die Simulationsphysik (Lenkung darauf abgestimmt).
 - `RaceGame.Simcade.cs`: Fahrmodell-Auswahl, Bremshilfe (aus/leicht/stark), Auto-Gas, farbige Ideallinie. Rekorde je Fahrmodell getrennt (`best.sc.*`).
-- Tests laufen parallel: `bash Tools/build_and_test.sh [alles|nur-build|nur-test] [rennen|simcade|fahrtest|crash|kamera]`, Ergebnisse `Builds/GT/selftest_*.txt`.
-  59 Läufe (Rennen je Klasse, Daumen-, Fahr- und Crashtest je Auto, Kamera), höchstens 9 gleichzeitig (`GT_JOBS`), rund 2 min.
+- Tests laufen parallel: `bash Tools/build_and_test.sh [alles|nur-build|nur-test] [rennen|simcade|fahrtest|crash|kamera|netz]`, Ergebnisse `Builds/GT/selftest_*.txt`.
+  62 Läufe (Rennen je Klasse, Daumen-, Fahr- und Crashtest je Auto, Kamera, Mehrspieler), höchstens 9 gleichzeitig (`GT_JOBS`), rund 2 min.
   "Daumen-Test" = grober Tastenfahrer mit Auto-Gas und starker Bremshilfe muss jede Strecke schaffen.
 - Bilder: `GTRennen.exe -screenshots -menuonly -mobile` (Fahrzeugauswahl, alle Autos in 3 Kameras, Menüs, Ideallinie).
 - Releases: `gh release create vX --repo steo324/GTMobile Builds/Android/GTMobile.apk`.
@@ -89,3 +89,10 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - `CarDamage.Parts.cs`: Stoßstangen, Haube, Klappe, Flügel, Spiegel, Türen (Porsche) haben eine Haltekraft (`limit`, m/s Aufprall). Unter 45 % hängen sie
   schief, bei 0 reißen sie ab und liegen als `Debris` (Layer 2, höchstens 18 auf dem Handy, 45 s) auf der Strecke. RESET setzt alles zurück.
 - Quelle der Teile: Knoten `TEIL_<Name>` aus `build_cars.py`; Spiegel und Porsche-Flügel löst `CarModels.FindPieces` nach Lage und Größe heraus.
+
+## Mehrspieler im WLAN
+
+- `NetSession.cs`: UDP Port 47777, ein Gerät ist Gastgeber und verteilt alles (Suche per Rundruf, sonst Adresse eintippen). Kein Server, kein Internetspiel.
+  Alles wird laufend wiederholt (Lobby 4×/s, Autos 30×/s). Bei geändertem Paketaufbau `Proto` erhöhen. Eingehende Daten immer prüfen (`F`, `V`, `Clean`).
+- `RaceGame.Net.cs`: Lobby, Ablauf, Namensschilder. Jeder rechnet sein eigenes Auto samt Schaden, der Gastgeber die KI. Fremde Autos: `RaceCar.remote` (`RemoteDrive`).
+- Test: `Tools/build_and_test.sh nur-test netz` startet drei Spiele auf 127.0.0.1 (Echtzeit, 8 % Paketverlust, rund 3 min) und vergleicht die Zielzeiten.

@@ -81,6 +81,18 @@ namespace GT
         float shiftTimer, revTimer;
         public float distanceDriven;
 
+        public RemoteDrive remote;                   // Mehrspieler: Auto wird auf einem anderen Geraet gerechnet
+
+        void RemoteStep(float dt)
+        {
+            remote.Step(this, dt);
+            Vector3 v = rb.linearVelocity; var s = remote.st;
+            float vl = Vector3.Dot(v, transform.forward), vq = Mathf.Abs(Vector3.Dot(v, transform.right));
+            speedKmh = v.magnitude * 3.6f; avgSlip = Mathf.Clamp(vq / 4f, 0, 2);
+            if (s != null) { rpm = s.rpm; gear = s.gear; throttleIn = s.throttle; brakeIn = s.brake; steerAngle = s.steer; }
+            for (int i = 0; i < 4; i++) { Suspension(wheels[i], transform.up, dt); wheels[i].omega = vl / wheelRadius; wheels[i].sNorm = avgSlip; }
+        }
+
         public System.Action<float> OnPhysicsStep;   // z. B. Force Feedback (dt)
 
         const int SubSteps = 8;
@@ -222,6 +234,7 @@ namespace GT
         void FixedUpdate()
         {
             float dt = Time.fixedDeltaTime;
+            if (remote != null) { RemoteStep(dt); return; }
             Vector3 up = transform.up;
             Vector3 vel = rb.linearVelocity;
             float vLong = Vector3.Dot(vel, transform.forward);
@@ -392,7 +405,7 @@ namespace GT
                 w.compVel = (w.compression - w.prevCompression) / dt;
                 w.fz = 0;
             }
-            if (w.grounded) rb.AddForceAtPosition(up * w.fz, w.contact);
+            if (w.grounded && remote == null) rb.AddForceAtPosition(up * w.fz, w.contact);
         }
 
         void AntiRoll(Wheel l, Wheel r, float k, Vector3 up)

@@ -23,9 +23,18 @@ fi
 if [ "${T:-simcade}" = simcade ]; then i=1; for c in $ALL; do go simcade_${c}_$((i%3)) -part simcade -track $((i%3)) -car $c; i=$((i+1)); done; fi
 if [ "${T:-fahrtest}" = fahrtest ]; then for c in $ALL; do go fahrtest_$c -part drive -car $c; done; fi
 if [ -z "$T" ] || [ "$T" = kamera ]; then go kamera -part kamera; fi
+# Mehrspieler: drei Spiele in Echtzeit auf einem PC (nur 127.0.0.1)
+if [ -z "$T" ] || [ "$T" = netz ]; then
+  run netz_host -part netz -role host -n 3 -name Gastgeber -car Kompakt & run netz_gast1 -part netz -role gast -name Gast1 -car Muscle & run netz_gast2 -part netz -role gast -name Gast2 -car Porsche992 &
+fi
 if [ "${T:-crash}" = crash ]; then for c in $ALL; do go crash_$c -part crash -car $c; done; fi
 wait
 bad=0
 for f in selftest_*.rc; do n=${f%.rc}; echo "== $n exit=$(cat $f)"; [ "$(cat $f)" = 0 ] || bad=1; grep -vE "^      .* Runde [0-9]+:|t=[0-9]+ s:" "$n.txt"; done
+if [ -f selftest_netz_host.txt ]; then
+  # alle drei muessen dieselben Zielzeiten sehen
+  e() { grep NETZERGEBNIS "selftest_netz_$1.txt" | sort; }
+  if [ -n "$(e host)" ] && [ "$(e host)" = "$(e gast1)" ] && [ "$(e host)" = "$(e gast2)" ]; then echo "NETZ: gleiche Ergebnisse"; else echo "NETZ: Ergebnisse verschieden -> FEHLER"; bad=1; fi
+fi
 echo "GESAMT: $([ $bad = 0 ] && echo OK || echo FEHLER)"
 exit $bad

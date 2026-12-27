@@ -153,17 +153,10 @@ namespace GT
             float dv = c.impulse.magnitude / car.rb.mass;
             float dt = Time.fixedDeltaTime;
 
-            if (dv > 1f)
+            if (dv > 1f && !remote)                       // fremde Autos melden ihre Treffer selbst
             {
-                Prepare();
-                maxHit = Mathf.Max(maxHit, dv);
-                bool wide = !c.rigidbody;
-                float depth = (dv - 1f) * 0.028f * (Level == 3 ? 1.25f : 1f);
-                lattice.Hit(lp, ln, depth, wide ? 6f : 0.45f);
-                Wear(lp, ln, dv);
-                Scuff(lp, ln, Mathf.Clamp01(dv / 12f), hi - lo);
+                Impact(lp, ln, dv, !c.rigidbody);
                 slipAcc += slip.magnitude * 0.12f * Mathf.Clamp01(dv / 3f) * 1.5f;   // ein Anprall mit Fahrt reisst sofort lange Striche
-                CrashFx.Hit(this, world, transform.TransformDirection(ln), dv, model.paintMaterial == null ? Color.gray : PaintColor);
             }
             float sp = slip.magnitude;
             if (sp > 1.5f && dv > 0.002f)
@@ -172,6 +165,47 @@ namespace GT
                 Scrape(lo, hi, ln, slip, sp * dt, Mathf.Clamp01(0.35f + dv * 2f));
                 Rub(lp, ln, sp * dt);
                 CrashFx.Scrape(this, world, rel, sp, dt);
+            }
+        }
+
+        // Mehrspieler: Treffer des eigenen Autos zaehlen und merken, fremde nachspielen
+        public bool remote;
+        public byte hitCount, repairs;
+        public readonly NetSession.Hit[] lastHits = new NetSession.Hit[3];    // neuester zuerst
+
+        /// <summary>Aufprall in Autokoordinaten: Blech, Halterungen, Kratzer, Funken.</summary>
+        public void Impact(Vector3 lp, Vector3 ln, float dv, bool wide)
+        {
+            if (Level == 0) return;
+            Prepare();
+            maxHit = Mathf.Max(maxHit, dv);
+            lattice.Hit(lp, ln, (dv - 1f) * 0.028f * (Level == 3 ? 1.25f : 1f), wide ? 6f : 0.45f);
+            if (!remote)
+            {
+                Wear(lp, ln, dv);
+                hitCount++;
+                lastHits[2] = lastHits[1]; lastHits[1] = lastHits[0]; lastHits[0] = new NetSession.Hit { p = lp, n = ln, dv = dv, wide = wide };
+            }
+            Scuff(lp, ln, Mathf.Clamp01(dv / 12f), Vector3.zero);
+            CrashFx.Hit(this, transform.TransformPoint(lp), transform.TransformDirection(ln), dv, model.paintMaterial == null ? Color.gray : PaintColor);
+        }
+
+        public ushort LostMask { get { int m = 0; foreach (var l in loose) if (l.off) m |= 1 << System.Array.IndexOf(model.pieces, l.d); return (ushort)m; } }
+
+        bool synced;
+        /// <summary>Schaden eines fremden Autos aus den Netzdaten uebernehmen.</summary>
+        public void Sync(NetSession.CarState s)
+        {
+            if (!synced) { synced = true; repairs = s.repairs; hitCount = 0; if (s.hitCount > 0) hitCount = (byte)(s.hitCount - Mathf.Min(3, s.hitCount)); }
+            if (Level == 0) { hitCount = s.hitCount; repairs = s.repairs; return; }
+            if (repairs != s.repairs) { Repair(); repairs = s.repairs; hitCount = s.hitCount; }
+            int n = (byte)(s.hitCount - hitCount);
+            hitCount = s.hitCount;
+            for (int i = Mathf.Min(3, n) - 1; i >= 0; i--) if (s.hits[i].dv > 1f && s.hits[i].n.sqrMagnitude > 0.5f) Impact(s.hits[i].p, s.hits[i].n.normalized, s.hits[i].dv, s.hits[i].wide);
+            if (s.lost != 0)
+            {
+                Prepare();
+                foreach (var l in loose) if (!l.off && l.breakAt < 0 && (s.lost >> System.Array.IndexOf(model.pieces, l.d) & 1) == 1) l.breakAt = Time.time + 0.05f;
             }
         }
 
@@ -375,6 +409,7 @@ namespace GT
         public void Repair()
         {
             front = rear = left = right = top = total = maxHit = 0;
+            repairs++;
             if (car)
             {
                 car.dmgPower = car.dmgAero = 1f;

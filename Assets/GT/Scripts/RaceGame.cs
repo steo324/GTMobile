@@ -14,7 +14,7 @@ namespace GT
     public partial class RaceGame : MonoBehaviour
     {
         enum State { None, Countdown, Racing, Finished }
-        enum Page { Main, Controls, Options, Help, Cars, Credits, Update, Kamera }
+        enum Page { Main, Controls, Options, Help, Cars, Credits, Update, Kamera, Netz }
 
         class Racer
         {
@@ -29,6 +29,7 @@ namespace GT
             public bool finished, lapInvalid;
             public float finishTime;
             public int pos;
+            public byte netId; public bool remote, human;
             public readonly Dictionary<int, float> cp = new Dictionary<int, float>();
             public float[] split, bestSplit;      // Zeit seit Rundenstart je Streckenpunkt (Spieler: Live-Delta)
             public int Progress(int n) => (lap - 1) * n + idx;
@@ -160,20 +161,23 @@ namespace GT
 
             // Gegner fahren Autos derselben Klasse; jedes Modell bekommt sein eigenes Tempoprofil
             var field = CarSpecs.InClass(mySpec.cls);
-            var profiles = new Dictionary<string, float[]>();
-            foreach (var s in field) profiles[s.id] = s.id == carId ? track.lineSpeed : s.Profile(track);
-            int total = mode == 0 ? 1 + Mathf.Clamp(opponents, 0, 9) : 1;
+            var profiles = new Dictionary<string, float[]> { [carId] = track.lineSpeed };
+            float[] Profile(string id) { if (!profiles.TryGetValue(id, out var p)) profiles[id] = p = CarSpecs.Get(id).Profile(track); return p; }
+            int total = netRace ? net.entries.Count : mode == 0 ? 1 + Mathf.Clamp(opponents, 0, 9) : 1;
             int mySlot = mode != 0 ? 0 : gridChoice switch { 0 => total - 1, 1 => total / 2, 2 => 0, _ => Random.Range(0, total) };
 
             var rnd = new System.Random(1234 + trackIdx);
             int ai = 0;
             for (int g = 0; g < total; g++)
             {
-                bool isMe = g == mySlot;
-                string id = isMe ? carId : field[(ai + 1) % field.Count].id;
-                int liv = isMe ? livery : (livery + 1 + ai) % Mathf.Max(1, CarSpawner.LiveryCount(id));
-                var r = new Racer { player = isMe, livery = liv, color = CarSpawner.LiveryColor(id, liv), name = isMe ? "Du" : AiNames[ai % AiNames.Length] };
+                var ne = netRace ? net.entries[g] : null;
+                bool isMe = netRace ? ne.id == net.myId : g == mySlot;
+                string id = isMe ? carId : netRace ? ne.car : field[(ai + 1) % field.Count].id;
+                int liv = isMe ? livery : netRace ? ne.livery : (livery + 1 + ai) % Mathf.Max(1, CarSpawner.LiveryCount(id));
+                var r = new Racer { player = isMe, livery = liv, color = CarSpawner.LiveryColor(id, liv), name = isMe ? "Du" : netRace ? ne.name : AiNames[ai % AiNames.Length] };
+                if (netRace) { r.netId = ne.id; r.human = !ne.ai; r.remote = !isMe && (r.human || !net.host); }
                 r.car = CarSpawner.Build(id, liv, r.name, !isMe);
+                if (r.remote) { r.car.remote = new RemoteDrive(); if (r.car.damage) r.car.damage.remote = true; }
                 r.car.gameObject.AddComponent<AudioSource>();
                 var au = r.car.gameObject.AddComponent<CarAudio>();
                 au.car = r.car;
@@ -181,7 +185,7 @@ namespace GT
                 r.car.gameObject.AddComponent<CarDust>().car = r.car;
                 if (r.car.damage) r.car.damage.player = isMe;
                 r.ai = r.car.gameObject.AddComponent<AiDriver>();
-                r.ai.car = r.car; r.ai.track = track; r.ai.profile = profiles[id];
+                r.ai.car = r.car; r.ai.track = track; r.ai.profile = r.remote ? null : Profile(id);
                 if (selfTest) { var rn = r; r.ai.OnReset = a => L($"      Reset {rn.name}: {a.lastReason}"); }
                 if (isMe)
                 {
@@ -269,15 +273,17 @@ namespace GT
         void Update()
         {
             UpdateStudio();
-            if (input.MenuTap) { menuOpen = !menuOpen; page = Page.Main; }
-            Time.timeScale = menuOpen && !selfTest ? 0 : 1;
+            if (input.MenuTap) { menuOpen = !menuOpen; Go(Page.Main); }
+            UpdateNet();
+            Time.timeScale = menuOpen && !selfTest && !netRace ? 0 : 1;
             if (messageTimer > 0) messageTimer -= Time.unscaledDeltaTime;
             if (track == null || me == null) return;
 
             if (!me.ai.active && !testDrive)
             {
                 input.carSpeed = me.car.rb.linearVelocity.magnitude;
-                DrivePlayer(input.Steer, input.Throttle, input.Brake);
+                if (menuOpen && netRace) { me.car.throttleIn = 0; me.car.brakeIn = 0.4f; me.car.steerIn = 0; }   // im Mehrspieler gibt es keine Pause
+                else DrivePlayer(input.Steer, input.Throttle, input.Brake);
             }
             if (!menuOpen)
             {
@@ -285,27 +291,27 @@ namespace GT
                 if (input.ShiftDown) me.car.Shift(-1);
                 if (input.CameraNext) cam.Next();
                 if (input.ResetCar && state == State.Racing && !me.finished) { me.ai.idx = me.idx; me.ai.Respawn(); me.lapInvalid = true; Msg("Zurückgesetzt und repariert – Runde ungültig", 2f); }
-                if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) PlaceGrid();
+                if (!netRace && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) PlaceGrid();
             }
             bool camPage = menuOpen && page == Page.Kamera;
             input.lookBlock = camPage ? camArea : Rect.zero;
             if (!menuOpen || camPage) cam.Look(input.Look, input.Zoom, input.Looking, Time.unscaledDeltaTime);
             UpdateSlipstream();
             UpdateLine();
-            if (menuOpen && !selfTest) return;
+            if (menuOpen && !selfTest && !netRace) return;
 
             switch (state)
             {
                 case State.Countdown:
-                    lightsTimer += Time.deltaTime;
+                    if (netRace) lightsTimer = NetLights(); else lightsTimer += Time.deltaTime;
                     int n = Mathf.Clamp(Mathf.FloorToInt(lightsTimer), 0, 5);
                     if (n != lightsOn) { lightsOn = n; SetLights(n); }
                     if (lightsTimer >= goTime)
                     {
                         SetLights(0); lightsOn = 0;
                         state = State.Racing;
-                        raceStart = Time.time;
-                        foreach (var r in racers) { r.car.inputLocked = false; r.lapStart = raceStart; if (!r.player) r.ai.active = true; }
+                        raceStart = Time.time - (netRace ? lightsTimer - goTime : 0);
+                        foreach (var r in racers) { r.car.inputLocked = false; r.lapStart = raceStart; if (!r.player && !r.remote) r.ai.active = true; }
                         autopilotApply();
                         Msg("LOS!", 1.2f);
                     }
@@ -322,6 +328,7 @@ namespace GT
         void TrackRacer(Racer r)
         {
             int n = track.N;
+            if (r.remote) { TrackRemote(r, n); return; }
             int prev = r.idx;
             r.idx = track.Nearest(r.car.transform.position, r.idx, 25);
             if (prev > n * 3 / 4 && r.idx < n / 4)
@@ -489,7 +496,7 @@ namespace GT
             var sa = Screen.safeArea;
             safeL = sa.xMin / scale; safeR = (Screen.width - sa.xMax) / scale;
             if (menuOpen && !selfTest && page == Page.Cars) { CarsPage(W, H); return; }
-            if (track != null && me != null) Hud(W, H);
+            if (track != null && me != null) { NameTags(scale); Hud(W, H); }
             if (menuOpen && !selfTest) Menu(W, H);
         }
 
@@ -654,8 +661,12 @@ namespace GT
                 GUILayout.EndHorizontal();
             }
             GUILayout.BeginHorizontal();
+            if (netRace) { if (GUILayout.Button(net.host ? "Zurück zur Lobby" : "Lobby", btn)) { if (net.host) net.HostLobby(); menuOpen = true; Go(Page.Netz); } }
+            else
+            {
             if (GUILayout.Button("Neustart", btn)) PlaceGrid();
             if (GUILayout.Button("Menü", btn)) menuOpen = true;
+            }
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }
@@ -693,12 +704,13 @@ namespace GT
                 case Page.Credits: CreditsPage(); break;
                 case Page.Update: UpdatePage(); break;
                 case Page.Kamera: KameraPage(); break;
+                case Page.Netz: NetPage(); break;
             }
             GUILayout.EndScrollView();
             GUILayout.EndArea();
         }
 
-        void Go(Page p) { page = p; scroll = Vector2.zero; }
+        void Go(Page p) { page = p == Page.Main && net != null ? Page.Netz : p; scroll = Vector2.zero; }
 
         bool Toggle(bool v, string text)
         {
@@ -730,6 +742,7 @@ namespace GT
             if (GUILayout.Button("Hilfe", btn)) Go(Page.Help);
             if (GUILayout.Button("Update", btn)) { Go(Page.Update); if (updater.step == GameUpdater.Step.Ruhe) updater.CheckNow(); }
             GUILayout.EndHorizontal();
+            if (GUILayout.Button("Mehrspieler im WLAN", btn)) OpenNet();
             CarBanner();
             GUILayout.Label("Strecke", label);
             GUILayout.BeginHorizontal();
@@ -870,6 +883,8 @@ namespace GT
                 "erst am Scheitel wieder Gas. Mit viel Tempo drückt der Abtrieb das Auto auf die Straße.\n\n" +
                 "Schaden: Unfälle verbeulen das Blech und zerkratzen den Lack; bei harten Treffern hängen Stoßstangen, Hauben, Spiegel und Flügel lose oder reißen ab. Je nach Einstellung (Optionen) fährt das Auto danach schlechter. RESET repariert es.\n\n" +
                 "Updates: Gibt es eine neue Version, steht das oben im Hauptmenü. Das Spiel lädt und installiert sie selbst; Rekorde bleiben erhalten.\n\n" +
+                "Mehrspieler: Alle Handys ins selbe WLAN (oder in den Hotspot eines Handys). Einer tippt auf \"Rennen eröffnen\", die anderen auf \"Rennen suchen\". " +
+                "Alle brauchen dieselbe Spielversion. Im Mehrspieler gibt es keine Pause.\n\n" +
                 "Autos: Unter \"Auto wechseln\" stehen " + CarSpecs.Classes.Length + " Klassen. Die Gegner fahren immer Autos deiner Klasse. Rekorde zählen je Auto.", label);
             GUILayout.Space(10);
             if (GUILayout.Button("Automodelle und Lizenzen", btn)) Go(Page.Credits);
@@ -911,6 +926,7 @@ namespace GT
             string outFile = Arg(args, "-out") ?? "selftest.txt";
             if (part != "") runs = new int[0][];
             if (part == "kamera") yield return CameraTest(r => fail |= !r);
+            if (part == "netz") yield return NetTest(args, r => fail |= !r);
             if (part == "update") yield return UpdateTest(r => fail |= !r);
             if (part == "crash") yield return CrashTest(null, r => fail |= !r);
             if (part == "simcade") yield return SimcadeTest(Mathf.Max(0, onlyTrack), r => fail |= !r);
