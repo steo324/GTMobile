@@ -178,6 +178,7 @@ namespace GT
                 au.car = r.car;
                 au.spatial = !isMe;
                 r.car.gameObject.AddComponent<CarDust>().car = r.car;
+                if (r.car.damage) r.car.damage.player = isMe;
                 r.ai = r.car.gameObject.AddComponent<AiDriver>();
                 r.ai.car = r.car; r.ai.track = track; r.ai.profile = profiles[id];
                 if (selfTest) { var rn = r; r.ai.OnReset = a => L($"      Reset {rn.name}: {a.lastReason}"); }
@@ -196,6 +197,7 @@ namespace GT
                 racers.Add(r);
                 AiDriver.AllCars.Add(r.car);
             }
+            WarmUpDamage();
             cam.car = me.car;
             bestEver = PlayerPrefs.GetFloat(BestKey, -1);
             PlaceGrid();
@@ -281,7 +283,7 @@ namespace GT
                 if (input.ShiftUp) me.car.Shift(1);
                 if (input.ShiftDown) me.car.Shift(-1);
                 if (input.CameraNext) cam.Next();
-                if (input.ResetCar && state == State.Racing && !me.finished) { me.ai.idx = me.idx; me.ai.Respawn(); me.lapInvalid = true; Msg("Zurückgesetzt – Runde ungültig", 2f); }
+                if (input.ResetCar && state == State.Racing && !me.finished) { me.ai.idx = me.idx; me.ai.Respawn(); me.lapInvalid = true; Msg("Zurückgesetzt und repariert – Runde ungültig", 2f); }
                 if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) PlaceGrid();
             }
             UpdateSlipstream();
@@ -548,6 +550,7 @@ namespace GT
             }
 
             Minimap(new Rect(W - 270, 150, 240, 240));
+            DamageHud(new Rect(W - 270, 398, 240, 128));
 
             // Startampel
             if (state == State.Countdown)
@@ -859,6 +862,7 @@ namespace GT
                 "Dicht hinter einem anderen Auto bist du im Windschatten schneller. Bremshilfe, automatisches Gas und das Fahrmodell \"Simulation\" findest du unter Optionen.\n\n" +
                 "Fahrtipps: Die Tafeln 3-2-1 stehen 150/100/50 m vor der Kurve. Gerade anbremsen, sanft einlenken, " +
                 "erst am Scheitel wieder Gas. Mit viel Tempo drückt der Abtrieb das Auto auf die Straße.\n\n" +
+                "Schaden: Unfälle verbeulen das Blech und zerkratzen den Lack; je nach Einstellung (Optionen) fährt das Auto danach schlechter. RESET repariert es.\n\n" +
                 "Autos: Unter \"Auto wechseln\" stehen " + CarSpecs.Classes.Length + " Klassen. Die Gegner fahren immer Autos deiner Klasse. Rekorde zählen je Auto.", label);
             GUILayout.Space(10);
             if (GUILayout.Button("Automodelle und Lizenzen", btn)) Go(Page.Credits);
@@ -899,6 +903,7 @@ namespace GT
             string part = Arg(args, "-part") ?? "";
             string outFile = Arg(args, "-out") ?? "selftest.txt";
             if (part != "") runs = new int[0][];
+            if (part == "crash") yield return CrashTest(null, r => fail |= !r);
             if (part == "simcade") yield return SimcadeTest(Mathf.Max(0, onlyTrack), r => fail |= !r);
             foreach (var run in runs)
             {
@@ -1090,6 +1095,14 @@ namespace GT
         {
             string dir = Path.Combine(Application.dataPath, "..", "shots");
             Directory.CreateDirectory(dir);
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-crash") >= 0)
+            {
+                var a = System.Environment.GetCommandLineArgs();
+                if (Arg(a, "-car") != null) carId = CarSpecs.Get(Arg(a, "-car")).id;
+                menuOpen = false; Time.captureDeltaTime = 1f / 50f;
+                yield return CrashTest(dir, r => { });
+                Application.Quit(0); yield break;
+            }
             // Menueseiten und Lenktasten-Layout
             foreach (var pg in new[] { Page.Main, Page.Controls, Page.Options, Page.Help, Page.Credits })
             {

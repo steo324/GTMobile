@@ -46,9 +46,11 @@ namespace GT
             ps.Play();
         }
 
-        static Texture2D SoftDot()
+        static Texture2D dot;
+        internal static Texture2D SoftDot()
         {
-            var t = new Texture2D(64, 64, TextureFormat.RGBA32, false);
+            if (dot) return dot;
+            var t = dot = new Texture2D(64, 64, TextureFormat.RGBA32, false);
             for (int y = 0; y < 64; y++)
                 for (int x = 0; x < 64; x++)
                 {

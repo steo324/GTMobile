@@ -211,6 +211,7 @@ namespace GT
             car.rb.rotation = rot;
             car.transform.SetPositionAndRotation(p, rot);
             car.ResetState();
+            if (car.damage) car.damage.Repair();   // neu auf die Strecke gesetzt = repariert
         }
     }
 }

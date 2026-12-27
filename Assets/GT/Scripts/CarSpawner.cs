@@ -78,6 +78,8 @@ namespace GT
             roof.center = new Vector3(b.center.x, (split + top) * 0.5f, b.center.z - b.size.z * 0.05f);
             roof.size = new Vector3(b.size.x * 0.7f, top - split, b.size.z * 0.45f);
             col.sharedMaterial = pm; roof.sharedMaterial = pm;
+            car.damage = root.AddComponent<CarDamage>();
+            car.damage.Init(car, model, col, roof);
 
             for (int i = 0; i < 4; i++)
             {

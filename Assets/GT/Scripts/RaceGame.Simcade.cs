@@ -18,6 +18,7 @@ namespace GT
             autoGas = PlayerPrefs.GetInt("sc.autogas", 0) == 1;
             showLine = PlayerPrefs.GetInt("sc.line", 1) == 1;
             brakeHelp = Mathf.Clamp(PlayerPrefs.GetInt("sc.brake", 1), 0, 2);
+            CarDamage.Level = Mathf.Clamp(PlayerPrefs.GetInt("sc.damage", 2), 0, 3);
         }
 
         void SaveSimcade()
@@ -26,6 +27,7 @@ namespace GT
             PlayerPrefs.SetInt("sc.autogas", autoGas ? 1 : 0);
             PlayerPrefs.SetInt("sc.line", showLine ? 1 : 0);
             PlayerPrefs.SetInt("sc.brake", brakeHelp);
+            PlayerPrefs.SetInt("sc.damage", CarDamage.Level);
         }
 
         // Rekorde getrennt nach Fahrmodell und Auto (der GT3 behaelt die alten Namen)
@@ -169,6 +171,15 @@ namespace GT
             GUILayout.EndHorizontal();
             autoGas = Toggle(autoGas, "Automatisch Gas geben (du lenkst und bremst nur)");
             showLine = Toggle(showLine, "Ideallinie anzeigen (grün Gas, gelb lupfen, rot bremsen)");
+            GUILayout.Label("Schaden", label);
+            GUILayout.BeginHorizontal();
+            int oldDmg = CarDamage.Level;
+            for (int i = 0; i < 4; i++) if (GUILayout.Toggle(CarDamage.Level == i, CarDamage.LevelNames[i], btn)) CarDamage.Level = i;
+            GUILayout.EndHorizontal();
+            GUILayout.Label(new[] { "Autos bleiben immer heil.", "Beulen und Kratzer, das Auto fährt aber wie neu.",
+                "Beulen, Kratzer und etwas Einfluss: weniger Leistung und Abtrieb, Lenkung zieht leicht.",
+                "Voller Einfluss: Leistung bricht ein, verbogene Räder ziehen stark zur Seite." }[CarDamage.Level] + " RESET repariert das Auto.", small);
+            if (oldDmg > CarDamage.Level && CarDamage.Level < 2) foreach (var r in racers) if (r.car && r.car.damage) r.car.damage.Repair();
             SaveSimcade();
         }
 

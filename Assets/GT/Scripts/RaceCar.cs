@@ -24,7 +24,13 @@ namespace GT
             public Transform visual;
             public Transform knuckle;      // lenkt mit, dreht nicht (Bremssattel)
             public float roughPhase;
+            public float toe, camber;      // verbogenes Fahrwerk (Grad)
+            public Vector3 offset;         // verschobenes Rad (nur Optik)
         }
+
+        // Unfallschaden (setzt CarDamage)
+        public CarDamage damage;
+        [HideInInspector] public float dmgPower = 1f, dmgAero = 1f;
 
         // --- Abmessungen / Fahrwerk ---
         public float mass = 1300f;
@@ -183,7 +189,9 @@ namespace GT
             return 0;
         }
 
-        public float EngineTorque(float rpm)
+        public float EngineTorque(float rpm) => dmgPower * RawTorque(rpm);
+
+        float RawTorque(float rpm)
         {
             rpm *= 9000f / limiterRpm;   // Kurve ueber die Drehzahlgrenze normiert
             // 4,2-l-Sechszylinder-Sauger, ~550 PS
@@ -332,7 +340,7 @@ namespace GT
             rb.AddForce(-vel * vel.magnitude * dragCoef * (1f - 0.35f * slipstream));
             Stabilize(vel);
             float vF = Mathf.Max(0, Vector3.Dot(vel, transform.forward));
-            float dfN = downforce * vF * vF;
+            float dfN = downforce * vF * vF * dmgAero;
             rb.AddForceAtPosition(-up * dfN * aeroBalance, transform.TransformPoint(new Vector3(0, 0.25f, wheels[0].mount.z)));
             rb.AddForceAtPosition(-up * dfN * (1f - aeroBalance), transform.TransformPoint(new Vector3(0, 0.25f, wheels[2].mount.z)));
 
@@ -411,7 +419,7 @@ namespace GT
                 return;
             }
 
-            Quaternion steer = w.front ? Quaternion.AngleAxis(steerAngle, transform.up) : Quaternion.identity;
+            Quaternion steer = w.front || w.toe != 0 ? Quaternion.AngleAxis((w.front ? steerAngle : 0) + w.toe, transform.up) : Quaternion.identity;
             Vector3 fwd = Vector3.ProjectOnPlane(steer * transform.forward, w.normal).normalized;
             Vector3 right = Vector3.Cross(w.normal, fwd);
             w.fwd = fwd; w.right = right;
@@ -489,13 +497,14 @@ namespace GT
                 if (!w.visual) continue;
                 w.spin += w.omega * Mathf.Rad2Deg * Time.deltaTime;
                 w.spin %= 360f;
-                Vector3 local = w.mount - Vector3.up * (suspLength - w.compression);
+                Vector3 local = w.mount - Vector3.up * (suspLength - w.compression) + w.offset;
+                var hub = Quaternion.Euler(0, (w.front ? steerAngle : 0) + w.toe, w.camber);
                 w.visual.localPosition = local;
-                w.visual.localRotation = Quaternion.Euler(0, w.front ? steerAngle : 0, 0) * Quaternion.Euler(w.spin, 0, 0);
+                w.visual.localRotation = hub * Quaternion.Euler(w.spin, 0, 0);
                 if (w.knuckle)
                 {
                     w.knuckle.localPosition = local;
-                    w.knuckle.localRotation = Quaternion.Euler(0, w.front ? steerAngle : 0, 0);
+                    w.knuckle.localRotation = hub;
                 }
             }
         }

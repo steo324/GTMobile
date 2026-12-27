@@ -49,6 +49,7 @@ namespace GT.EditorTools
             Mat("StandardTex", "Standard");
             Mat("StandardEmission", "Standard", "_EMISSION");
             Mat("StandardNormal", "Standard", "_NORMALMAP");
+            Mat("Lack", "GT/Lack");
             Mat("Terrain", "Nature/Terrain/Standard");
             Mat("Partikel", "Particles/Standard Unlit", "_ALPHABLEND_ON");
             AssetDatabase.SaveAssets();

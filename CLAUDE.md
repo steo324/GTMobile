@@ -54,8 +54,17 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - `RaceCar.Simcade.cs`: nur Spielerauto (`simcade`): mehr Grip, sanfter Abriss, Lenkung auf nutzbaren Einschlag skaliert,
   Stabilisierung ab 8° Schwimmwinkel, Windschatten. KI fährt immer die Simulationsphysik (Lenkung darauf abgestimmt).
 - `RaceGame.Simcade.cs`: Fahrmodell-Auswahl, Bremshilfe (aus/leicht/stark), Auto-Gas, farbige Ideallinie. Rekorde je Fahrmodell getrennt (`best.sc.*`).
-- Tests laufen parallel: `bash Tools/build_and_test.sh [alles|nur-build|nur-test] [rennen|simcade|fahrtest]`, Ergebnisse `Builds/GT/selftest_*.txt`.
-  40 Läufe (Rennen je Klasse, Daumen- und Fahrtest je Auto), höchstens 9 gleichzeitig (`GT_JOBS`), rund 90 s.
+- Tests laufen parallel: `bash Tools/build_and_test.sh [alles|nur-build|nur-test] [rennen|simcade|fahrtest|crash]`, Ergebnisse `Builds/GT/selftest_*.txt`.
+  55 Läufe (Rennen je Klasse, Daumen-, Fahr- und Crashtest je Auto), höchstens 9 gleichzeitig (`GT_JOBS`), rund 2 min.
   "Daumen-Test" = grober Tastenfahrer mit Auto-Gas und starker Bremshilfe muss jede Strecke schaffen.
 - Bilder: `GTRennen.exe -screenshots -menuonly -mobile` (Fahrzeugauswahl, alle Autos in 3 Kameras, Menüs, Ideallinie).
 - Releases: `gh release create vX --repo steo324/GTMobile Builds/Android/GTMobile.apk`.
+
+## Schadensmodell
+
+- `DamageLattice.cs`: Knoten-Streben-Gitter (5×4×11 Knoten) in Autokoordinaten, per Burst gerechnet. Ein Aufprall drückt eine Ebene ins Gitter, Streben
+  verformen sich über der Streckgrenze bleibend, die Fahrgastzelle ist verankert. Rechnet nur 0,5 s nach einem Treffer. `Skin` zieht das Blech nach.
+- `CarDamage.cs`: Kollisionen auswerten, Kratzer in die Schadenskarte zeichnen (`MapUV` muss zu `Shaders/Lack.shader` passen), Stoßflächen verkleinern,
+  Folgen fürs Fahren (`dmgPower`, `dmgAero`, `toe`). Stufen `sc.damage`: Aus, Nur Optik, Normal, Hart. `AiDriver.Place` repariert.
+- `CrashFx.cs`: Funken, Splitter, Qualm, Geräusche. Speicher und Schadens-Material entstehen erst beim ersten Treffer.
+- Bilder: `GTRennen.exe -screenshots -crash -car Mieze -mobile` → `shots/crash_*.png`.
