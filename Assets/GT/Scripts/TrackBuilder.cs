@@ -27,7 +27,7 @@ namespace GT
             BuildStartFinish(t);
             BuildPitsAndStands(t);
             BuildBoards(t);
-            BuildTrees(t, terrain);
+            Landschaft.Build(t, terrain);
             Surfaces.ClearCache();
             return t;
         }
@@ -107,27 +107,31 @@ namespace GT
 
         static void BuildRoad(Track t)
         {
-            var mat = Mats.MakeN(Tex.Circuit(), Tex.CircuitN(), 0.18f, 0.6f);
+            var mat = Landschaft.Strasse(0, t.halfWidth);
             const int cols = 8;
             const int chunk = 150;
             float hw = t.halfWidth;
-            float vAcc = 0;
+            // Bremszonen: wo das Zieltempo stark faellt, geglaettet
+            var brems = new float[t.N];
+            for (int i = 0; i < t.N; i++) { float a = t.lineSpeed[i], b = t.lineSpeed[t.Wrap(i + 5)]; brems[i] = Mathf.Clamp01((a * a - b * b) / (2 * 5 * t.spacing) / 11f); }
+            for (int p = 0; p < 2; p++) { var s = new float[t.N]; for (int i = 0; i < t.N; i++) { float m = 0; for (int k = -5; k <= 5; k++) m += brems[t.Wrap(i + k)]; s[i] = m / 11f; } brems = s; }
             for (int start = 0; start < t.N; start += chunk)
             {
                 int end = Mathf.Min(t.N, start + chunk);
-                var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
+                var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>(); var uv2 = new List<Vector2>();
                 for (int i = start; i <= end; i++)
                 {
-                    if (i > start) vAcc += t.spacing / 10f;
+                    int w = t.Wrap(i);
                     for (int c = 0; c <= cols; c++)
                     {
                         float lat = -hw + 2f * hw * c / cols;
                         v.Add(P(t, i, lat, Crown(t, lat)));
-                        uv.Add(new Vector2(c / (float)cols, vAcc));
+                        uv.Add(new Vector2(lat, i * t.spacing)); uv2.Add(new Vector2(lat - t.lineOffset[w], brems[w]));
                     }
                 }
                 Strip(tri, end - start, cols + 1);
-                MakeMesh(t, "Fahrbahn", v, uv, tri, mat, SurfaceType.Tarmac);
+                var go = MakeMesh(t, "Fahrbahn", v, uv, tri, mat, SurfaceType.Tarmac);
+                if (go) go.GetComponent<MeshFilter>().sharedMesh.SetUVs(1, uv2);
             }
         }
 
@@ -165,11 +169,11 @@ namespace GT
         // ---------------- Curbs, Asphaltstreifen, Wiese/Kies ----------------
         static void BuildEdges(Track t)
         {
-            var kerbMat = Mats.Make(Tex.Kerb(), 0.35f);
-            var apronMat = Mats.MakeN(Tex.Apron(), Tex.ApronN(), 0.1f, 0.5f);
-            var grassMat = Mats.Make(GrassTex(t), 0.05f);
-            var gravMat = Mats.MakeN(Tex.GravelTrap(), Tex.GravelTrapN(), 0.05f, 1f);
             float hw = t.halfWidth;
+            var kerbMat = Landschaft.Strasse(2, hw);
+            var apronMat = Landschaft.Strasse(1, hw);
+            var grassMat = Landschaft.Boden(false, Ton(t));
+            var gravMat = Landschaft.Boden(true, Color.white);
             float edgeY = Crown(t, hw);
             const int chunk = 150;
             for (int side = 0; side < 2; side++)
@@ -183,8 +187,8 @@ namespace GT
                         var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
                         for (int i = start; i <= end; i++)
                         {
-                            v.Add(P(t, i, sgn * (hw - 0.05f), edgeY - 0.005f)); uv.Add(new Vector2(0, i * t.spacing / 4f));
-                            v.Add(P(t, i, sgn * (hw + Apron), edgeY - 0.03f)); uv.Add(new Vector2(Apron / 4f, i * t.spacing / 4f));
+                            v.Add(P(t, i, sgn * (hw - 0.05f), edgeY - 0.005f)); uv.Add(new Vector2(sgn * hw, i * t.spacing));
+                            v.Add(P(t, i, sgn * (hw + Apron), edgeY - 0.03f)); uv.Add(new Vector2(sgn * (hw + Apron), i * t.spacing));
                         }
                         if (side == 0) FlipStrip(tri, end - start); else Strip(tri, end - start, 2);
                         MakeMesh(t, "Randstreifen", v, uv, tri, apronMat, SurfaceType.Concrete);
@@ -209,7 +213,7 @@ namespace GT
                                 for (int c = 0; c < 4; c++)
                                 {
                                     v.Add(P(t, r, sgn * (hw - 0.05f + lat[c]), edgeY + dy[c] * ramp));
-                                    uv.Add(new Vector2(lat[c] / KerbW, r * t.spacing / 4f));
+                                    uv.Add(new Vector2(lat[c], r * t.spacing));
                                 }
                             }
                             var local = new List<int>();
@@ -267,13 +271,14 @@ namespace GT
                 }
         }
 
-        static Texture2D GrassTex(Track t) => Tex.Grass();
+        /// <summary>Wiesenfarbe der Strecke relativ zum Waldring.</summary>
+        static Color Ton(Track t) { var g = t.def.grass; return new Color(g.r / 0.30f, g.g / 0.45f, g.b / 0.18f); }
 
         // ---------------- Mauern / Reifenstapel ----------------
         static void BuildWalls(Track t)
         {
-            var wallMat = Mats.Make(Tex.Wall(), 0.1f);
-            var tireMat = Mats.Make(Tex.TireWall(), 0.15f);
+            var wallMat = Landschaft.Strasse(3, t.halfWidth);
+            var tireMat = Mats.Bau(Tex.TireWall(), 0.25f);
             float edgeY = Crown(t, t.halfWidth);
             for (int side = 0; side < 2; side++)
             {
@@ -289,7 +294,7 @@ namespace GT
                         float da = t.wall[side][a], db = t.wall[side][b];
                         Vector3 fa = P(t, a, sgn * da, edgeY - 0.25f), fb = P(t, b, sgn * db, edgeY - 0.25f);
                         Vector3 oa = t.right[a] * sgn * th, ob = t.right[b] * sgn * th;
-                        float ua = i * t.spacing / 4f, ub = ua + t.spacing / 4f;
+                        float ua = i * t.spacing / (type == 0 ? 1f : 4f), ub = ua + t.spacing / (type == 0 ? 1f : 4f);
                         // Vorderseite (zur Strecke), Oberseite, Rueckseite
                         Quad(v, uv, tri, fa, fb, fb + Vector3.up * (h + 0.25f), fa + Vector3.up * (h + 0.25f), ua, ub, side == 1);
                         Quad(v, uv, tri, fa + Vector3.up * (h + 0.25f), fb + Vector3.up * (h + 0.25f), fb + ob + Vector3.up * (h + 0.25f), fa + oa + Vector3.up * (h + 0.25f), ua, ub, side == 1);
@@ -380,30 +385,14 @@ namespace GT
                     heights[z, x] = Mathf.Clamp01((h - baseY) / height);
                 }
             td.SetHeights(0, 0, heights);
-            var l0 = new TerrainLayer { diffuseTexture = Tex.Grass(), tileSize = new Vector2(7, 7) };
-            var l1 = new TerrainLayer { diffuseTexture = Tex.Dirt(), tileSize = new Vector2(6, 6) };
-            td.terrainLayers = new[] { l0, l1 };
-            int ar = 256;
-            td.alphamapResolution = ar;
-            var alpha = new float[ar, ar, 2];
-            for (int z = 0; z < ar; z++)
-                for (int x = 0; x < ar; x++)
-                {
-                    float steep = td.GetSteepness((x + 0.5f) / ar, (z + 0.5f) / ar);
-                    float dirt = Mathf.Clamp01((steep - 25f) / 12f);
-                    alpha[z, x, 0] = 1 - dirt; alpha[z, x, 1] = dirt;
-                }
-            td.SetAlphamaps(0, 0, alpha);
             var go = Terrain.CreateTerrainGameObject(td);
             go.name = "Gelaende";
             go.transform.SetParent(t.root.transform, false);
             go.transform.position = new Vector3(mid.x - half, baseY, mid.z - half);
             var ter = go.GetComponent<Terrain>();
-            var tmpl = Resources.Load<Material>("ShaderRefs/Terrain");
-            if (tmpl) ter.materialTemplate = new Material(tmpl);
-            else { var sh = Shader.Find("Nature/Terrain/Standard"); if (sh) ter.materialTemplate = new Material(sh); }
-            ter.heightmapPixelError = Application.isMobilePlatform ? 8 : 4;
-            ter.basemapDistance = 500;
+            ter.materialTemplate = Landschaft.Boden(false, Ton(t));     // Wiese, Waldboden und Fels waehlt der Shader selbst
+            ter.heightmapPixelError = Grafik.Stufe < 2 ? 8 : 4;
+            ter.basemapDistance = 20000;
             ter.drawInstanced = false;
             go.AddComponent<SurfaceTag>().type = SurfaceType.Grass;
             return ter;
@@ -412,12 +401,12 @@ namespace GT
         // ---------------- Start/Ziel ----------------
         static void BuildStartFinish(Track t)
         {
-            var white = Mats.Paint(new Color(0.92f, 0.92f, 0.9f), 0.3f);
-            var dark = Mats.Paint(new Color(0.12f, 0.12f, 0.13f), 0.4f, 0.3f);
+            var white = Mats.BauFarbe(new Color(0.92f, 0.92f, 0.9f), 0.3f);
+            var dark = Mats.BauFarbe(new Color(0.12f, 0.12f, 0.13f), 0.4f, 0.3f);
             var batch = new MeshBatch();
             float hw = t.halfWidth, y = 0.012f;
             // Ziellinie (Schachbrett als Quader-Reihe)
-            var chk = Mats.Make(Tex.Checker(), 0.3f);
+            var chk = Mats.Bau(Tex.Checker(), 0.3f);
             {
                 Vector3 c = t.center[0] + Vector3.up * y;
                 Quaternion q = Quaternion.LookRotation(t.Forward(0));
@@ -466,13 +455,13 @@ namespace GT
         static void BuildPitsAndStands(Track t)
         {
             var batch = new MeshBatch();
-            var concrete = Mats.Make(Tex.Concrete(), 0.1f);
-            var wallW = Mats.Paint(new Color(0.88f, 0.88f, 0.86f), 0.3f);
-            var glass = Mats.Paint(new Color(0.15f, 0.22f, 0.3f), 0.9f, 0.2f);
-            var garage = Mats.Paint(new Color(0.08f, 0.08f, 0.09f), 0.2f);
-            var roof = Mats.Paint(new Color(0.3f, 0.32f, 0.35f), 0.4f, 0.5f);
-            var seat = Mats.Paint(new Color(0.15f, 0.3f, 0.6f), 0.3f);
-            var crowd = Mats.Make(Tex.Crowd(), 0.1f);
+            var concrete = Mats.Bau(Tex.Concrete(), 0.1f);
+            var wallW = Mats.BauFarbe(new Color(0.88f, 0.88f, 0.86f), 0.3f);
+            var glass = Mats.BauFarbe(new Color(0.15f, 0.22f, 0.3f), 0.9f, 0.2f);
+            var garage = Mats.BauFarbe(new Color(0.08f, 0.08f, 0.09f), 0.2f);
+            var roof = Mats.BauFarbe(new Color(0.3f, 0.32f, 0.35f), 0.4f, 0.5f);
+            var seat = Mats.BauFarbe(new Color(0.15f, 0.3f, 0.6f), 0.3f);
+            var crowd = Mats.Bau(Tex.Crowd(), 0.1f, new Color(0.62f, 0.6f, 0.58f));
             float edgeY = Crown(t, t.halfWidth);
 
             int ps = t.def.pitSide > 0 ? 1 : 0;
@@ -516,8 +505,8 @@ namespace GT
         static void BuildBoards(Track t)
         {
             var batch = new MeshBatch();
-            var post = Mats.Paint(new Color(0.2f, 0.2f, 0.2f), 0.3f);
-            var mats = new[] { Mats.Make(Tex.Board(1), 0.2f), Mats.Make(Tex.Board(2), 0.2f), Mats.Make(Tex.Board(3), 0.2f) };
+            var post = Mats.BauFarbe(new Color(0.2f, 0.2f, 0.2f), 0.3f);
+            var mats = new[] { Mats.Bau(Tex.Board(1), 0.2f), Mats.Bau(Tex.Board(2), 0.2f), Mats.Bau(Tex.Board(3), 0.2f) };
             float edgeY = Crown(t, t.halfWidth);
             int last = -1000;
             for (int i = 0; i < t.N; i++)
@@ -546,103 +535,6 @@ namespace GT
             batch.Flush(t.root.transform, "Bremsmarken", false);
         }
 
-        // ---------------- Wald ----------------
-        static void BuildTrees(Track t, Terrain terrain)
-        {
-            var rnd = new System.Random(t.def.id.GetHashCode());
-            var trunkMat = Mats.Make(Tex.Solid(new Color(0.33f, 0.24f, 0.16f)), 0);
-            var leafMat = Mats.Make(Tex.Solid(new Color(0.14f, 0.30f, 0.14f)), 0);
-            var leaf2 = Mats.Make(Tex.Solid(new Color(0.22f, 0.38f, 0.16f)), 0);
-            var cv = new List<Vector3>(); var ct = new List<int>(); var cl = new List<int>(); var cl2 = new List<int>();
-            for (int i = 0; i < t.N; i += 2)
-            {
-                if (Mathf.Abs(t.Delta(0, i)) < 90) continue;   // Start-Ziel frei (Gebaeude)
-                for (int side = 0; side < 2; side++)
-                {
-                    if (rnd.NextDouble() > t.def.forest) continue;
-                    float sg = side == 0 ? -1 : 1;
-                    float dist = t.wall[side][i] + 8f + (float)(rnd.NextDouble() * rnd.NextDouble()) * 120f;
-                    Vector3 p = t.center[i] + t.right[i] * sg * dist + t.Forward(i) * (float)(rnd.NextDouble() * 2 - 1) * 3f;
-                    int near = t.Nearest(p, -1);
-                    Vector3 dd = t.center[near] - p; dd.y = 0;
-                    float lat = Vector3.Dot(p - t.center[near], t.right[near]);
-                    if (dd.magnitude < t.wall[lat < 0 ? 0 : 1][near] + 6f) continue;
-                    p.y = terrain.SampleHeight(p) + terrain.transform.position.y - 0.2f;
-                    float hgt = 10f + (float)rnd.NextDouble() * 12f;
-                    AddTree(cv, ct, rnd.NextDouble() < 0.5 ? cl : cl2, p, hgt, rnd.NextDouble() < 0.6, (float)rnd.NextDouble() * 360f);
-                    if (cv.Count > 60000) FlushTrees(t, cv, ct, cl, cl2, trunkMat, leafMat, leaf2);
-                }
-            }
-            FlushTrees(t, cv, ct, cl, cl2, trunkMat, leafMat, leaf2);
-        }
-
-        static void FlushTrees(Track t, List<Vector3> v, List<int> tr, List<int> l, List<int> l2, Material a, Material b, Material c)
-        {
-            if (v.Count == 0) return;
-            var m = new Mesh { name = "Wald", indexFormat = IndexFormat.UInt32 };
-            m.SetVertices(v);
-            m.subMeshCount = 3;
-            m.SetTriangles(tr, 0); m.SetTriangles(l, 1); m.SetTriangles(l2, 2);
-            m.RecalculateNormals(); m.RecalculateBounds();
-            var go = new GameObject("Wald");
-            go.transform.SetParent(t.root.transform, false);
-            go.AddComponent<MeshFilter>().sharedMesh = m;
-            go.AddComponent<MeshRenderer>().sharedMaterials = new[] { a, b, c };
-            v.Clear(); tr.Clear(); l.Clear(); l2.Clear();
-        }
-
-        static void AddTree(List<Vector3> v, List<int> trunk, List<int> leaves, Vector3 p, float h, bool conifer, float rot)
-        {
-            const int seg = 6;
-            Quaternion q = Quaternion.Euler(0, rot, 0);
-            float tr = 0.18f + h * 0.012f;
-            int b = v.Count;
-            for (int i = 0; i < seg; i++)
-            {
-                float a = i * Mathf.PI * 2 / seg;
-                Vector3 d = q * new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                v.Add(p + d * tr); v.Add(p + d * tr * 0.6f + Vector3.up * h * (conifer ? 0.4f : 0.55f));
-            }
-            for (int i = 0; i < seg; i++)
-            {
-                int i0 = b + i * 2, i1 = b + ((i + 1) % seg) * 2;
-                trunk.Add(i0); trunk.Add(i0 + 1); trunk.Add(i1);
-                trunk.Add(i1); trunk.Add(i0 + 1); trunk.Add(i1 + 1);
-            }
-            if (conifer)
-            {
-                for (int k = 0; k < 3; k++)
-                {
-                    float y0 = h * (0.22f + k * 0.22f), y1 = y0 + h * (0.5f - k * 0.08f);
-                    Cone(v, leaves, p + Vector3.up * y0, h * (0.24f - k * 0.055f), y1 - y0, q, seg + 1);
-                }
-            }
-            else
-            {
-                float r = h * 0.28f;
-                Cone(v, leaves, p + Vector3.up * h * 0.45f, r, h * 0.3f, q, seg + 1, true);
-                Cone(v, leaves, p + Vector3.up * h * 0.75f, r * 0.85f, h * 0.28f, q, seg + 1);
-            }
-        }
-
-        static void Cone(List<Vector3> v, List<int> t, Vector3 basePos, float r, float h, Quaternion q, int seg, bool invertBottom = false)
-        {
-            int b = v.Count;
-            v.Add(basePos + Vector3.up * h);
-            for (int i = 0; i < seg; i++)
-            {
-                float a = i * Mathf.PI * 2 / seg;
-                v.Add(basePos + q * new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r));
-            }
-            v.Add(basePos - Vector3.up * (invertBottom ? h * 0.6f : h * 0.08f));
-            int bottom = v.Count - 1;
-            for (int i = 0; i < seg; i++)
-            {
-                int i0 = b + 1 + i, i1 = b + 1 + (i + 1) % seg;
-                t.Add(b); t.Add(i1); t.Add(i0);
-                t.Add(bottom); t.Add(i0); t.Add(i1);
-            }
-        }
     }
 
     /// <summary>Sammelt Quader je Material zu wenigen Meshes.</summary>

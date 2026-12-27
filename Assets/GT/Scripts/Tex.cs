@@ -358,6 +358,17 @@ namespace GT
             return m;
         }
 
+        /// <summary>Bauten an der Strecke: Beleuchtung der Landschaft (GT/Bau).</summary>
+        public static Material Bau(Texture2D tex, float smooth, Color? tint = null, float metal = 0)
+        {
+            var r = Resources.Load<Material>("ShaderRefs/Bau");
+            var m = r ? new Material(r) : new Material(Shader.Find("Standard"));
+            if (tex) m.SetTexture("_MainTex", tex);
+            m.SetColor("_Color", tint ?? Color.white); m.SetFloat("_Glossiness", smooth); m.SetFloat("_Metallic", metal);
+            return m;
+        }
+        public static Material BauFarbe(Color c, float smooth = 0.3f, float metal = 0) => Bau(null, smooth, c, metal);
+
         public static Material Paint(Color c, float smooth = 0.3f, float metal = 0)
         {
             var m = new Material(Shader.Find("Standard")) { color = c };

@@ -14,3 +14,7 @@
 /Assets/GT/Resources/Cars/
 /Assets/GT/Resources/Cars.meta
 /.utmp/
+
+# Texturen und Netze der Landschaft entstehen beim Build (NaturBuild.Run)
+/Assets/GT/Resources/Natur/
+/Assets/GT/Resources/Natur.meta

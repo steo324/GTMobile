@@ -20,6 +20,8 @@ namespace GT.EditorTools
             foreach (var go in scene.GetRootGameObjects()) Object.DestroyImmediate(go);   // Kamera/Licht baut das Spiel selbst
             new GameObject("GT").AddComponent<RaceGame>();
             RenderSettings.skybox = AssetDatabase.GetBuiltinExtraResource<Material>("Default-Skybox.mat");
+            RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared;    // sonst fehlen die Dunst-Varianten im Build
+            RenderSettings.ambientMode = AmbientMode.Trilight;
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         }
@@ -50,7 +52,17 @@ namespace GT.EditorTools
             Mat("StandardEmission", "Standard", "_EMISSION");
             Mat("StandardNormal", "Standard", "_NORMALMAP");
             Mat("Lack", "GT/Lack");
-            Mat("Terrain", "Nature/Terrain/Standard");
+            foreach (var n in new[] { "Boden", "Strasse", "Bau", "Pflanze", "Halm", "Himmel", "Kontakt" }) Mat(n, "GT/" + n);
+            Mat("Wolken", "Hidden/GT/Wolken");
+            AssetDatabase.DeleteAsset(dir + "/Terrain.mat");
+            // Spiegelung (ReflectionProbe zur Laufzeit) braucht Unitys Wuerfel-Shader im Build
+            var gs = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")[0]); var arr = gs.FindProperty("m_AlwaysIncludedShaders");
+            foreach (var n in new[] { "Hidden/CubeBlur", "Hidden/CubeCopy", "Hidden/CubeBlend" })
+            {
+                var sh = Shader.Find(n); bool da = !sh; for (int i = 0; i < arr.arraySize; i++) da |= arr.GetArrayElementAtIndex(i).objectReferenceValue == sh;
+                if (!da) { arr.InsertArrayElementAtIndex(arr.arraySize); arr.GetArrayElementAtIndex(arr.arraySize - 1).objectReferenceValue = sh; }
+            }
+            gs.ApplyModifiedProperties();
             Mat("Partikel", "Particles/Standard Unlit", "_ALPHABLEND_ON");
             AssetDatabase.SaveAssets();
         }
@@ -60,6 +72,7 @@ namespace GT.EditorTools
         {
             MakeScene();
             ShaderRefs();
+            NaturBuild.Run();
             CarModels.RunAll();
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.companyName = "Ballistik Studios";
@@ -71,6 +84,7 @@ namespace GT.EditorTools
         {
             MakeScene();
             ShaderRefs();
+            NaturBuild.Run();
             CarModels.RunAll();
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.companyName = "Ballistik Studios";
@@ -87,6 +101,10 @@ namespace GT.EditorTools
             foreach (var f in Directory.GetFiles(outDir)) File.Delete(f);
             foreach (var d in Directory.GetDirectories(outDir)) Directory.Delete(d, true);
 
+            // GT_VULKAN=1: Testbau mit den Grafikschnittstellen der Handys (Vulkan; mit -force-glcore OpenGL)
+            bool vk = System.Environment.GetEnvironmentVariable("GT_VULKAN") == "1";
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, !vk);
+            if (vk) PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { UnityEngine.Rendering.GraphicsDeviceType.Vulkan, UnityEngine.Rendering.GraphicsDeviceType.OpenGLCore });
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
@@ -94,6 +112,7 @@ namespace GT.EditorTools
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.None
             });
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, true);
             if (report.summary.result != BuildResult.Succeeded)
             {
                 Debug.LogError($"BUILD FEHLGESCHLAGEN: {report.summary.result}, {report.summary.totalErrors} Fehler");

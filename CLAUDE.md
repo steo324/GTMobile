@@ -22,13 +22,30 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - Automodell: `Assets/GT/CarModels/Porsche992.glb` (glTFast) → `CarModels.RunAll` erzeugt `Resources/Cars/` (nicht versioniert).
   Lizenz CC-BY-NC-SA-4.0 (MattDoesBlender) – nur nicht-kommerziell, Nennung im Hilfe-Menü. Nicht in einen Store stellen.
 
+- Grafiktest mit Fenster: `Builds/GT/GTRennen.exe -selftest -part grafik -mobile [-track n] [-grafik 0..3] -out g.txt`
+  (Kennzahlen, Bildzeit je Stufe, Bilder in `shots/g_*`). `GT_VULKAN=1 GT_OUT=Test` baut mit Vulkan/OpenGL wie auf dem Handy
+  (`-force-glcore` für OpenGL). Nach jeder Shader-Änderung beides ansehen.
+
+## Landschaft und Grafik
+
+- Reine Optik: Bei `-nographics` entsteht nichts davon (`Landschaft.Moeglich`), Physik und Geländehöhen kennen sie nicht.
+- `Editor/NaturBuild.cs` erzeugt beim Bauen `Resources/Natur` (nicht versioniert): PBR-Texturen (`_a` Farbe + Rauheit, `_n` Normale xy,
+  AO, Höhe), 3D-Rauschen, Netze. Texturen nur neu, wenn `Stand` erhöht wird. Rohmodelle `Assets/GT/Natur` aus `Tools/blender/build_nature.py`
+  (Sketchfab-Originale liegen nicht im Repo).
+- `Landschaft.cs`: Karten über die ganze Strecke (`_GTKarte`: Höhe, Abstand zum Asphalt, Kies/bebaut, Baumbestand), Bepflanzung nach Regeln
+  (`RenderMeshInstanced`), Gras komplett im Shader (`Halm`, `RenderPrimitivesIndexed`), globale Beleuchtung beim Laden per Burst
+  (`_GTGI0/_GTGI1`: Himmelssicht, zwei Rückwürfe, Fernschatten).
+- `Umwelt.cs`: Sonne, volumetrische Wolken (`Wolken.shader`, eine von 64 Kacheln je Schritt, zwei Himmel überblendet), Wolkenschatten,
+  Umgebungslicht der Autos am Ort des Spielers, Spiegelung. `Grafik`: Stufen Niedrig bis Ultra, am Handy automatisch sparsamer unter 48 fps.
+- Neue Shader in `BuildGame.ShaderRefs()` eintragen, Beleuchtung aus `Shaders/GTLicht.cginc` nehmen.
+
 ## Aufbau
 
 - Alles zur Laufzeit (`RaceGame` in `Assets/GT/GT.unity`), Menü/HUD per IMGUI, auf Höhe 1080 skaliert.
 - `RaceInput`: Touch-Felder (GAS, BREMSE, ◀ ▶, +/−, ↺, CAM, II) mit Mehrfinger-Erkennung; Lenken per Neigen
   (`Input.acceleration`, Querneigung atan2(x, −y), Mitte kalibrierbar) oder per Lenktasten, im Menü "Steuerung" umschaltbar.
   `RaceGame.Controls` zeichnet dieselben Rechtecke (`ZoneRect`). Am PC: Maus = Finger, Tastatur WASD.
-- Handy-Modus (`Application.isMobilePlatform` oder `-mobile`): Physik 120 Hz, 60 fps, harte Schatten 70 m, Gelände 513².
+- Handy-Modus (`Application.isMobilePlatform` oder `-mobile`): Physik 120 Hz, 60 fps, Gelände 513².
 - Strecken `Tracks.All` → `TrackBuilder`; `RaceCar` Fahrphysik; `AiDriver` KI auf der Ideallinie.
 
 ## Autos und Klassen

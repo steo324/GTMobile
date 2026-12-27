@@ -58,6 +58,7 @@ namespace GT
         // Ablauf
         float lightsTimer, goTime, raceStart;
         int lightsOn;
+        Umwelt umwelt;
         float messageTimer;
         string message = "";
         int finishCount;
@@ -81,11 +82,6 @@ namespace GT
             {
                 Application.targetFrameRate = 60;
                 QualitySettings.vSyncCount = 0;
-                QualitySettings.shadowDistance = 70f;
-                QualitySettings.shadowCascades = 1;
-                QualitySettings.shadowResolution = ShadowResolution.Medium;
-                QualitySettings.antiAliasing = 2;
-                QualitySettings.lodBias = 0.8f;
                 Screen.orientation = ScreenOrientation.AutoRotation;
                 Screen.autorotateToPortrait = Screen.autorotateToPortraitUpsideDown = false;
                 Screen.autorotateToLandscapeLeft = Screen.autorotateToLandscapeRight = true;
@@ -94,9 +90,8 @@ namespace GT
             {
                 Application.targetFrameRate = 0;
                 QualitySettings.vSyncCount = 1;
-                QualitySettings.shadowDistance = 180f;
-                QualitySettings.shadowCascades = 4;
             }
+            Grafik.Init(mobile, Arg(System.Environment.GetCommandLineArgs(), "-grafik"));
 
             trackIdx = Mathf.Clamp(PlayerPrefs.GetInt("gt.track", 0), 0, Tracks.All.Length - 1);
             mode = PlayerPrefs.GetInt("gt.mode", 0);
@@ -110,22 +105,8 @@ namespace GT
             input = gameObject.AddComponent<RaceInput>();
             StartUpdater();
 
-            var sun = new GameObject("Sonne").AddComponent<Light>();
-            sun.type = LightType.Directional;
-            sun.intensity = 1.3f;
-            sun.color = new Color(1f, 0.96f, 0.88f);
-            sun.shadows = mobile ? LightShadows.Hard : LightShadows.Soft;
-            sun.shadowStrength = 0.85f;
-            sun.transform.rotation = Quaternion.Euler(48f, -30f, 0);
-            RenderSettings.sun = sun;
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.55f, 0.62f, 0.75f);
-            RenderSettings.ambientEquatorColor = new Color(0.45f, 0.48f, 0.45f);
-            RenderSettings.ambientGroundColor = new Color(0.22f, 0.2f, 0.16f);
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.68f, 0.74f, 0.8f);
-            RenderSettings.fogDensity = 0.0012f;
+            umwelt = gameObject.AddComponent<Umwelt>();
+            umwelt.Init();
 
             var camGo = new GameObject("Kamera");
             var c = camGo.AddComponent<Camera>();
@@ -203,7 +184,7 @@ namespace GT
                 AiDriver.AllCars.Add(r.car);
             }
             WarmUpDamage();
-            cam.car = me.car;
+            cam.car = me.car; umwelt.auto = me.car.transform;
             bestEver = PlayerPrefs.GetFloat(BestKey, -1);
             PlaceGrid();
         }
@@ -275,6 +256,8 @@ namespace GT
             UpdateStudio();
             if (input.MenuTap) { menuOpen = !menuOpen; Go(Page.Main); }
             UpdateNet();
+            umwelt.studio = menuOpen && page == Page.Cars;
+            if (!menuOpen && state == State.Racing) Grafik.Messen(Time.unscaledDeltaTime);
             Time.timeScale = menuOpen && !selfTest && !netRace ? 0 : 1;
             if (messageTimer > 0) messageTimer -= Time.unscaledDeltaTime;
             if (track == null || me == null) return;
@@ -544,6 +527,7 @@ namespace GT
             // Position + Tabelle
             if (mode == 0)
             {
+                Fill(new Rect(18, 14, 330, 74), new Color(0, 0, 0, 0.35f));
                 Shadow(new Rect(24, 14, 300, 70), $"P{me.pos}/{racers.Count}", new GUIStyle(big) { alignment = TextAnchor.MiddleLeft, fontSize = 56 });
                 float ty = 92;
                 int rows = Mathf.Min(order.Count, 12);
@@ -583,6 +567,7 @@ namespace GT
                 var r = input.ZoneRect(z);
                 if (r.width <= 0) return;
                 bool on = input.held[(int)z];
+                if (c.r < 0.35f && c.g < 0.35f) Fill(r, new Color(0, 0, 0, 0.35f));      // kleine Tasten liegen oft vor hellen Wolken
                 Fill(r, new Color(c.r, c.g, c.b, on ? 0.55f : 0.22f));
                 Fill(new Rect(r.x, r.y, r.width, 4), new Color(1, 1, 1, on ? 0.9f : 0.4f));
                 Fill(new Rect(r.x, r.yMax - 4, r.width, 4), new Color(1, 1, 1, on ? 0.9f : 0.4f));
@@ -856,6 +841,16 @@ namespace GT
             }
             if (me != null && !me.ai.active) ApplyCarSettings();
             GUILayout.Space(8);
+            GUILayout.Label("Grafik", label);
+            GUILayout.BeginHorizontal();
+            for (int i = 0; i < Grafik.Namen.Length; i++) if (GUILayout.Toggle(Grafik.Stufe == i, Grafik.Namen[i], btn) && Grafik.Stufe != i) Grafik.Setzen(i, true);
+            GUILayout.EndHorizontal();
+            if (Application.isMobilePlatform)
+            {
+                Grafik.Auto = Toggle(Grafik.Auto, "Automatisch senken, wenn es ruckelt");
+                PlayerPrefs.SetInt("grafik.auto", Grafik.Auto ? 1 : 0);
+            }
+            GUILayout.Space(8);
             if (GUILayout.Button("Kamera und Sitzposition", btn)) Go(Page.Kamera);
             if (audioCar)
             {
@@ -887,14 +882,14 @@ namespace GT
                 "Alle brauchen dieselbe Spielversion. Im Mehrspieler gibt es keine Pause.\n\n" +
                 "Autos: Unter \"Auto wechseln\" stehen " + CarSpecs.Classes.Length + " Klassen. Die Gegner fahren immer Autos deiner Klasse. Rekorde zählen je Auto.", label);
             GUILayout.Space(10);
-            if (GUILayout.Button("Automodelle und Lizenzen", btn)) Go(Page.Credits);
+            if (GUILayout.Button("Modelle und Lizenzen", btn)) Go(Page.Credits);
             if (GUILayout.Button("Zurück", btn)) Go(Page.Main);
         }
 
         void CreditsPage()
         {
-            Title("Automodelle und Lizenzen");
-            GUILayout.Label(CarSpawner.Credits() + "\n\nDas Porsche-Modell darf nur nicht-kommerziell verwendet werden.", label);
+            Title("Modelle und Lizenzen");
+            GUILayout.Label(CarSpawner.Credits() + "\n\nBäume: \"Low Poly Forest Tree Pack\" von 99.Miles (sketchfab.com/99.Miles), CC-BY 4.0, verändert.\nSteine: \"Lowpoly Rocks - Free Download\" von Loïc Norgeot (sketchfab.com/norgeotloic), CC-BY 4.0, verändert." + "\n\nDas Porsche-Modell darf nur nicht-kommerziell verwendet werden.", label);
             GUILayout.Space(10);
             if (GUILayout.Button("Zurück", btn)) Go(Page.Help);
         }
@@ -926,6 +921,7 @@ namespace GT
             string outFile = Arg(args, "-out") ?? "selftest.txt";
             if (part != "") runs = new int[0][];
             if (part == "kamera") yield return CameraTest(r => fail |= !r);
+            if (part == "grafik") yield return GrafikTest(args, r => fail |= !r);
             if (part == "netz") yield return NetTest(args, r => fail |= !r);
             if (part == "update") yield return UpdateTest(r => fail |= !r);
             if (part == "crash") yield return CrashTest(null, r => fail |= !r);

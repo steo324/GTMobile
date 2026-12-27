@@ -1,0 +1,39 @@
+// Himmel mit Sonne und den volumetrischen Wolken aus GT/Wolken (zwei Zustaende, ueberblendet).
+Shader "GT/Himmel"
+{
+    Properties { _WolkeA ("A", 2D) = "black" {} _WolkeB ("B", 2D) = "black" {} }
+    SubShader
+    {
+        Tags { "Queue"="Background" "RenderType"="Background" "PreviewType"="Skybox" }
+        Cull Off ZWrite Off
+        Pass
+        {
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 3.0
+            #include "UnityCG.cginc"
+            sampler2D _WolkeA, _WolkeB; float _Misch, _MitWolken; float4 _GTHimmel, _GTRand, _GTDunst, _GTSonne, _SonneFarbe, _GTGrund;
+            struct v2f { float4 pos : SV_POSITION; float3 d : TEXCOORD0; };
+            v2f vert(float4 v : POSITION) { v2f o; o.pos = UnityObjectToClipPos(v); o.d = v.xyz; return o; }
+            half4 frag(v2f i) : SV_Target
+            {
+                float3 d = normalize(i.d); float y = max(d.y, 0), cs = dot(d, _GTSonne.xyz);
+                half3 zenit = half3(0.075, 0.190, 0.46), mitte = half3(0.24, 0.44, 0.74);
+                half3 c = lerp(mitte, zenit, saturate(pow(y, 0.55) * 1.1));
+                c = lerp(_GTDunst.rgb, c, saturate(1 - pow(1 - y, 7)));
+                c += _SonneFarbe.rgb * (0.10 * pow(saturate(cs), 24) + 0.05 * pow(saturate(cs), 4));
+                half3 scheibe = _SonneFarbe.rgb * 6 * smoothstep(0.99985, 0.99995, cs) + _SonneFarbe.rgb * 0.5 * pow(saturate(cs), 700);
+                float2 e = d.xz / (abs(d.x) + y + abs(d.z)); e = float2(e.x + e.y, e.x - e.y) * 0.5 + 0.5;
+                half4 w = lerp(tex2Dlod(_WolkeA, float4(e, 0, 0)), tex2Dlod(_WolkeB, float4(e, 0, 0)), _Misch);
+                w = lerp(half4(0, 0, 0, 1), w, _MitWolken * step(0.0, d.y));
+                c = (c + scheibe) * w.a + w.rgb;
+                c = lerp(c, _GTDunst.rgb, smoothstep(0.004, -0.004, d.y)); c = lerp(c, _GTGrund.rgb, smoothstep(-0.10, -0.35, d.y));
+                // weiche Schulter statt hartem Ausbrennen
+                c = c / (1 + max(0, c - 0.75) * 0.8);
+                return half4(c, 1);
+            }
+            ENDCG
+        }
+    }
+}
