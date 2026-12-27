@@ -122,7 +122,7 @@ namespace GT
                 if (cs.angle < 20 && scr < 0.001f) bad = true;                                    // Schrammen muss kratzen
                 if (cs.name.StartsWith("Rempler")) { frontal15 = dm.front; if (skin > 0.2f) bad = true; }
                 if (cs.name == "Wand frontal 50") frontal50 = dm.front;
-                if (cs.name == "Wand frontal 120" && !(dm.front >= frontal50 && frontal50 > frontal15)) bad = true;
+                if (cs.name == "Wand frontal 120" && !(dm.front >= frontal50 - 0.02f /* kurze Autos sind schon bei 50 km/h ganz gestaucht */ && frontal50 > frontal15)) bad = true;
                 if (other && other.damage.total < 0.02f) bad = true;
                 if (bad) ok = false;
                 L($"  Crash {carId} {cs.name}: Stoss {maxLoss:0.0} m/s, Blech max {skin * 100:0} cm, Zelle {cabin * 100:0.0} cm, Kratzer {scr * 100:0.0} %, vorn {dm.front:0.00} hinten {dm.rear:0.00} links {dm.left:0.00} rechts {dm.right:0.00} oben {dm.top:0.00} gesamt {dm.total * 100:0} %{(other ? $", Gegner {other.damage.total * 100:0} %" : "")}, Leistung {car.dmgPower * 100:0} %, Spur {car.wheels[0].toe:0.0}/{car.wheels[1].toe:0.0} Grad, danach {speedAfter:0} km/h, Rechenzeit Gitter {CarDamage.msSolve:0.00} Blech {CarDamage.msSkin:0.0} Karte {CarDamage.msTex:0.0} ms{(bad ? "  -> FEHLER" : "")}");

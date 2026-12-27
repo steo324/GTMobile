@@ -1,6 +1,6 @@
 # GT Rennen Mobile
 
-Rundstreckenrennen fürs Android-Handy gegen KI-Gegner: 15 Autos in 8 Klassen, drei erfundene Strecken.
+Rundstreckenrennen fürs Android-Handy gegen KI-Gegner: 16 Autos in 8 Klassen, drei erfundene Strecken.
 Steuerung: Handy neigen oder Lenktasten (im Menü umschaltbar), Gas/Bremse als Touch-Felder.
 Unity 6000.0.85f2. Bauen: `sh Tools/build_android.sh` → `Builds/Android/GTMobile.apk`.
 
@@ -21,4 +21,4 @@ Unity 6000.0.85f2. Bauen: `sh Tools/build_android.sh` → `Builds/Android/GTMobi
 | Falke Cup | [Asti Stradale '89](https://sketchfab.com/models/97b15b067111443ebe05840137b49c65) von Daniel Zhabotinsky, verändert (Embleme und Kennzeichen entfernt) | CC-BY 4.0 |
 | Regent TC | [Kiri '94 Racemod](https://sketchfab.com/models/64d5d6f074a84717ac6d764f35c95285) von Daniel Zhabotinsky, verändert (Embleme und Kennzeichen entfernt) | CC-BY 4.0 |
 | Vento GTS | [Saba V12 '95](https://sketchfab.com/models/3ab977050c334c13b6abb5de078b4957) von Daniel Zhabotinsky, verändert (Embleme und Kennzeichen entfernt) | CC-BY 4.0 |
-| Aero P2, Monoposto F | eigene Modelle (`Tools/blender/build_cars.py`) | – |
+| Aero P2, Monoposto F, Kater Maunz | eigene Modelle (`Tools/blender/build_cars.py`) | – |

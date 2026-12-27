@@ -63,7 +63,7 @@ namespace GT.EditorTools
             Zhab("Mieze", 4.48f, 0.322f, "Sigil '07", 0.09f),
             Zhab("Mittelmotor", 4.44f, 0.327f, "NFR '90", 0.05f),
             Own("Hyper", 4.36f, 0.38f, "\"Car Concept\" © 2024 Darmstadt Graphics Group GmbH, Modell und Texturen Eric Chadwick, CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht und verändert", 0.09f),
-            Own("Prototyp", 5.10f, 0.35f, "eigenes Modell"), Own("Formel", 5.24f, 0.345f, "eigenes Modell"),
+            Own("Prototyp", 5.10f, 0.35f, "eigenes Modell"), Own("Formel", 5.24f, 0.345f, "eigenes Modell"), Own("Maunz", 3.37f, 0.33f, "eigenes Modell"),
         };
 
         /// <summary>Farbtoene der Lackierungen (Index 0 = Original).</summary>

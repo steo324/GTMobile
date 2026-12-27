@@ -13,7 +13,7 @@ rm -f selftest_*.txt selftest_*.rc
 run() { n=$1; shift; timeout 900 ./GTRennen.exe -batchmode -nographics -selftest -mobile "$@" -out "selftest_$n.txt" -logFile "selftest_$n.log" >/dev/null 2>&1; echo $? > "selftest_$n.rc"; }
 JOBS="${GT_JOBS:-9}"
 T="$2"   # optional nur ein Teil: rennen | simcade | fahrtest | crash
-ALL="Kompakt Mieze Roadster Tuner Mittelmotor Coupe Muscle MuscleS KompaktCup Limousine Sport Hyper Porsche992 Prototyp Formel"
+ALL="Kompakt Mieze Maunz Roadster Tuner Mittelmotor Coupe Muscle MuscleS KompaktCup Limousine Sport Hyper Porsche992 Prototyp Formel"
 # hoechstens JOBS Prozesse gleichzeitig
 go() { while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 0.3; done; run "$@" & }
 if [ "${T:-rennen}" = rennen ]; then
