@@ -40,7 +40,7 @@ namespace GT
             livery = LiveryOf(carId);
         }
 
-        static int LiveryOf(string id) => Mathf.Clamp(PlayerPrefs.GetInt("gt.livery" + (id == "Porsche992" ? "" : "." + id), 0), 0, 11);
+        static int LiveryOf(string id) => Mathf.Clamp(PlayerPrefs.GetInt("gt.livery" + (id == "Porsche992" ? "" : "." + id), 0), 0, Sponsoren.Gesamt - 1);
 
         void SaveCar()
         {
@@ -352,6 +352,17 @@ namespace GT
                 Fill(q, CarSpawner.LiveryColor(s.id, i));
                 if (Tap(q)) { pickLivery = i; lastTouch = Time.unscaledTime; }
             }
+            y += sh + 12;
+            // Sponsoren-Lackierungen: Kachel in den drei Farben, darunter der Name der gewaehlten
+            int ns = Sponsoren.Alle.Length; sw = (w - (ns - 1) * 6) / ns;
+            for (int i = 0; i < ns; i++)
+            {
+                var q = new Rect(x + i * (sw + 6), y, sw, sh); var d = Sponsoren.Alle[i]; int l = Sponsoren.Erste + i;
+                if (l == pickLivery) Fill(new Rect(q.x - 4, q.y - 4, q.width + 8, q.height + 8), Color.white);
+                Fill(q, d.a); Fill(new Rect(q.x, q.y + sh * 0.55f, sw, sh * 0.45f), d.b); Fill(new Rect(q.x, q.y + sh * 0.45f, sw, sh * 0.12f), d.c);
+                if (Tap(q)) { pickLivery = l; lastTouch = Time.unscaledTime; }
+            }
+            GUI.Label(new Rect(pv.xMax - 330, pv.yMax - 32, 316, 28), Sponsoren.Von(pickLivery)?.name ?? "", new GUIStyle(cSub) { fontSize = 19, alignment = TextAnchor.MiddleRight });
 
             var go = new Rect(x, r.yMax - 90, w, 74);
             bool same = pickId == carId && pickLivery == livery;
@@ -398,6 +409,34 @@ namespace GT
         }
 
         // ---------- Pruefbilder ----------
+        /// <summary>-part lack [-car id]: alle Sponsoren-Lackierungen von zwei Seiten, dann jedes Auto mit einer davon (shots/lack_*.png).</summary>
+        IEnumerator LackBilder(string nur, System.Action<bool> done)
+        {
+            string dir = System.IO.Path.Combine(Application.dataPath, "..", "shots"); System.IO.Directory.CreateDirectory(dir);
+            if (!studio) BuildStudio();
+            var rt = new RenderTexture(560, 345, 24) { antiAliasing = 4 }; bool ok = true;
+            void Tafel(string name, List<(string id, int liv, float w)> l, int sp)
+            {
+                int ze = (l.Count + sp - 1) / sp; var t = new Texture2D(560 * sp, 345 * ze, TextureFormat.RGB24, false);
+                for (int i = 0; i < l.Count; i++)
+                {
+                    ShowInStudio(l[i].id, l[i].liv);
+                    bool da = false; foreach (var r in studioCar.GetComponentsInChildren<Renderer>()) foreach (var m in r.sharedMaterials) da |= m && m.IsKeywordEnabled("SPONSOR") && m.GetTexture("_Aufkleber");
+                    if (!da) { ok = false; Debug.LogError($"Lack: {l[i].id}/{l[i].liv} ohne Sponsoren-Lack"); }
+                    RenderStudio(rt, l[i].w); RenderTexture.active = rt; t.ReadPixels(new Rect(0, 0, 560, 345), 560 * (i % sp), 345 * (ze - 1 - i / sp)); RenderTexture.active = null;
+                }
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, name), t.EncodeToPNG()); Destroy(t);
+            }
+            var a = new List<(string, int, float)>();
+            for (int i = 0; i < Sponsoren.Alle.Length; i++) { a.Add((nur, Sponsoren.Erste + i, 35f)); a.Add((nur, Sponsoren.Erste + i, 215f)); }
+            Tafel($"lack_{nur}.png", a, 4); yield return null;
+            a.Clear(); int k = 0;
+            foreach (var s in CarSpecs.All) { a.Add((s.id, Sponsoren.Erste + k % 10, 35f)); a.Add((s.id, Sponsoren.Erste + k % 10, 160f)); k++; }
+            Tafel("lack_autos.png", a, 6); yield return null;
+            studioCam.targetTexture = null; rt.Release(); if (studioCar) DestroyImmediate(studioCar); studioKey = "";
+            done(ok);
+        }
+
         IEnumerator CarShots(string dir)
         {
             menuOpen = true;
@@ -418,8 +457,10 @@ namespace GT
             menuOpen = false;
             string old = carId;
             mode = 0; opponents = 5;
+            string nur = Arg(System.Environment.GetCommandLineArgs(), "-car");
             foreach (var s in CarSpecs.All)
             {
+                if (nur != null && s.id != nur) continue;      // -screenshots -menuonly -car <id>: nur dieses Auto
                 carId = s.id; livery = 0;
                 BuildSession();
                 foreach (var m in new[] { CarCamera.Mode.Verfolger, CarCamera.Mode.Motorhaube, CarCamera.Mode.Cockpit })

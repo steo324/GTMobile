@@ -16,7 +16,7 @@ namespace GT
     public class NetSession : IDisposable
     {
         public const int Port = 47777, MaxHumans = 8, MaxCars = 10;
-        const byte Proto = 1;
+        const byte Proto = 2;       // 2: neue Autos und Sponsoren-Lackierungen (0.15)
         const uint Magic = 0x4D544721;
         enum Msg : byte { Search = 1, Offer, Client, Host, Deny, State, Leave }
         public enum Phase : byte { Lobby, Loading, Race }
@@ -324,7 +324,7 @@ namespace GT
                         entries.Add(e = new Entry { id = id, ep = from });
                     }
                     e.token = tk; e.seen = now; e.name = name; e.loaded = loaded;
-                    if (phase == Phase.Lobby) { e.car = car; e.livery = (byte)(liv % 12); }
+                    if (phase == Phase.Lobby) { e.car = car; e.livery = (byte)(liv % Sponsoren.Gesamt); }
                 }
                 else if (m == Msg.State && e != null && proto == Proto)
                 {
@@ -361,7 +361,7 @@ namespace GT
                     var l = new List<Entry>();
                     for (int i = 0; i < n; i++)
                     {
-                        var e = new Entry { id = r.ReadByte(), ai = r.ReadBoolean(), livery = (byte)(r.ReadByte() % 12), loaded = r.ReadByte() };
+                        var e = new Entry { id = r.ReadByte(), ai = r.ReadBoolean(), livery = (byte)(r.ReadByte() % Sponsoren.Gesamt), loaded = r.ReadByte() };
                         e.name = Clean(ReadName(r)); e.car = CarSpecs.Get(ReadName(r)).id; l.Add(e);
                     }
                     myId = id; if (sq != seq) cars.Clear();
@@ -388,7 +388,7 @@ namespace GT
             entries.RemoveAll(e => e.ai);
             var field = CarSpecs.InClass(aiCarClass);
             for (int i = 0; i < ai && entries.Count < MaxCars; i++)
-                entries.Add(new Entry { id = (byte)(20 + i), ai = true, name = Clean(aiNames[i % aiNames.Length]), car = field[(i + 1) % field.Count].id, livery = (byte)(1 + (i * 5 + 3) % 11) });
+                entries.Add(new Entry { id = (byte)(20 + i), ai = true, name = Clean(aiNames[i % aiNames.Length]), car = field[(i + 1) % field.Count].id, livery = (byte)CarSpawner.KiLivery(field[(i + 1) % field.Count].id, -1, i) });
             for (int i = entries.Count - 1; i > 0; i--) { int j = rnd.Next(i + 1); (entries[i], entries[j]) = (entries[j], entries[i]); }
             seq = (byte)(seq % 250 + 1); phase = Phase.Loading; counting = false; timer = 0; goTime = 6f + (float)rnd.NextDouble() * 1.4f; cars.Clear(); lastInfo = -9;
         }

@@ -109,7 +109,6 @@ namespace GT
             tex = new Texture2D(res, res, TextureFormat.RG16, false, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = "Schadenskarte" };
             px = new NativeArray<byte>(res * res * 2, Allocator.Persistent);
             texDirty = true; meshDirty = false;
-            var src = Resources.Load<Material>("ShaderRefs/Lack");
             var map = new Dictionary<Material, Material>();
             foreach (var pn in panels)
             {
@@ -121,13 +120,8 @@ namespace GT
                     if (!m || string.IsNullOrEmpty(model.paintMaterial) || !m.name.StartsWith(model.paintMaterial)) continue;
                     if (!map.TryGetValue(m, out var k))
                     {
-                        map[m] = k = new Material(src) { name = m.name + " Schaden" };
-                        k.SetColor("_Color", m.GetColor("baseColorFactor"));
-                        k.SetFloat("_Metallic", m.HasProperty("metallicFactor") ? m.GetFloat("metallicFactor") : 0);
-                        k.SetFloat("_Glossiness", 1f - (m.HasProperty("roughnessFactor") ? m.GetFloat("roughnessFactor") : 0.4f));
-                        if (m.HasProperty("_CullMode")) k.SetFloat("_CullMode", m.GetFloat("_CullMode"));
+                        map[m] = k = Sponsoren.Lack(m, body); k.name = m.name + " Schaden"; k.SetFloat("_Heil", 0);
                         k.SetTexture("_DamageTex", tex);
-                        k.SetVector("_BodySize", body.size);
                     }
                     ms[i] = k; ch = true;
                 }

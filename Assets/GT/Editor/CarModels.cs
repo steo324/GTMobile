@@ -62,6 +62,9 @@ namespace GT.EditorTools
             Zhab("Limousine", 4.58f, 0.314f, "Kiri '94 Racemod"), Zhab("Coupe", 4.68f, 0.325f, "JDM Sport '99", 0.05f), Zhab("Tuner", 4.41f, 0.303f, "Tozzo '98 Tuned", 0.05f),
             Zhab("Mieze", 4.48f, 0.322f, "Sigil '07", 0.09f),
             Zhab("Mittelmotor", 4.44f, 0.327f, "NFR '90", 0.05f),
+            Zhab("Keil", 4.46f, 0.340f, "APX '70", 0.11f), Zhab("Rosso", 4.56f, 0.335f, "Cheetah '84", 0.04f), Zhab("Klassik", 4.10f, 0.344f, "Maureen '67", 0.03f),
+            Zhab("Boxer", 4.17f, 0.314f, "Stinger '96", 0.05f), Zhab("Phoenix", 4.90f, 0.316f, "Phoenix '93", 0.05f), Zhab("Rallye", 4.36f, 0.303f, "Thunderbolt '96", 0.05f),
+            Zhab("Drift", 4.17f, 0.276f, "Tiara GT '83 Tuned", 0.05f), Zhab("Knirps", 3.12f, 0.236f, "Lasley '67", 0.05f),
             Own("Hyper", 4.36f, 0.38f, "\"Car Concept\" © 2024 Darmstadt Graphics Group GmbH, Modell und Texturen Eric Chadwick, CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht und verändert", 0.09f),
             Own("Prototyp", 5.10f, 0.35f, "eigenes Modell"), Own("Formel", 5.24f, 0.345f, "eigenes Modell"), Own("Maunz", 3.37f, 0.33f, "eigenes Modell"),
         };
@@ -136,7 +139,7 @@ namespace GT.EditorTools
             {
                 if (d.nameWheels && !p.name.ToUpperInvariant().Contains("WHEEL_")) return false;
                 var s = p.b.size;
-                return s.y > 0.5f && s.y < 0.9f && Mathf.Abs(s.y - s.z) < 0.12f * s.y && s.x > 0.1f && s.x < 0.5f && p.b.center.y < B.min.y + 0.6f;
+                return s.y > 0.42f && s.y < 0.9f && Mathf.Abs(s.y - s.z) < 0.12f * s.y && s.x > 0.1f && s.x < 0.5f && p.b.center.y < B.min.y + 0.6f;
             });
             Vector3 cm = Vector3.zero; foreach (var p in cands) cm += p.b.center; if (cands.Count > 0) cm /= cands.Count;
             var tyre = new Part[4];
@@ -232,7 +235,7 @@ namespace GT.EditorTools
             bodyParts = all.FindAll(p => p.group < 0 && p.piece == null);
             bb.center -= origin;
             model.body = bb;
-            model.eye = new Vector3(d.eyeX, bb.max.y - 0.36f, -0.25f);
+            model.eye = new Vector3(d.eyeX, bb.max.y - 0.36f + d.eyeUp, -0.25f);
             Build(root.transform, "Karosserie", bodyParts, toLocal, meshDir, d.id + "_body");
             var names = new List<string>();
             foreach (var p in all) if (p.piece != null && !names.Contains(p.piece)) names.Add(p.piece);

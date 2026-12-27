@@ -14,9 +14,22 @@ namespace GT
             return m ? m.LiveryCount : 1;
         }
 
+        /// <summary>Lackierung eines KI-Gegners: Rennklassen fahren mit Sponsoren, Strassenautos nur jedes dritte.</summary>
+        public static int KiLivery(string id, int spieler, int ai)
+        {
+            string c = CarSpecs.Get(id).cls;
+            if (c == "strasse" || c == "muscle" || c == "sport" ? ai % 3 == 1 : true)
+            {
+                int n = Sponsoren.Alle.Length, eigen = spieler - Sponsoren.Erste, s = (ai * 3 + 1) % n;     // 3 teilt 10 nicht: erst nach 10 Gegnern doppelt
+                return Sponsoren.Erste + (s == eigen ? (9 * 3 + 1) % n : s);
+            }
+            return (spieler + 1 + ai) % 12;
+        }
+
         /// <summary>Farbe fuer Minimap/Tabelle je Lackierung (grob passend zur Farbverschiebung).</summary>
         public static Color LiveryColor(string id, int livery)
         {
+            if (Sponsoren.Von(livery) is Sponsoren.Def d) return d.a;
             if (livery % 12 == 0) return CarSpecs.Get(id).color;   // Werkslackierung
             float[] hues = { 0.40f, 0.58f, 0.0f, 0.08f, 0.13f, 0.75f, 0.52f, 0.92f, 0.66f, 0.30f, 0.02f, 0.47f };
             return Color.HSVToRGB(hues[((livery % hues.Length) + hues.Length) % hues.Length], 0.8f, 0.95f);
@@ -35,6 +48,7 @@ namespace GT
 
         static void Paint(CarModel m, string id, int livery)
         {
+            if (Sponsoren.Von(livery) != null) { Sponsoren.Anwenden(m, livery); return; }
             // Werkslackierung: die eigenen Modelle teilen sich ein Lackmaterial namens "Lack"
             if (livery % 12 == 0 && m.paintMaterial == "Lack") m.SetPaint(CarSpecs.Get(id).color);
             else m.SetLivery(livery);

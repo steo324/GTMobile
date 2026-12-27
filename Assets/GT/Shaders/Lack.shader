@@ -11,16 +11,24 @@ Shader "GT/Lack"
         _DamageTex ("Schadenskarte", 2D) = "black" {}
         _CullMode ("Cull", Float) = 2
         _BodySize ("Karosseriemasse", Vector) = (2,1.3,4.5,0)
+        _BodyMin ("Karosserie-Ecke", Vector) = (-1,0,-2.2,0)
+        _Achsen ("Hinter- und Vorderachse (Anteil der Laenge)", Vector) = (0.2,0.8,0,0)
+        _Heil ("Unverformt: Lage aus dem Netz", Float) = 0
+        _Muster ("Sponsoren-Muster", Float) = 0
+        _Farbe2 ("Farbe 2", Color) = (1,1,1,1)
+        _Farbe3 ("Farbe 3", Color) = (1,1,1,1)
+        _Aufkleber ("Aufkleber", 2D) = "black" {}
     }
     SubShader
     {
-        Tags { "RenderType"="Opaque" }
+        Tags { "RenderType"="Opaque" "DisableBatching"="True" }
         Cull [_CullMode]
         CGPROGRAM
         #pragma surface surf Standard fullforwardshadows vertex:vert nolightmap nodynlightmap nometa
+        #pragma multi_compile_local _ SPONSOR
         #pragma target 3.0
-        sampler2D _DamageTex;
-        fixed4 _Color; half _Metallic, _Glossiness; float4 _BodySize;
+        sampler2D _DamageTex, _Aufkleber;
+        fixed4 _Color, _Farbe2, _Farbe3; half _Metallic, _Glossiness, _Heil, _Muster; float4 _BodySize, _BodyMin, _Achsen;
 
         struct Input { float4 rest; float3 restN; };
 
@@ -29,8 +37,8 @@ Shader "GT/Lack"
         void vert (inout appdata_full v, out Input o)
         {
             UNITY_INITIALIZE_OUTPUT(Input, o);
-            o.rest = v.texcoord3;
-            o.restN = v.texcoord2.xyz;
+            o.rest = _Heil > 0.5 ? float4((v.vertex.xyz - _BodyMin.xyz) / _BodySize.xyz, 0) : v.texcoord3;
+            o.restN = _Heil > 0.5 ? v.normal : v.texcoord2.xyz;
             v.tangent = float4(normalize(cross(v.normal, Ref) + 1e-5), 1);
         }
 
@@ -51,11 +59,62 @@ Shader "GT/Lack"
             return float2((n.z > 0 ? 0.0 : 0.5) + r.x * 0.5, 0.8 + r.y * 0.2);
         }
 
+        #ifdef SPONSOR
+        half An(float d) { return saturate(0.5 - d / max(fwidth(d), 1e-4)); }      // 1 wo d < 0, mit weicher Kante
+        /// Farbflaechen in Metern: x Abstand zur Mitte, y Hoehe, z ab Heck
+        half3 Muster(half3 c, float3 r)
+        {
+            float x = abs(r.x - 0.5) * _BodySize.x, y = r.y * _BodySize.y, z = r.z * _BodySize.z, L = _BodySize.z;
+            if (_Muster < 1.5)
+            {
+                float d = z - 0.40 * L - (y - 0.5) * 0.9;
+                c = lerp(c, _Farbe3.rgb, An(d - 0.17) * (1 - An(d - 0.10))); return lerp(c, _Farbe2.rgb, An(d));
+            }
+            if (_Muster < 2.5)
+            {
+                half s = An(abs(x - 0.17) - 0.11), f = An(abs(x - 0.335) - 0.02), u = An(y - 0.24 * _BodySize.y);
+                return lerp(lerp(lerp(c, _Farbe2.rgb, u), _Farbe3.rgb, f), _Farbe2.rgb, s);
+            }
+            if (_Muster < 3.5)
+            {
+                float d = y - (0.36 - 0.10 * r.z) * _BodySize.y;
+                return lerp(lerp(c, _Farbe3.rgb, An(d - 0.045)), _Farbe2.rgb, An(d));
+            }
+            if (_Muster < 4.5)
+            {
+                float d = y - _BodySize.y * (0.10 + 0.95 * pow(saturate(1 - r.z), 1.7));
+                return lerp(lerp(c, _Farbe3.rgb, An(d - 0.05)), _Farbe2.rgb, An(d));
+            }
+            if (_Muster < 5.5)
+            {
+                float t = z + max(x - 0.3, 0) * 0.5 + abs(y - 0.55) * 0.9, k = t / 0.42; half drin = An(t - 0.52 * L);
+                half a = An(abs(frac(k) - 0.5) - 0.25);
+                return lerp(c, fmod(floor(k), 2) < 0.5 ? _Farbe2.rgb : _Farbe3.rgb, a * drin);
+            }
+            float3 q = floor(float3(r.x * _BodySize.x, y, z) / 0.13); float h = hash(q + 11.3), g = saturate(1.05 - r.z * 1.5);
+            return h < g * 0.75 ? _Farbe2.rgb : h > 1 - g * 0.25 ? _Farbe3.rgb : c;
+        }
+        half4 Aufkleber(float3 r, float3 n)
+        {
+            // Raeder liegen auf dem Aufkleberbogen bei 0,15 und 0,85: so sitzen Nummer und Schrift bei jedem Auto zwischen den Radkaesten
+            float z = r.z < _Achsen.x ? r.z / _Achsen.x * 0.15 : r.z > _Achsen.y ? 1 - (1 - r.z) / (1 - _Achsen.y) * 0.15 : 0.15 + (r.z - _Achsen.x) / (_Achsen.y - _Achsen.x) * 0.70;
+            // beide Seiten lesbar: links laeuft die Schrift von vorn nach hinten, rechts von hinten nach vorn
+            half4 s = tex2D(_Aufkleber, float2(n.x < 0 ? 1 - z : z, 0.51172 + clamp(r.y, 0.005, 0.995) * 0.48828));
+            half4 o = tex2D(_Aufkleber, float2(r.z, clamp(1 - r.x, 0.005, 0.995) * 0.51172));
+            float3 a = abs(n); half4 k = a.y > max(a.x, a.z) ? o * (n.y > 0) : a.x > a.z ? s * (n.x * (r.x - 0.5) > 0) : 0;
+            return k * (r.z > 0.005 && r.z < 0.995);
+        }
+        #endif
+
         void surf (Input IN, inout SurfaceOutputStandard o)
         {
             float3 pos = IN.rest.xyz * _BodySize.xyz;
             float crumple = saturate(IN.rest.w);
             half3 col = _Color.rgb; half metal = _Metallic, gloss = _Glossiness;
+            #ifdef SPONSOR
+            col = Muster(col, IN.rest.xyz);
+            half4 kl = Aufkleber(IN.rest.xyz, IN.restN); col = lerp(col, kl.rgb, kl.a); metal *= 0.4 * (1 - kl.a);
+            #endif
             float2 uv = MapUV(IN.rest.xyz, IN.restN);
             half2 d = tex2Dlod(_DamageTex, float4(uv, 0, 0)).rg;
             d *= IN.restN.y > -0.5;

@@ -253,7 +253,7 @@ def zhab(file, tex=False, rename={}, drop=()):
     bpy.ops.import_scene.gltf(filepath=f"{SRC}/zhab/{file}_-_low_poly_model.glb"); bpy.context.view_layer.update()
     ms=[o for o in bpy.data.objects if o.type=='MESH']; W={o:o.matrix_world.copy() for o in ms}
     def ctr(o): p=[W[o]@v.co for v in o.data.vertices]; return sum(p,Vector())/len(p)
-    is_w=lambda n:any(k in n for k in ('WheelS','WhellS'))
+    is_w=lambda n:any(k in n for k in ('WheelS','WhellS','WheelT'))
     wh=[ctr(o) for o in ms if is_w(o.name)]; mid=sum(wh,Vector())/len(wh); hl=[ctr(o) for o in ms if 'eadlights' in o.name][0]-mid
     R=Matrix.Rotation(round((math.radians(-90)-math.atan2(hl.y,hl.x))/(math.pi/2))*math.pi/2,4,'Z')      # Scheinwerfer nach vorn (-Y)
     lo=min((W[o]@v.co).z for o in ms if is_w(o.name) for v in o.data.vertices); M=R@Matrix.Translation((-mid.x,-mid.y,-lo)); grp={}
@@ -262,12 +262,12 @@ def zhab(file, tex=False, rename={}, drop=()):
         if m0.startswith(('Carbadges','Numberplates')) or any(k in n for k in drop): continue      # Embleme und Kennzeichen weglassen
         me=o.data.copy(); T=M@W[o]; me.transform(T)
         if T.determinant()<0: me.flip_normals()
-        if 'odymat' in m0 or m0.endswith('_Body'): remat(me,['Lack'])
+        if 'odymat' in m0 or m0.lower().endswith('_body'): remat(me,['Lack'])
         if 'Transperent' in m0 and ('Windshield' in n or not any(k in n for k in ('eadl','aill','earl','rakel'))):      # Scheiben nur von aussen getoent, sonst ist es im Cockpit dunkel
             cab=Vector((0,.1,.75)); bm=bmesh.new(); bm.from_mesh(me); bm.normal_update()
             bmesh.ops.delete(bm,geom=[f for f in bm.faces if f.normal.dot(cab-f.calc_center_median())>0],context='FACES'); bm.to_mesh(me); bm.free()
         c=link(bpy.data.objects.new('n',me)); q=(R@(ctr(o)-mid)); tag=('F' if q.y<0 else 'R')+('L' if q.x>0 else 'R')
-        l=n.lower(); teil='StossV' if 'bumper' in l and 'front' in l and 'inner' not in l else 'StossH' if 'bumper' in l and 'rear' in l and 'inner' not in l else 'Haube' if 'hood' in l else 'Fluegel' if 'spoiler' in l else 'Klappe' if 'trunkdoor' in l else ''
+        l=n.lower(); teil='StossV' if 'bumper' in l and 'front' in l and 'inner' not in l else 'StossH' if 'bumper' in l and 'rear' in l and 'inner' not in l else 'Haube' if 'hood' in l else 'Fluegel' if 'spoiler' in l else 'Klappe' if 'trunkdoor' in l or 'trunk_door' in l else ''
         g='WHEEL_'+tag if is_w(n) else 'TEIL_'+teil if teil else 'SUSP_'+tag if 'Caliper' in n else 'STEER_HR' if 'Steering_Wheel' in n or '_SW_' in n else 'Koerper'
         grp.setdefault(g,[]).append(c)
     keep=[c for v in grp.values() for c in v]
@@ -441,7 +441,9 @@ def maunz():
 CARS={'Maunz':maunz,'Mieze':mieze,'Formel':formel,'Prototyp':prototyp,'Hyper':hyper,'Porsche992_KI':porsche_ki,
  'Kompakt':lambda:zhab('sigil_07',True), 'Sport':lambda:zhab('saba_v12_95',True), 'KompaktCup':lambda:zhab('asti_stradale_89',True,{'UCB_BOTTOM':'UCB_BOTTOM_Asti'}),
  'Roadster':lambda:zhab('roadster_00'), 'Muscle':lambda:zhab('palomino_special_67'), 'MuscleS':lambda:zhab('duke_69'), 'Limousine':lambda:zhab('kiri_94_racemod'),
- 'Coupe':lambda:zhab('jdm_sport_99'), 'Tuner':lambda:zhab('tozzo_98_tuned',drop=('TrimStock',)), 'Mittelmotor':lambda:zhab('nfr_90')}
+ 'Coupe':lambda:zhab('jdm_sport_99'), 'Tuner':lambda:zhab('tozzo_98_tuned',drop=('TrimStock',)), 'Mittelmotor':lambda:zhab('nfr_90'),
+ 'Keil':lambda:zhab('apx_70'), 'Rosso':lambda:zhab('cheetah_84'), 'Klassik':lambda:zhab('maureen_67'), 'Boxer':lambda:zhab('stinger_96'), 'Phoenix':lambda:zhab('phoenix_93'),
+ 'Rallye':lambda:zhab('thunderbolt_96'), 'Drift':lambda:zhab('tiara_gt_83_tuned'), 'Knirps':lambda:zhab('lasley_67')}
 
 def shot(path):
     sc=bpy.context.scene; w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.55,.62,.7,1); w.node_tree.nodes['Background'].inputs[1].default_value=.9

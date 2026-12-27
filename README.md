@@ -1,6 +1,6 @@
 # GT Rennen Mobile
 
-Rundstreckenrennen fürs Android-Handy gegen KI-Gegner und Freunde im selben WLAN: 16 Autos in 8 Klassen, drei erfundene Strecken.
+Rundstreckenrennen fürs Android-Handy gegen KI-Gegner und Freunde im selben WLAN: 24 Autos in 8 Klassen, 10 Sponsoren-Lackierungen, drei erfundene Strecken.
 Steuerung: Handy neigen oder Lenktasten (im Menü umschaltbar), Gas/Bremse als Touch-Felder.
 Unity 6000.0.85f2. Bauen: `sh Tools/build_android.sh` → `Builds/Android/GTMobile.apk`.
 
@@ -21,6 +21,15 @@ Unity 6000.0.85f2. Bauen: `sh Tools/build_android.sh` → `Builds/Android/GTMobi
 | Falke Cup | [Asti Stradale '89](https://sketchfab.com/models/97b15b067111443ebe05840137b49c65) von Daniel Zhabotinsky, verändert (Embleme und Kennzeichen entfernt) | CC-BY 4.0 |
 | Regent TC | [Kiri '94 Racemod](https://sketchfab.com/models/64d5d6f074a84717ac6d764f35c95285) von Daniel Zhabotinsky, verändert (Embleme und Kennzeichen entfernt) | CC-BY 4.0 |
 | Vento GTS | [Saba V12 '95](https://sketchfab.com/models/3ab977050c334c13b6abb5de078b4957) von Daniel Zhabotinsky, verändert (Embleme und Kennzeichen entfernt) | CC-BY 4.0 |
+| Aurora 67 LM | [Maureen '67](https://sketchfab.com/models/e9abc7cb4713498ab04edd9678c44998) von Daniel Zhabotinsky, verändert (Embleme und Kennzeichen entfernt) | CC-BY 4.0 |
+| Ghepardo 12 | [Cheetah '84](https://sketchfab.com/models/c967ab4abbc54ae4b7933fd81a86c99c) von Daniel Zhabotinsky, verändert (Embleme und Kennzeichen entfernt) | CC-BY 4.0 |
+| Hachiko GT | [Tiara GT '83 Tuned](https://sketchfab.com/models/59a0eaaa2af144b2956957e7032d0221) von Daniel Zhabotinsky, verändert (Embleme und Kennzeichen entfernt) | CC-BY 4.0 |
+| Knirps 67 | [Lasley '67](https://sketchfab.com/models/1269720ec7b84c899eac77c1d325141e) von Daniel Zhabotinsky, verändert (Embleme und Kennzeichen entfernt) | CC-BY 4.0 |
+| Phönix V8 | [Phoenix '93](https://sketchfab.com/models/7830ba793e894d90bd613cac24e20516) von Daniel Zhabotinsky, verändert (Embleme und Kennzeichen entfernt) | CC-BY 4.0 |
+| Raiko Evo | [Thunderbolt '96](https://sketchfab.com/models/25a4ff2002834ec1b4441c57ecd7ca9f) von Daniel Zhabotinsky, verändert (Embleme und Kennzeichen entfernt) | CC-BY 4.0 |
+| Stella S | [Stinger '96](https://sketchfab.com/models/a9832fee5393460baf1675fade6f2f25) von Daniel Zhabotinsky, verändert (Embleme und Kennzeichen entfernt) | CC-BY 4.0 |
+| Strega 70 | [APX '70](https://sketchfab.com/models/28ef95f2c0ef41a697b90c071fd4b25c) von Daniel Zhabotinsky, verändert (Embleme und Kennzeichen entfernt) | CC-BY 4.0 |
+| Sponsoren-Lackierungen | eigene Grafiken mit erfundenen Marken (`Tools/sponsoren/bauen.sh`) | – |
 | Aero P2, Monoposto F, Kater Maunz | eigene Modelle (`Tools/blender/build_cars.py`) | – |
 
 ## Landschaft

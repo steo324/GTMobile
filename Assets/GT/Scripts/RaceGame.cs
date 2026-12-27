@@ -154,7 +154,7 @@ namespace GT
                 var ne = netRace ? net.entries[g] : null;
                 bool isMe = netRace ? ne.id == net.myId : g == mySlot;
                 string id = isMe ? carId : netRace ? ne.car : field[(ai + 1) % field.Count].id;
-                int liv = isMe ? livery : netRace ? ne.livery : (livery + 1 + ai) % Mathf.Max(1, CarSpawner.LiveryCount(id));
+                int liv = isMe ? livery : netRace ? ne.livery : CarSpawner.KiLivery(id, livery, ai);
                 var r = new Racer { player = isMe, livery = liv, color = CarSpawner.LiveryColor(id, liv), name = isMe ? "Du" : netRace ? ne.name : AiNames[ai % AiNames.Length] };
                 if (netRace) { r.netId = ne.id; r.human = !ne.ai; r.remote = !isMe && (r.human || !net.host); }
                 r.car = CarSpawner.Build(id, liv, r.name, !isMe);
@@ -947,6 +947,7 @@ namespace GT
             string outFile = Arg(args, "-out") ?? "selftest.txt";
             if (part != "") runs = new int[0][];
             if (part == "kamera") yield return CameraTest(r => fail |= !r);
+            if (part == "lack") yield return LackBilder(carId, r => fail |= !r);
             if (part == "ruckler") yield return RucklerTest(r => fail |= !r);
             if (part == "grafik") yield return GrafikTest(args, r => fail |= !r);
             if (part == "netz") yield return NetTest(args, r => fail |= !r);

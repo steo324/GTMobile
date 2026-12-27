@@ -60,10 +60,13 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
   Vorne = −Y, Räder `WHEEL_xx`, Lenkrad `STEER_HR`, Lack-Material `Lack`. Für `Porsche992_KI` muss Porsche992.glb im Ausgabeordner liegen.
 - `Mieze` ist ein eigenes Katzenauto auf Basis des Falke 200 (keine geschützte Figur).
 - `Maunz` (Kater Maunz) ist ein eigener Katerkopf auf Rädern, komplett in `maunz()` gebaut; Innenschale mit Fenster nur von innen sichtbar.
-- Zehn Autos stammen von Daniel Zhabotinsky (`zhab()` im Skript). Die Originale (.glb, 2k) liegen nicht im Repo: Links in der README, Download nur mit
+- Achtzehn Autos stammen von Daniel Zhabotinsky (`zhab()` im Skript). Die Originale (.glb, 2k) liegen nicht im Repo: Links in der README, Download nur mit
   Sketchfab-Anmeldung, Ablage als `quellen/zhab/<name>_-_low_poly_model.glb`. Alle teilen sich dieselben Texturen: nur Kompakt, Sport und KompaktCup
   enthalten Bilder, `CarModels.common` verteilt die Materialien (`UCB_*`, `RB1c_*`) nach Namen. Diese drei müssen in `Cars` zuerst stehen.
 - `CarSpec.t100` ist die im Fahrtest gemessene 0–100-Zeit; nach Änderungen an Motor oder Grip neu eintragen.
+- Sponsoren-Lackierungen (Nummern 12–21): `Sponsoren.cs` (Farben, Muster), Muster rechnet `GT/Lack` aus der Lage am Auto, Logos und Startnummern liegen in
+  `Resources/Sponsoren` (gezeichnet von `Tools/sponsoren/bauen.sh` mit Edge). Nur erfundene Marken. Pruefbilder: `GTRennen.exe -selftest -mobile -part lack -car <id>`
+  → `shots/lack_<id>.png`, `lack_autos.png`. Gegner in Rennklassen fahren immer mit Sponsoren (`CarSpawner.KiLivery`).
 - `Porsche992_KI` = Gegner-Fassung mit 36k statt 488k Dreiecken, teilt sich Materialien mit dem Original (`matsFrom`).
 - Neues Auto: Modell + Eintrag in `CarModels.Cars` + Eintrag in `CarSpecs.All`.
 - `RaceGame.Cars.cs`: Fahrzeugauswahl (Filter, Kacheln, drehbare Vorschau). Vorschau rendert eine eigene Kamera 1500 m über der Strecke;
@@ -75,7 +78,7 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
   Stabilisierung ab 8° Schwimmwinkel, Windschatten. KI fährt immer die Simulationsphysik (Lenkung darauf abgestimmt).
 - `RaceGame.Simcade.cs`: Fahrmodell-Auswahl, Bremshilfe (aus/leicht/stark), Auto-Gas, farbige Ideallinie. Rekorde je Fahrmodell getrennt (`best.sc.*`).
 - Tests laufen parallel: `bash Tools/build_and_test.sh [alles|nur-build|nur-test] [rennen|simcade|fahrtest|crash|kamera|netz]`, Ergebnisse `Builds/GT/selftest_*.txt`.
-  62 Läufe (Rennen je Klasse, Daumen-, Fahr- und Crashtest je Auto, Kamera, Mehrspieler), höchstens 9 gleichzeitig (`GT_JOBS`), rund 2 min.
+  86 Läufe (Rennen je Klasse, Daumen-, Fahr- und Crashtest je Auto, Kamera, Mehrspieler), höchstens 9 gleichzeitig (`GT_JOBS`), rund 2 min.
   "Daumen-Test" = grober Tastenfahrer mit Auto-Gas und starker Bremshilfe muss jede Strecke schaffen.
 - Ruckler messen: `GTRennen.exe -selftest -mobile -part ruckler` (ohne -batchmode, `RaceGame.Ruckler.cs`): laengstes Bild beim Fahren, in der Haarnadel und bei drei Unfaellen.
   Regeln daraus: `CarDamage.Warm()` bereitet alles beim Laden vor, Blech wird auf Nebenthreads gerechnet und ueber mehrere Bilder hochgeladen,
