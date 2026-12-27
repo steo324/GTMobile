@@ -68,3 +68,11 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
   Folgen fürs Fahren (`dmgPower`, `dmgAero`, `toe`). Stufen `sc.damage`: Aus, Nur Optik, Normal, Hart. `AiDriver.Place` repariert.
 - `CrashFx.cs`: Funken, Splitter, Qualm, Geräusche. Speicher und Schadens-Material entstehen erst beim ersten Treffer.
 - Bilder: `GTRennen.exe -screenshots -crash -car Mieze -mobile` → `shots/crash_*.png`.
+
+## Updates im Spiel
+
+- `GameUpdater.cs` fragt `releases/latest` auf GitHub ab, vergleicht die letzte Zahl der Version (yyMMddHH), lädt die APK, prüft Größe und SHA-256
+  (`digest` von GitHub) und übergibt an `Assets/Plugins/Android/AppUpdater.java` (PackageInstaller). Menüseite: `RaceGame.Update.cs`.
+- Jedes Release braucht deshalb: Tag `v<bundleVersion>`, genau eine `.apk`, kein Entwurf/Prerelease, verständliche Notizen (stehen im Spiel unter "Das ist neu").
+- Signaturschlüssel ist `~/.android/debug.keystore` auf dem Bau-PC. Geht er verloren, müssen alle neu installieren. Nicht einchecken. `build_android.sh` prüft die Signatur.
+- Test (lädt die echte APK, nicht Teil der Standardläufe): `GTRennen.exe -batchmode -nographics -selftest -mobile -part update -out u.txt`.

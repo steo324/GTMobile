@@ -14,7 +14,7 @@ namespace GT
     public partial class RaceGame : MonoBehaviour
     {
         enum State { None, Countdown, Racing, Finished }
-        enum Page { Main, Controls, Options, Help, Cars, Credits }
+        enum Page { Main, Controls, Options, Help, Cars, Credits, Update }
 
         class Racer
         {
@@ -107,6 +107,7 @@ namespace GT
             LoadSimcade();
 
             input = gameObject.AddComponent<RaceInput>();
+            StartUpdater();
 
             var sun = new GameObject("Sonne").AddComponent<Light>();
             sun.type = LightType.Directional;
@@ -686,6 +687,7 @@ namespace GT
                 case Page.Options: OptionsPage(); break;
                 case Page.Help: HelpPage(); break;
                 case Page.Credits: CreditsPage(); break;
+                case Page.Update: UpdatePage(); break;
             }
             GUILayout.EndScrollView();
             GUILayout.EndArea();
@@ -703,6 +705,7 @@ namespace GT
         void MainPage()
         {
             Title("GT RENNEN MOBILE");
+            UpdateBanner();
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(mode == 0 ? "▶  Rennen starten" : "▶  Zeitfahren starten", btn))
             {
@@ -720,6 +723,7 @@ namespace GT
             if (GUILayout.Button("Steuerung", btn)) Go(Page.Controls);
             if (GUILayout.Button("Optionen", btn)) Go(Page.Options);
             if (GUILayout.Button("Hilfe", btn)) Go(Page.Help);
+            if (GUILayout.Button("Update", btn)) { Go(Page.Update); if (updater.step == GameUpdater.Step.Ruhe) updater.CheckNow(); }
             GUILayout.EndHorizontal();
             CarBanner();
             GUILayout.Label("Strecke", label);
@@ -863,6 +867,7 @@ namespace GT
                 "Fahrtipps: Die Tafeln 3-2-1 stehen 150/100/50 m vor der Kurve. Gerade anbremsen, sanft einlenken, " +
                 "erst am Scheitel wieder Gas. Mit viel Tempo drückt der Abtrieb das Auto auf die Straße.\n\n" +
                 "Schaden: Unfälle verbeulen das Blech und zerkratzen den Lack; je nach Einstellung (Optionen) fährt das Auto danach schlechter. RESET repariert es.\n\n" +
+                "Updates: Gibt es eine neue Version, steht das oben im Hauptmenü. Das Spiel lädt und installiert sie selbst; Rekorde bleiben erhalten.\n\n" +
                 "Autos: Unter \"Auto wechseln\" stehen " + CarSpecs.Classes.Length + " Klassen. Die Gegner fahren immer Autos deiner Klasse. Rekorde zählen je Auto.", label);
             GUILayout.Space(10);
             if (GUILayout.Button("Automodelle und Lizenzen", btn)) Go(Page.Credits);
@@ -903,6 +908,7 @@ namespace GT
             string part = Arg(args, "-part") ?? "";
             string outFile = Arg(args, "-out") ?? "selftest.txt";
             if (part != "") runs = new int[0][];
+            if (part == "update") yield return UpdateTest(r => fail |= !r);
             if (part == "crash") yield return CrashTest(null, r => fail |= !r);
             if (part == "simcade") yield return SimcadeTest(Mathf.Max(0, onlyTrack), r => fail |= !r);
             foreach (var run in runs)
@@ -1110,6 +1116,18 @@ namespace GT
                 for (int f = 0; f < 5; f++) yield return null;
                 ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"menu_{pg}.png")); yield return null;
             }
+            // Update-Seite mit vorgetaeuschter alter Version
+            updater.localBuild = 1; yield return updater.Check(false);
+            foreach (var pg in new[] { Page.Main, Page.Update })
+            {
+                page = pg; for (int f = 0; f < 5; f++) yield return null;
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"update_{pg}.png")); yield return null;
+            }
+            updater.step = GameUpdater.Step.Laedt; updater.progress = 0.4f; for (int f = 0; f < 3; f++) yield return null;
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "update_laedt.png")); yield return null;
+            updater.step = GameUpdater.Step.Erlaubnis; for (int f = 0; f < 3; f++) yield return null;
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "update_erlaubnis.png")); yield return null;
+            updater.step = GameUpdater.Step.Ruhe;
             yield return CarShots(dir);
             mode = 0; BuildSession();
             var oldCtrl = input.ctrl;

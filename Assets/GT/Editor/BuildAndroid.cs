@@ -35,7 +35,7 @@ namespace GT.EditorTools
             PlayerSettings.Android.renderOutsideSafeArea = true;
             PlayerSettings.Android.optimizedFramePacing = true;
             PlayerSettings.SetManagedStrippingLevel(nt, ManagedStrippingLevel.Minimal);
-            PlayerSettings.bundleVersion = "0.6." + System.DateTime.Now.ToString("yyMMddHH");
+            PlayerSettings.bundleVersion = "0.7." + System.DateTime.Now.ToString("yyMMddHH");
             PlayerSettings.Android.bundleVersionCode = int.Parse(System.DateTime.Now.ToString("yyMMddHH")) % 2000000000;
             EditorUserBuildSettings.buildAppBundle = false;
 
