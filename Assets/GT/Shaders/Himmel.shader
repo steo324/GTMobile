@@ -13,6 +13,7 @@ Shader "GT/Himmel"
             #pragma fragment frag
             #pragma target 3.0
             #include "UnityCG.cginc"
+            #include "GTStrahl.cginc"
             sampler2D _WolkeA, _WolkeB; float _Misch, _MitWolken; float4 _GTHimmel, _GTRand, _GTDunst, _GTSonne, _SonneFarbe, _GTGrund;
             struct v2f { float4 pos : SV_POSITION; float3 d : TEXCOORD0; };
             v2f vert(float4 v : POSITION) { v2f o; o.pos = UnityObjectToClipPos(v); o.d = v.xyz; return o; }
@@ -29,6 +30,7 @@ Shader "GT/Himmel"
                 w = lerp(half4(0, 0, 0, 1), w, _MitWolken * step(0.0, d.y));
                 c = (c + scheibe) * w.a + w.rgb;
                 c = lerp(c, _GTDunst.rgb, smoothstep(0.004, -0.004, d.y)); c = lerp(c, _GTGrund.rgb, smoothstep(-0.10, -0.35, d.y));
+                c += GTStrahlen(_WorldSpaceCameraPos + d * 5000, _GTSonne.xyz);
                 // weiche Schulter statt hartem Ausbrennen
                 c = c / (1 + max(0, c - 0.75) * 0.8);
                 return half4(c, 1);

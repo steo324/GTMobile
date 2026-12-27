@@ -37,6 +37,8 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
   (`_GTGI0/_GTGI1`: Himmelssicht, zwei Rückwürfe, Fernschatten).
 - `Umwelt.cs`: Sonne, volumetrische Wolken (`Wolken.shader`, eine von 64 Kacheln je Schritt, zwei Himmel überblendet), Wolkenschatten,
   Umgebungslicht der Autos am Ort des Spielers, Spiegelung. `Grafik`: Stufen Niedrig bis Ultra, am Handy automatisch sparsamer unter 48 fps.
+- `Strahlen.cs` + `Strahlen.shader`: volumetrisches Licht ab Stufe Mittel. Eigene Sonnenkarte der Bäume (nur neu, wenn die Kamera 20 m weiter ist),
+  Raster im Sichtkegel (Scheiben als Atlas, erst Zellen, dann aufsummiert); gelesen in `GTStrahl.cginc` ohne Tiefentextur. Autos lesen es nicht.
 - Neue Shader in `BuildGame.ShaderRefs()` eintragen, Beleuchtung aus `Shaders/GTLicht.cginc` nehmen.
 
 ## Aufbau

@@ -341,6 +341,9 @@ namespace GT
         /// <summary>Licht am Ort des Autos: r = Karte0, u = Karte1.</summary>
         public void Hier(Vector3 p, out float4 a, out float4 b) { a = Lies(gi0, p.x, p.z); b = Lies(gi1, p.x, p.z); }
 
+        /// <summary>Baumbestand 0..1.</summary>
+        public float Wald(Vector3 p) => Lies(karte, p.x, p.z).w;
+
         /// <summary>Kennzahlen fuer den Grafiktest.</summary>
         public string Pruefen(out bool ok)
         {
@@ -348,6 +351,23 @@ namespace GT
             for (int i = 0; i < gi0.Length; i++) { var a = gi0[i]; mnV = math.min(mnV, a.w); mxV = math.max(mxV, a.w); mxR = math.max(mxR, math.cmax(a.xyz)); sS += gi1[i].w; nan |= math.any(math.isnan(a)) || math.any(math.isnan(gi1[i])); }
             sS /= gi0.Length; ok = !nan && mnV < 0.75f && mxV > 0.9f && mxR > 0.01f && mxR < 1 && sS > 0.3f && sS < 0.99f && baeume > 300;
             return $"{baeume} Baeume, {buesche} Buesche, {steine} Steine in {gruppen.Count} Gruppen; Beleuchtung {giZeit * 1000:0} ms, Himmel {mnV:0.00}-{mxV:0.00}, Rueckwurf max {mxR:0.00}, Sonne {sS:0.00}";
+        }
+
+        /// <summary>Baeume im Umkreis in die Sonnenkarte der Lichtstrahlen zeichnen.</summary>
+        public void ZeichneSonnenkarte(CommandBuffer cb, Material m, Vector3 mitte, float umkreis, Dictionary<Texture, MaterialPropertyBlock> bloecke)
+        {
+            float anteil = Grafik.Stufe == 1 ? 0.7f : 1f;
+            foreach (var g in gruppen)
+            {
+                if (g.art.netz[0].bounds.size.y < 7 || g.b.SqrDistance(mitte) > umkreis * umkreis) continue;
+                int n = Mathf.Clamp(Mathf.RoundToInt(g.m.Length * anteil), 1, 1023);
+                for (int k = 0; k < g.art.netz.Length; k++)
+                {
+                    var t = g.art.mat[k].mainTexture; if (!t) continue;
+                    if (!bloecke.TryGetValue(t, out var b)) { b = new MaterialPropertyBlock(); b.SetTexture("_MainTex", t); bloecke[t] = b; }
+                    cb.DrawMeshInstanced(g.art.netz[k], 0, m, 0, g.m, n, b);
+                }
+            }
         }
 
         // ======================= Zeichnen =======================

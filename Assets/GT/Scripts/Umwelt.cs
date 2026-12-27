@@ -6,7 +6,7 @@ namespace GT
     /// <summary>Sonne, Himmel mit volumetrischen Wolken, Dunst, Umgebungslicht am Auto und Spiegelungen.</summary>
     public class Umwelt : MonoBehaviour
     {
-        public static readonly Vector3 ZurSonne = -(Quaternion.Euler(41f, -38f, 0) * Vector3.forward);
+        public static readonly Vector3 ZurSonne = -(Quaternion.Euler(27f, -38f, 0) * Vector3.forward);
         // lineare Werte
         public static readonly Color SonneFarbe = new Color(1.42f, 1.27f, 1.02f), Himmel = new Color(0.33f, 0.43f, 0.62f), Rand = new Color(0.46f, 0.52f, 0.58f), Dunst = new Color(0.50f, 0.60f, 0.70f);
         public static Unity.Mathematics.float3 V(Color c) => new Unity.Mathematics.float3(c.r, c.g, c.b);
@@ -16,7 +16,7 @@ namespace GT
         public Light sonne; public Transform auto; public bool studio;     // studio = Fahrzeugauswahl: neutrales Licht
         Material wolken, himmel; readonly RenderTexture[] rt = new RenderTexture[3]; int fertigA, fertigB = 1, malt = 2, kachel; float misch, zeit; Vector2 wind = new Vector2(9f, 5f), versatz, versatzNeu; int groesse;
         ReflectionProbe spiegel; float spiegelZeit = -99; CommandBuffer cb; int stufe = -1; Color[] wetter; int wn;
-        public int gemalt;
+        public int gemalt; public Strahlen strahlen;
 
         public void Init()
         {
@@ -36,6 +36,7 @@ namespace GT
             var g = new GameObject("Spiegelung"); g.transform.SetParent(transform, false); spiegel = g.AddComponent<ReflectionProbe>();
             spiegel.mode = ReflectionProbeMode.Realtime; spiegel.refreshMode = ReflectionProbeRefreshMode.ViaScripting; spiegel.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
             spiegel.resolution = 128; spiegel.size = Vector3.one * 20000; spiegel.cullingMask = 1 << 4; spiegel.shadowDistance = 0; spiegel.nearClipPlane = 1; spiegel.farClipPlane = 900; spiegel.hdr = false; spiegel.importance = 10;
+            strahlen = gameObject.AddComponent<Strahlen>(); strahlen.Init(this);
             Anwenden();
         }
         static float Staerke => SonneFarbe.r;

@@ -60,6 +60,11 @@ namespace GT
                 }
                 ct.position = track.center[orte[0]] + Vector3.up * 45 + track.right[orte[0]] * 60; ct.LookAt(track.center[track.Wrap(orte[0] + 60)]); yield return Bild("oben");
                 ct.position = track.center[orte[2]] + Vector3.up * 3; ct.rotation = Quaternion.Euler(-24, 200, 0); yield return Bild("himmel");
+                // Gegenlicht: mit und ohne volumetrisches Licht
+                int gl = 0; float best = -9; for (int i = 0; i < track.N; i += 5) { var r = track.center[track.Wrap(i + 20)] - track.center[i]; var so = new Vector3(Umwelt.ZurSonne.x, 0, Umwelt.ZurSonne.z).normalized; float w = l.Wald(track.center[i] + so * 32) + l.Wald(track.center[i] + so * 45) + 0.5f * Vector3.Dot(r.normalized, so); if (w > best) { best = w; gl = i; } }
+                ct.position = track.center[gl] + Vector3.up * 1.6f; ct.rotation = Quaternion.LookRotation(new Vector3(Umwelt.ZurSonne.x, 0.18f, Umwelt.ZurSonne.z));
+                umwelt.strahlen.an = false; yield return Bild("ohnestrahlen"); umwelt.strahlen.an = true; yield return Bild("strahlen");
+                var sp = umwelt.strahlen.Spanne(); T("Lichtstrahlen", sp.x >= 0 && sp.y > 0.05f && sp.y < 5 && sp.y > sp.x * 1.15f, $"Raster {sp.x:0.000} bis {sp.y:0.000}, Sonnenkarte {umwelt.strahlen.kartenNeu}x gezeichnet");
                 // Bildzeit je Stufe an derselben Stelle
                 for (int s = 0; s < 4; s++)
                 {
@@ -67,6 +72,7 @@ namespace GT
                     for (int f = 0; f < 40; f++) yield return null;
                     float t0 = Time.realtimeSinceStartup; int n = 0; while (Time.realtimeSinceStartup - t0 < 1.5f) { n++; yield return null; }
                     L($"    {Grafik.Namen[s]}: {(Time.realtimeSinceStartup - t0) * 1000 / n:0.0} ms je Bild, {l.sichtbar} Pflanzen/Steine in {l.aufrufe} Aufrufen, {l.dreiecke / 1000}k Dreiecke");
+                    if (s > 0) { umwelt.strahlen.an = false; for (int f = 0; f < 10; f++) yield return null; t0 = Time.realtimeSinceStartup; n = 0; while (Time.realtimeSinceStartup - t0 < 1f) { n++; yield return null; } L($"      ohne Lichtstrahlen {(Time.realtimeSinceStartup - t0) * 1000 / n:0.0} ms"); umwelt.strahlen.an = true; yield return null; yield return null; }
                     if (ti == 0 || nur >= 0) { ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"g_{id}_stufe{s}.png")); yield return null; yield return null; }
                 }
                 cam.enabled = true; selfTest = true;

@@ -4,6 +4,7 @@
 #ifndef GT_LICHT
 #define GT_LICHT
 #include "UnityPBSLighting.cginc"
+#include "GTStrahl.cginc"
 sampler2D _GTKarte, _GTGI0, _GTGI1, _GTWetter;
 float4 _GTMap, _GTWolke, _GTNah;       // xy Ecke, zw 1/Groesse | xy Versatz, z 1/Kachel, w Bedeckung | x Schattenweite, y Wolkenanteil am Auto, z an
 float4 _GTHimmel, _GTRand, _GTDunst, _GTSonne;     // linear; _GTDunst.a = Dichte, _GTSonne = Richtung zur Sonne
@@ -29,7 +30,7 @@ half3 GTUmgebung(float3 p, float3 n, float hoch, out half himmel, out half sonne
 half3 GTDunst(half3 c, float3 p)
 {
     float3 d = p - _WorldSpaceCameraPos; float l = length(d) * _GTDunst.a;
-    return lerp(_GTDunst.rgb, c, exp(-l * l));
+    return lerp(_GTDunst.rgb, c, exp(-l * l)) + GTStrahlen(p, _GTSonne.xyz);
 }
 
 struct SurfaceOutputGT
