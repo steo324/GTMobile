@@ -29,6 +29,10 @@ namespace GT
             return Mathf.Min(roof[i], roof[i + 1]);
         }
 
+        /// <summary>Teil, das bei Unfaellen abreissen kann; Mesh in Autokoordinaten.</summary>
+        [System.Serializable] public class Piece { public string name; public Transform t; public Bounds b; }
+        public Piece[] pieces = new Piece[0];
+
         public Transform steeringWheel;                   // dreht um steerAxis (lokal)
         public Vector3 steerAxis = Vector3.forward;
 

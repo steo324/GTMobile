@@ -138,6 +138,17 @@ def cut(o, cutter):
 def mirror(fn): return [fn(1),fn(-1)]
 def seat(x,y,z): return [box('se',(x-.24,y-.45,z),(x+.24,y+.05,z+.12),'Sitz',.05),box('sl',(x-.24,y,z+.05),(x+.24,y+.14,z+.62),'Sitz',.05)]
 
+def teile(objs, regeln):
+    """Abreissbare Teile: regeln = {Grundname: Teil}; endet das Teil auf '*', wird nach Seite L/R getrennt. Rest -> Koerper."""
+    g={}
+    for o in objs:
+        t=regeln.get(o.name.split('.')[0]); n='Koerper'
+        if t:
+            n='TEIL_'+t
+            if t[-1]=='*': xs=[v.co.x for v in o.data.vertices]; n=n[:-1]+('L' if sum(xs)>0 else 'R')
+        g.setdefault(n,[]).append(o)
+    return [join(v,k) for k,v in g.items()]
+
 def formel():
     o=[]
     tub=loft('t',[(-2.6,.06,.20,.29),(-2.2,.10,.19,.38),(-1.6,.16,.17,.50),(-1.0,.25,.11,.60),(-.5,.32,.08,.64),(.2,.34,.08,.66),(.45,.32,.08,.66)],'Lack',3)
@@ -162,8 +173,7 @@ def formel():
     o.append(box('py',(-.012,1.9,.33),(.012,2.22,.84),'Schwarz',.004)); o.append(box('rl',(-.05,2.25,.22),(.05,2.30,.30),'Ruecklicht',.006))
     o.append(tube('h1',[(0,-.72,.60),(0,-.62,.78),(0,-.52,.90)],.022,'Schwarz')); o.append(tube('h2',[(.27,.32,.74),(.30,.05,.88),(.25,-.35,.90),(0,-.62,.90),(-.25,-.35,.90),(-.30,.05,.88),(-.27,.32,.74)],.024,'Schwarz'))
     o.append(loft('he',[(-.02,.04,.70,.80),(.03,.11,.64,.86),(.12,.13,.62,.89),(.22,.11,.64,.87),(.27,.04,.7,.8)],'Helm',2.1,n=20,k=2)); o.append(loft('vi',[(-.03,.05,.73,.79),(.02,.115,.72,.80),(.09,.134,.72,.80)],'Scheibe',2.4,n=20,k=2))
-    body=join(o,'Koerper')
-    return [body,steering(0,-.42,.60,.13,True)]+wheels4(.80,.76,-1.6,1.6,.345,.345,.30,.38,rim=.62,spokes=9,dark=True,slick=True,wide=.03)
+    return teile(o,{'fe':'StossV','f0':'StossV','f1':'StossV','f2':'StossV','re':'Fluegel','r0':'Fluegel','r1':'Fluegel','m':'Spiegel*','mi':'Spiegel*'})+[steering(0,-.42,.60,.13,True)]+wheels4(.80,.76,-1.6,1.6,.345,.345,.30,.38,rim=.62,spokes=9,dark=True,slick=True,wide=.03)
 
 def prototyp():
     paint=[]
@@ -191,7 +201,7 @@ def prototyp():
         o.append(loft('l',[(-2.17,.10,.36,.43),(-2.05,.12,.44,.55)],'Licht',2.6,k=2,xc=s*.76)); o.append(box('r',(s*.72-.16,2.40,.47),(s*.72+.16,2.44,.51),'Ruecklicht',.005))
         o.append(loft('mi',[(-.72,.07,.84,.93),(-.64,.09,.82,.95)],'Lack',3,k=1,xc=s*.70)); o.append(tube('mt',[(s*.70,-.68,.84),(s*.70,-.75,.62)],.01,'Schwarz',4))
     o.append(box('da',(-.40,-.72,.42),(.40,-.42,.60),'Innen',.05)); o+=seat(.20,.18,.14)
-    return [join(o,'Koerper'),steering(.20,-.33,.66,.14,True)]+wheels4(.80,.80,-1.5,1.5,.35,.35,.32,.33,rim=.70,spokes=10,dark=True,slick=True,wide=.026)
+    return teile(o,{'w0':'Fluegel','w1':'Fluegel','e':'Fluegel','mi':'Spiegel*','mt':'Spiegel*'})+[steering(.20,-.33,.66,.14,True)]+wheels4(.80,.80,-1.5,1.5,.35,.35,.32,.33,rim=.70,spokes=10,dark=True,slick=True,wide=.026)
 
 def decimate(o,ratio):
     d=o.modifiers.new('d','DECIMATE'); d.ratio=ratio; d.use_collapse_triangulate=True; apply(o)
@@ -216,6 +226,8 @@ def hyper():
         if pn.startswith('Wheel'):
             tag=('F' if 'Front' in pn else 'R')+pn[-1]; g=('SUSP_' if 'BrakePad' in o.name else 'WHEEL_')+tag
         elif o.name.startswith('InteriorSteeringWheel'): g='STEER_HR'
+        elif o.name.startswith('BodyHood'): g='TEIL_Haube'
+        elif o.name.startswith(('BodyDoorLMirror','BodyDoorRMirror')): g='TEIL_Spiegel'+o.name[8]
         grp.setdefault(g,[]).append(c); keep.append(c)
     for o in list(bpy.data.objects):
         if o not in keep: bpy.data.objects.remove(o)
@@ -255,7 +267,8 @@ def zhab(file, tex=False, rename={}, drop=()):
             cab=Vector((0,.1,.75)); bm=bmesh.new(); bm.from_mesh(me); bm.normal_update()
             bmesh.ops.delete(bm,geom=[f for f in bm.faces if f.normal.dot(cab-f.calc_center_median())>0],context='FACES'); bm.to_mesh(me); bm.free()
         c=link(bpy.data.objects.new('n',me)); q=(R@(ctr(o)-mid)); tag=('F' if q.y<0 else 'R')+('L' if q.x>0 else 'R')
-        g='WHEEL_'+tag if is_w(n) else 'SUSP_'+tag if 'Caliper' in n else 'STEER_HR' if 'Steering_Wheel' in n or '_SW_' in n else 'Koerper'
+        l=n.lower(); teil='StossV' if 'bumper' in l and 'front' in l and 'inner' not in l else 'StossH' if 'bumper' in l and 'rear' in l and 'inner' not in l else 'Haube' if 'hood' in l else 'Fluegel' if 'spoiler' in l else 'Klappe' if 'trunkdoor' in l else ''
+        g='WHEEL_'+tag if is_w(n) else 'TEIL_'+teil if teil else 'SUSP_'+tag if 'Caliper' in n else 'STEER_HR' if 'Steering_Wheel' in n or '_SW_' in n else 'Koerper'
         grp.setdefault(g,[]).append(c)
     keep=[c for v in grp.values() for c in v]
     for o in list(bpy.data.objects):
@@ -269,14 +282,18 @@ def zhab(file, tex=False, rename={}, drop=()):
         if b=='UCB_BOTTOM' and rename:      # Asti hat als einziges eine Normalmap, unnoetig
             for l in [l for l in m.node_tree.links if l.to_socket.name=='Normal']: m.node_tree.links.remove(l)
     y=[v.co.y for o in r for v in o.data.vertices if o.name[:5]=='WHEEL']; z=[v.co.z for o in r for v in o.data.vertices if o.name[:5]=='WHEEL']
-    print('RAD %s Radius %.3f'%(file,max(z)/2)); r[0]['tex']=tex; return r
+    print('RAD %s Radius %.3f'%(file,max(z)/2))
+    for o in r: o['tex']=tex
+    return r
 
 def mieze():
     """Eigenes Katzenauto auf Basis des Sigil '07: Ohren, Schnurrhaare, Pfoten, Schwanz."""
     from mathutils.bvhtree import BVHTree
-    r=zhab('sigil_07'); body=[o for o in r if o.name.startswith('Koerper')][0]; me=body.data
-    lack=[i for i,m in enumerate(me.materials) if m.name.startswith('Lack')]
-    bvh=BVHTree.FromPolygons([v.co for v in me.vertices],[p.vertices[:] for p in me.polygons if p.material_index in lack])
+    r=zhab('sigil_07'); T={o.name.split('.')[0]:o for o in r if o.name.startswith(('Koerper','TEIL'))}; body=T['Koerper']; vs=[]; fs=[]
+    for o in T.values():
+        lack=[i for i,m in enumerate(o.data.materials) if m.name.startswith('Lack')]; b=len(vs); vs+=[v.co.copy() for v in o.data.vertices]
+        fs+=[[b+i for i in p.vertices] for p in o.data.polygons if p.material_index in lack]
+    bvh=BVHTree.FromPolygons(vs,fs)
     def disc(c,rx,ry,d,m):
         "Ellipse entlang Richtung d auf den Lack projizieren; c und Radien quer zu d"
         n=24; u,w=((Vector((0,1,0)),Vector((0,0,1))) if abs(d.x)>.5 else (Vector((1,0,0)),Vector((0,1,0)))); v=[]; f=[]
@@ -294,7 +311,7 @@ def mieze():
         up=Vector((0,0,1)) if abs(d.x)>.5 else Vector((0,1,0)); sd=Vector((0,1,0)) if abs(d.x)>.5 else Vector((1,0,0)); o=[disc(c,s*.5,s*.4,d,m)]
         for a,b in ((-.62,.42),(-.22,.78),(.22,.78),(.62,.42)): o.append(disc(c+sd*a*s+up*b*s,s*.17,s*.23,d,m))
         return o
-    P=[body]
+    P=[body]; V=[T['TEIL_StossV']]
     for s in (1,-1):
         P+=paw(Vector((0,-.05,.66)),.20,Vector((-s,0,0)))+paw(Vector((0,.95,.72)),.13,Vector((-s,0,0)),'Rosa')
         # Ohren: Kegel mit Innenflaeche, auf dem Dach
@@ -304,11 +321,11 @@ def mieze():
             b=o.modifiers.new('b','BEVEL'); b.width=.018; b.segments=3; apply(o); return smooth(o,50)
         P+=[ear(.15,.31,.06,0,'Lack'),ear(.095,.22,.05,-.022,'Rosa')]
         # Schnurrhaare an der Front
-        for k in (-1,0,1): P.append(tube('h',[(s*.34,-2.02,.52+k*.035),(s*.62,-2.12,.54+k*.07),(s*.98,-2.02,.55+k*.13)],.008,'Schwarz',4))
-    P+=paw(Vector((0,-1.52,0)),.24,Vector((0,0,-1)))
+        for k in (-1,0,1): V.append(tube('h',[(s*.34,-2.02,.52+k*.035),(s*.62,-2.12,.54+k*.07),(s*.98,-2.02,.55+k*.13)],.008,'Schwarz',4))
+    join(V,'TEIL_StossV'); join([T['TEIL_Haube']]+paw(Vector((0,-1.52,0)),.24,Vector((0,0,-1))),'TEIL_Haube')
     # Schwanz am Heck
     P.append(tube('s',[(0,1.98,.72),(0,2.22,.78),(.05,2.34,1.0),(.16,2.30,1.26),(.10,2.16,1.42),(.0,2.12,1.40)],.038,'Lack',12)); P.append(tube('e',[(.13,2.21,1.37),(.10,2.16,1.42),(.0,2.12,1.40)],.042,'Weiss',12))
-    b=join(P,'Koerper'); return [b]+[o for o in bpy.data.objects if o.name.startswith(('WHEEL','SUSP','STEER'))]
+    b=join(P,'Koerper'); return [b]+[o for o in bpy.data.objects if o.name.startswith(('WHEEL','SUSP','STEER','TEIL'))]
 
 def maunz():
     """Eigene Figur: Kopf eines orangen Tigerkaters auf vier Pfoten. Komplett hier gebaut."""
@@ -417,9 +434,9 @@ def maunz():
     # Ringelschwanz und Auspuff
     pts=[(0,1.20,.70),(0,1.48,.66),(.02,1.68,.82),(.05,1.76,1.12),(.02,1.70,1.42),(-.08,1.58,1.64)]; T=catmull(pts,6)
     for i in range(0,len(T)-1,3): P.append(tube('sw',T[i:min(i+4,len(T))],.062,'Tiger' if (i//3)%2 else 'Lack',12))
-    P.append(ball(T[-1],(.075,.075,.10),'Creme',14))
+    P.append(ball(T[-1],(.075,.075,.10),'Creme',14)); P[-1].name='sw'
     for s in (1,-1): P.append(tube('au',[(s*.28,1.05,.26),(s*.28,1.40,.26)],.04,'Kante',12))
-    return [join(P,'Koerper'),steering(.32,-.36,.95,.16)]+wheels4(XW,XW,-YW,YW,R,R,.24,.24,rim=.62,spokes=5)
+    return teile(P,{'o':'Ohr*','pi':'Ohr*','sw':'Schwanz','au':'Auspuff'})+[steering(.32,-.36,.95,.16)]+wheels4(XW,XW,-YW,YW,R,R,.24,.24,rim=.62,spokes=5)
 
 CARS={'Maunz':maunz,'Mieze':mieze,'Formel':formel,'Prototyp':prototyp,'Hyper':hyper,'Porsche992_KI':porsche_ki,
  'Kompakt':lambda:zhab('sigil_07',True), 'Sport':lambda:zhab('saba_v12_95',True), 'KompaktCup':lambda:zhab('asti_stradale_89',True,{'UCB_BOTTOM':'UCB_BOTTOM_Asti'}),

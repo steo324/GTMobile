@@ -868,7 +868,7 @@ namespace GT
                 "Dicht hinter einem anderen Auto bist du im Windschatten schneller. Bremshilfe, automatisches Gas und das Fahrmodell \"Simulation\" findest du unter Optionen.\n\n" +
                 "Fahrtipps: Die Tafeln 3-2-1 stehen 150/100/50 m vor der Kurve. Gerade anbremsen, sanft einlenken, " +
                 "erst am Scheitel wieder Gas. Mit viel Tempo drückt der Abtrieb das Auto auf die Straße.\n\n" +
-                "Schaden: Unfälle verbeulen das Blech und zerkratzen den Lack; je nach Einstellung (Optionen) fährt das Auto danach schlechter. RESET repariert es.\n\n" +
+                "Schaden: Unfälle verbeulen das Blech und zerkratzen den Lack; bei harten Treffern hängen Stoßstangen, Hauben, Spiegel und Flügel lose oder reißen ab. Je nach Einstellung (Optionen) fährt das Auto danach schlechter. RESET repariert es.\n\n" +
                 "Updates: Gibt es eine neue Version, steht das oben im Hauptmenü. Das Spiel lädt und installiert sie selbst; Rekorde bleiben erhalten.\n\n" +
                 "Autos: Unter \"Auto wechseln\" stehen " + CarSpecs.Classes.Length + " Klassen. Die Gegner fahren immer Autos deiner Klasse. Rekorde zählen je Auto.", label);
             GUILayout.Space(10);

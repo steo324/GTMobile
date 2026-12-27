@@ -83,3 +83,9 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - `RaceInput.UpdateLook`: Finger, die neben den Touch-Feldern aufsetzen, liefern `Look`/`Zoom` (PC: rechte Maustaste, Mausrad). `CarCamera.Look` wendet sie an.
 - Sitz: `CarModels.SeatHeight` misst beim Bauen das Dach über dem Fahrerauge (`CarModel.roof`) und setzt das Auge bis 9 cm höher; `CarCamera.Eye` begrenzt
   die Sitzverstellung am Dach. Menüseite: `RaceGame.Camera.cs`.
+
+## Abreissbare Teile
+
+- `CarDamage.Parts.cs`: Stoßstangen, Haube, Klappe, Flügel, Spiegel, Türen (Porsche) haben eine Haltekraft (`limit`, m/s Aufprall). Unter 45 % hängen sie
+  schief, bei 0 reißen sie ab und liegen als `Debris` (Layer 2, höchstens 18 auf dem Handy, 45 s) auf der Strecke. RESET setzt alles zurück.
+- Quelle der Teile: Knoten `TEIL_<Name>` aus `build_cars.py`; Spiegel und Porsche-Flügel löst `CarModels.FindPieces` nach Lage und Größe heraus.

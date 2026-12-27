@@ -81,6 +81,7 @@ namespace GT.EditorTools
             public int group = -1;     // -1 Karosserie, 0..3 Rad (dreht), 10..13 Achsschenkel (lenkt nur), 20 Lenkrad
             public bool temp;
             public string name;        // Pfad im Modell
+            public string piece;       // abreissbares Teil
         }
 
         [MenuItem("GT/Auto-Modelle aufbereiten")]
@@ -227,10 +228,23 @@ namespace GT.EditorTools
 
             var bodyParts = all.FindAll(p => p.group < 0);
             Bounds bb = Total(bodyParts);
+            FindPieces(d, all, bodyParts, bb);
+            bodyParts = all.FindAll(p => p.group < 0 && p.piece == null);
             bb.center -= origin;
             model.body = bb;
             model.eye = new Vector3(d.eyeX, bb.max.y - 0.36f, -0.25f);
             Build(root.transform, "Karosserie", bodyParts, toLocal, meshDir, d.id + "_body");
+            var names = new List<string>();
+            foreach (var p in all) if (p.piece != null && !names.Contains(p.piece)) names.Add(p.piece);
+            var pieces = new List<GT.CarModel.Piece>();
+            foreach (var n in names)
+            {
+                var pp = all.FindAll(p => p.piece == n);
+                var pb = Total(pp); pb.center -= origin;
+                pieces.Add(new GT.CarModel.Piece { name = n, b = pb, t = Build(root.transform, "Teil " + n, pp, toLocal, meshDir, d.id + "_" + n) });
+            }
+            model.pieces = pieces.ToArray();
+            Debug.Log($"[Auto] {d.id}: abreissbar: {string.Join(", ", names)}");
             string[] wn = { "vorn links", "vorn rechts", "hinten links", "hinten rechts" };
             for (int q = 0; q < 4; q++)
             {
@@ -533,6 +547,128 @@ namespace GT.EditorTools
                 if (!inside) return false;
             }
             return true;
+        }
+
+        /// <summary>
+        /// Abreissbare Teile: Knoten TEIL_x (Blender-Skript), Tueren des Porsche ueber den Namen; Spiegel und Porsche-Fluegel stecken
+        /// in der Karosserie und werden als zusammenhaengende Stuecke nach Lage und Groesse herausgeloest.
+        /// </summary>
+        static void FindPieces(Def d, List<Part> all, List<Part> body, Bounds bb)
+        {
+            var have = new HashSet<string>();
+            bool porsche = d.id.StartsWith("Porsche");
+            foreach (var p in body)
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(p.name, "TEIL_([A-Za-z]+)");
+                if (m.Success) p.piece = m.Groups[1].Value;
+                else if (porsche && p.name.Contains("DOOR_L")) p.piece = "TuerL";
+                else if (porsche && p.name.Contains("DOOR_R")) p.piece = "TuerR";
+                if (p.piece != null) have.Add(p.piece);
+            }
+            if (have.Contains("SpiegelL") || have.Contains("OhrL") || d.id == "Prototyp") return;
+
+            float half = bb.size.x * 0.5f;
+            var comps = new List<(Part p, List<int> tris, Bounds b)>();
+            foreach (var p in body) if (p.piece == null) foreach (var (t, b) in Components(p)) comps.Add((p, t, b));
+            var take = new Dictionary<int, string>();
+            void Grow(string name, System.Func<Bounds, bool> seed, float pad)
+            {
+                Bounds u = default; bool any = false;
+                for (int i = 0; i < comps.Count; i++) if (!take.ContainsKey(i) && seed(comps[i].b)) { take[i] = name; if (any) u.Encapsulate(comps[i].b); else { u = comps[i].b; any = true; } }
+                if (!any) return;
+                u.Expand(pad);
+                for (int i = 0; i < comps.Count; i++) if (!take.ContainsKey(i) && u.Contains(comps[i].b.min) && u.Contains(comps[i].b.max)) take[i] = name;
+            }
+            foreach (int s in new[] { -1, 1 })
+                Grow(s < 0 ? "SpiegelL" : "SpiegelR", b =>
+                {
+                    float h = (b.center.y - bb.min.y) / bb.size.y;
+                    return (b.center.x - bb.center.x) * s > half * 0.78f && Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)) < 0.5f && b.size.y > 0.07f && b.size.x > 0.05f
+                        && h > 0.5f && h < 0.88f && b.center.z > bb.center.z - 0.1f && b.center.z < bb.center.z + 1.2f;
+                }, 0.05f);
+            if (porsche) Grow("Fluegel", b => b.max.z < bb.min.z + 0.95f && b.min.y > bb.min.y + 0.66f * bb.size.y && b.size.x < 2.1f, 0.03f);
+            if (take.Count == 0) return;
+            for (int i = 0; i < comps.Count; i++)
+            {
+                if (!take.TryGetValue(i, out var name)) continue;
+                var n = Extract(comps[i].p, comps[i].tris); n.piece = name; all.Add(n);
+            }
+            // Reste der zerlegten Teile neu zusammensetzen
+            foreach (var p in body)
+            {
+                if (p.piece != null) continue;
+                var rest = new List<int>(); bool cut = false;
+                for (int i = 0; i < comps.Count; i++) if (comps[i].p == p) { if (take.ContainsKey(i)) cut = true; else rest.AddRange(comps[i].tris); }
+                if (!cut) continue;
+                all.Remove(p);
+                if (rest.Count > 0) all.Add(Extract(p, rest));
+            }
+        }
+
+        /// <summary>Zusammenhaengende Stuecke eines Teils: Dreiecke (Startindex + Untermesh * 2^26) und Masse in Weltkoordinaten.</summary>
+        static List<(List<int> tris, Bounds b)> Components(Part p)
+        {
+            var v = p.mesh.vertices; var up = new int[v.Length]; var w = new Vector3[v.Length]; var at = new Dictionary<Vector3Int, int>();
+            int Find(int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; }
+            for (int i = 0; i < v.Length; i++)
+            {
+                w[i] = p.m.MultiplyPoint3x4(v[i]);
+                var k = Vector3Int.RoundToInt(w[i] * 2000f);
+                if (at.TryGetValue(k, out int j)) up[i] = j; else { at[k] = i; up[i] = i; }
+            }
+            for (int s = 0; s < p.mesh.subMeshCount; s++)
+            {
+                var t = p.mesh.GetTriangles(s);
+                for (int k = 0; k < t.Length; k += 3) { up[Find(t[k + 1])] = Find(t[k]); up[Find(t[k + 2])] = Find(t[k]); }
+            }
+            var res = new Dictionary<int, (List<int>, Bounds)>();
+            for (int s = 0; s < p.mesh.subMeshCount; s++)
+            {
+                var t = p.mesh.GetTriangles(s);
+                for (int k = 0; k < t.Length; k += 3)
+                {
+                    int r = Find(t[k]);
+                    if (!res.TryGetValue(r, out var c)) c = (new List<int>(), new Bounds(w[t[k]], Vector3.zero));
+                    c.Item1.Add(k + (s << 26));
+                    for (int j = 0; j < 3; j++) c.Item2.Encapsulate(w[t[k + j]]);
+                    res[r] = c;
+                }
+            }
+            return new List<(List<int>, Bounds)>(res.Values);
+        }
+
+        static Part Extract(Part p, List<int> list)
+        {
+            var mesh = p.mesh; int subs = mesh.subMeshCount;
+            var tris = new int[subs][]; var lists = new List<int>[subs];
+            for (int s = 0; s < subs; s++) { tris[s] = mesh.GetTriangles(s); lists[s] = new List<int>(); }
+            var map = new Dictionary<int, int>(); var order = new List<int>();
+            foreach (int e in list)
+            {
+                int s = e >> 26, k = e & ((1 << 26) - 1);
+                for (int j = 0; j < 3; j++)
+                {
+                    int i = tris[s][k + j];
+                    if (!map.TryGetValue(i, out int n)) { map[i] = n = order.Count; order.Add(i); }
+                    lists[s].Add(n);
+                }
+            }
+            var o = order.ToArray(); var m = new Mesh { indexFormat = IndexFormat.UInt32 };
+            var v = mesh.vertices; var nn = mesh.normals; var t = mesh.tangents; var uv = mesh.uv; var uv2 = mesh.uv2; var col = mesh.colors;
+            m.vertices = Pick(v, o);
+            if (nn.Length == v.Length) m.normals = Pick(nn, o);
+            if (t.Length == v.Length) m.tangents = Pick(t, o);
+            if (uv.Length == v.Length) m.uv = Pick(uv, o);
+            if (uv2.Length == v.Length) m.uv2 = Pick(uv2, o);
+            if (col.Length == v.Length) m.colors = Pick(col, o);
+            m.subMeshCount = subs;
+            for (int s = 0; s < subs; s++) m.SetTriangles(lists[s], s);
+            m.RecalculateBounds();
+            var part = new Part { mesh = m, m = p.m, mats = p.mats, temp = true, name = p.name, group = p.group };
+            Bounds b = default;
+            for (int i = 0; i < o.Length; i++) { var q = p.m.MultiplyPoint3x4(v[o[i]]); if (i == 0) b = new Bounds(q, Vector3.zero); else b.Encapsulate(q); }
+            part.b = b;
+            return part;
         }
 
         /// <summary>Mesh nach Fahrzeugecken (vorn/hinten, links/rechts um pivot) in bis zu vier Teile zerlegen.</summary>

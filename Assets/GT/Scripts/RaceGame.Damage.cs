@@ -20,7 +20,7 @@ namespace GT
             Fill(new Rect(x, y + 4, 30, h - 8), C(d.rear));
             Fill(new Rect(x + 34, y, w - 68, 11), C(d.left));
             Fill(new Rect(x + 34, y + h - 11, w - 68, 11), C(d.right));
-            Shadow(new Rect(r.x, r.yMax - 42, r.width, 34), $"Schaden {d.total * 100:0} %", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+            Shadow(new Rect(r.x, r.yMax - 42, r.width, 34), $"Schaden {d.total * 100:0} %" + (d.Lost > 0 ? $" · {d.Lost} ab" : ""), new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
         }
 
         /// <summary>Gitter einmal leer rechnen, damit der erste Unfall nicht ruckelt.</summary>
@@ -124,8 +124,12 @@ namespace GT
                 if (cs.name == "Wand frontal 50") frontal50 = dm.front;
                 if (cs.name == "Wand frontal 120" && !(dm.front >= frontal50 - 0.02f /* kurze Autos sind schon bei 50 km/h ganz gestaucht */ && frontal50 > frontal15)) bad = true;
                 if (other && other.damage.total < 0.02f) bad = true;
+                string lost = dm.LostNames;
+                if (cs.name == "Wand frontal 120" && dm.Has("StossV") && !dm.IsOff("StossV")) bad = true;
+                if (cs.name.StartsWith("Rempler") && dm.Lost > 0) bad = true;
+                if (!dm.DebrisOk(-599.5f)) { bad = true; lost += " TEIL VERSCHWUNDEN"; }
                 if (bad) ok = false;
-                L($"  Crash {carId} {cs.name}: Stoss {maxLoss:0.0} m/s, Blech max {skin * 100:0} cm, Zelle {cabin * 100:0.0} cm, Kratzer {scr * 100:0.0} %, vorn {dm.front:0.00} hinten {dm.rear:0.00} links {dm.left:0.00} rechts {dm.right:0.00} oben {dm.top:0.00} gesamt {dm.total * 100:0} %{(other ? $", Gegner {other.damage.total * 100:0} %" : "")}, Leistung {car.dmgPower * 100:0} %, Spur {car.wheels[0].toe:0.0}/{car.wheels[1].toe:0.0} Grad, danach {speedAfter:0} km/h, Rechenzeit Gitter {CarDamage.msSolve:0.00} Blech {CarDamage.msSkin:0.0} Karte {CarDamage.msTex:0.0} ms{(bad ? "  -> FEHLER" : "")}");
+                L($"  Crash {carId} {cs.name}: Stoss {maxLoss:0.0} m/s, Blech max {skin * 100:0} cm, Zelle {cabin * 100:0.0} cm, Kratzer {scr * 100:0.0} %, vorn {dm.front:0.00} hinten {dm.rear:0.00} links {dm.left:0.00} rechts {dm.right:0.00} oben {dm.top:0.00} gesamt {dm.total * 100:0} %{(other ? $", Gegner {other.damage.total * 100:0} %" : "")}, Leistung {car.dmgPower * 100:0} %, Spur {car.wheels[0].toe:0.0}/{car.wheels[1].toe:0.0} Grad, danach {speedAfter:0} km/h, ab: {lost}, Rechenzeit Gitter {CarDamage.msSolve:0.00} Blech {CarDamage.msSkin:0.0} Karte {CarDamage.msTex:0.0} ms{(bad ? "  -> FEHLER" : "")}");
                 if (shots != null)
                 {
                     if (wall) wall.SetActive(false);
@@ -145,6 +149,8 @@ namespace GT
                 if (other) Destroy(other.gameObject);
                 yield return null;
             }
+            dm.Repair();
+            if (dm.Lost > 0) { ok = false; L("  Teile nach Reparatur noch ab"); }
             if (dm.PaintedParts == 0) { ok = false; L("  Lack ohne Schadens-Shader"); }
             Destroy(pad);
             done(ok);

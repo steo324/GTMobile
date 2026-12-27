@@ -10,7 +10,7 @@ namespace GT
     /// Schaden am Auto: wertet Zusammenstoesse aus, verbiegt das Traggitter (DamageLattice) samt Karosserieblech, zeichnet Kratzer in
     /// eine Schadenskarte (Shader GT/Lack) und leitet daraus Folgen fuers Fahren ab. Speicher wird erst beim ersten Treffer belegt.
     /// </summary>
-    public class CarDamage : MonoBehaviour
+    public partial class CarDamage : MonoBehaviour
     {
         /// <summary>0 aus, 1 nur Optik, 2 normal, 3 hart.</summary>
         public static int Level = 2;
@@ -86,6 +86,7 @@ namespace GT
                 panels.Add(pn);
                 verts += n;
             }
+            PrepareParts();
             // Lack gegen den Schadens-Shader tauschen (gleiche Farbe, gleicher Glanz)
             res = player ? 1024 : 512;
             tex = new Texture2D(res, res, TextureFormat.RG16, false, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = "Schadenskarte" };
@@ -129,6 +130,7 @@ namespace GT
         void Touch(Collision c)
         {
             if (Level == 0 || !car || c.contactCount == 0) return;
+            if (c.rigidbody && c.rigidbody.mass < 50f) return;      // herumliegendes Teil
             c.GetContacts(cps);
             Vector3 lp = Vector3.zero, ln = Vector3.zero, lo = Vector3.one * 1e9f, hi = -lo;
             foreach (var cp in cps)
@@ -158,6 +160,7 @@ namespace GT
                 bool wide = !c.rigidbody;
                 float depth = (dv - 1f) * 0.028f * (Level == 3 ? 1.25f : 1f);
                 lattice.Hit(lp, ln, depth, wide ? 6f : 0.45f);
+                Wear(lp, ln, dv);
                 Scuff(lp, ln, Mathf.Clamp01(dv / 12f), hi - lo);
                 slipAcc += slip.magnitude * 0.12f * Mathf.Clamp01(dv / 3f) * 1.5f;   // ein Anprall mit Fahrt reisst sofort lange Striche
                 CrashFx.Hit(this, world, transform.TransformDirection(ln), dv, model.paintMaterial == null ? Color.gray : PaintColor);
@@ -167,6 +170,7 @@ namespace GT
             {
                 Prepare();
                 Scrape(lo, hi, ln, slip, sp * dt, Mathf.Clamp01(0.35f + dv * 2f));
+                Rub(lp, ln, sp * dt);
                 CrashFx.Scrape(this, world, rel, sp, dt);
             }
         }
@@ -274,6 +278,7 @@ namespace GT
         void FixedUpdate()
         {
             if (lattice == null) return;
+            PartsFixed();
             double t0 = Time.realtimeSinceStartupAsDouble;
             bool was = lattice.awake > 0;
             if (lattice.Step(Time.fixedDeltaTime))
@@ -309,7 +314,7 @@ namespace GT
             float mech = Level <= 1 ? 0 : Level == 3 ? 1f : 0.4f;
             if (!player) mech = Mathf.Min(mech, 0.3f);
             car.dmgPower = 1f - 0.5f * front * mech;
-            car.dmgAero = 1f - 0.6f * Mathf.Max(front, rear) * mech;
+            car.dmgAero = (1f - 0.6f * Mathf.Max(front, rear) * mech) * Mathf.Lerp(1f, PartsAero, mech);
             for (int i = 0; i < 4; i++)
             {
                 float3 w = lattice.Sample(model.wheelCenters[i]);
@@ -330,6 +335,7 @@ namespace GT
         void LateUpdate()
         {
             if (lattice == null) return;
+            PartsLate();
             if (meshDirty && (Time.time - meshTime > (verts > 100000 ? (Application.isMobilePlatform ? 0.2f : 0.1f) : 0.03f) || meshTime > Time.time))
             {
                 meshTime = Time.time; meshDirty = false;
@@ -376,6 +382,7 @@ namespace GT
             }
             if (lattice == null) return;
             lattice.Repair();
+            PartsRepair();
             for (int i = 0; i < px.Length; i++) px[i] = 0;
             texDirty = false; tex.LoadRawTextureData(px); tex.Apply(false);
             meshDirty = false; SkinNow();
@@ -395,6 +402,7 @@ namespace GT
 
         void OnDestroy()
         {
+            foreach (var l in loose) if (l.debris) Destroy(l.debris);
             foreach (var pn in panels) { pn.p.Dispose(); pn.n.Dispose(); pn.op.Dispose(); pn.on.Dispose(); pn.rest.Dispose(); Destroy(pn.mesh); }
             panels.Clear();
             foreach (var (r, _) in painted) if (r) foreach (var m in r.sharedMaterials) if (m && m.HasProperty("_DamageTex")) Destroy(m);
