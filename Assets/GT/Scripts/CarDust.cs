@@ -44,6 +44,7 @@ namespace GT
             m.renderQueue = 3000;
             r.sharedMaterial = m;
             ps.Play();
+            if (car) ps.Emit(new ParticleSystem.EmitParams { position = car.transform.position + Vector3.up, startColor = new Color(1, 1, 1, 0.004f), startSize = 0.02f, startLifetime = 1f }, 1);   // Shader schon am Start laden
         }
 
         static Texture2D dot;

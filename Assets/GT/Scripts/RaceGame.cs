@@ -182,6 +182,7 @@ namespace GT
                 }
                 racers.Add(r);
                 AiDriver.AllCars.Add(r.car);
+                if (r.car.damage && Landschaft.Moeglich) r.car.damage.Warm();
             }
             WarmUpDamage();
             cam.car = me.car; umwelt.auto = me.car.transform;
@@ -483,8 +484,19 @@ namespace GT
             if (menuOpen && !selfTest) Menu(W, H);
         }
 
+        // Textstile einmal anlegen statt in jedem Bild
+        readonly Dictionary<(GUIStyle, int, TextAnchor, FontStyle), GUIStyle> stile = new Dictionary<(GUIStyle, int, TextAnchor, FontStyle), GUIStyle>();
+        GUIStyle Stil(GUIStyle b, TextAnchor a, int gr = 0, FontStyle? f = null)
+        {
+            var k = (b, gr, a, f ?? b.fontStyle);
+            if (!stile.TryGetValue(k, out var s)) { s = new GUIStyle(b) { alignment = a, fontStyle = k.Item4 }; if (gr > 0) s.fontSize = gr; stile[k] = s; }
+            return s;
+        }
+
         void Hud(float W, float H)
         {
+            if (state == State.Finished && resultsTimer > 3f && !menuOpen && Event.current.type != EventType.Repaint) { Results(W, H); return; }
+            if (Event.current.type != EventType.Repaint) return;      // nur Anzeige, keine Eingabe
             var car = me.car;
             if (!menuOpen && !selfTest) Controls(W, H);
             // Tacho (unten Mitte, zwischen den Touch-Feldern)
@@ -499,7 +511,7 @@ namespace GT
             Lamp(new Rect(x, y + 126, 80, 28), "ABS", car.abs > 0, car.absActive);
             Lamp(new Rect(x + 90, y + 126, 80, 28), car.tc > 0 ? $"TC {car.tc}" : "TC", car.tc > 0, car.tcActive);
             if (brakeHelp > 0) Lamp(new Rect(x + 180, y + 126, 110, 28), "BREMSH.", true, brakeHelpActive);
-            if (car.slipstream > 0.3f) Shadow(new Rect(W / 2 - 200, H - 290, 400, 34), "WINDSCHATTEN", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold });
+            if (car.slipstream > 0.3f) Shadow(new Rect(W / 2 - 200, H - 290, 400, 34), "WINDSCHATTEN", Stil(small, TextAnchor.MiddleCenter, 0, FontStyle.Bold));
 
             // Runde / Zeiten
             float now = Time.time;
@@ -507,18 +519,18 @@ namespace GT
             float cur = racing ? now - me.lapStart : 0;
             string lapTxt = mode == 0 ? $"Runde {Mathf.Clamp(me.lap, 1, laps)}/{laps}" : (me.lap >= 1 ? $"Runde {me.lap}" : "Aufwärmrunde");
             Fill(new Rect(W / 2 - 230, 12, 460, 128), new Color(0, 0, 0, 0.35f));
-            Shadow(new Rect(W / 2 - 220, 14, 440, 34), lapTxt, new GUIStyle(mid) { alignment = TextAnchor.MiddleCenter, fontSize = 24 });
-            var curStyle = new GUIStyle(big) { fontSize = 44 };
-            if (me.lapInvalid) curStyle.normal.textColor = new Color(1f, 0.45f, 0.4f);
+            Shadow(new Rect(W / 2 - 220, 14, 440, 34), lapTxt, Stil(mid, TextAnchor.MiddleCenter, 24));
+            var curStyle = Stil(big, big.alignment, 44);
+            curStyle.normal.textColor = me.lapInvalid ? new Color(1f, 0.45f, 0.4f) : big.normal.textColor;
             Shadow(new Rect(W / 2 - 220, 46, 440, 56), me.finished ? Fmt(me.finishTime) : Fmt(cur), curStyle);
             Shadow(new Rect(W / 2 - 220, 102, 440, 30), $"Letzte {Fmt(me.lastLap)}   Beste {Fmt(me.bestLap)}" + (bestEver > 0 ? $"   Rekord {Fmt(bestEver)}" : ""),
-                new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+                Stil(small, TextAnchor.MiddleCenter));
 
             // Live-Delta zur besten Runde
             if (racing && me.bestSplit != null && me.split != null && me.idx > 10 && me.bestSplit[me.idx] > 0 && me.split[me.idx] > 0)
             {
                 float dl = me.split[me.idx] - me.bestSplit[me.idx];
-                var ds = new GUIStyle(mid) { alignment = TextAnchor.MiddleCenter, fontSize = 26 };
+                var ds = Stil(mid, TextAnchor.MiddleCenter, 26);
                 ds.normal.textColor = dl <= 0 ? new Color(0.35f, 1f, 0.45f) : new Color(1f, 0.4f, 0.35f);
                 Fill(new Rect(W / 2 - 80, 144, 160, 40), new Color(0, 0, 0, 0.35f));
                 Shadow(new Rect(W / 2 - 80, 144, 160, 40), (dl <= 0 ? "−" : "+") + Mathf.Abs(dl).ToString("0.00"), ds);
@@ -528,7 +540,7 @@ namespace GT
             if (mode == 0)
             {
                 Fill(new Rect(18, 14, 330, 74), new Color(0, 0, 0, 0.35f));
-                Shadow(new Rect(24, 14, 300, 70), $"P{me.pos}/{racers.Count}", new GUIStyle(big) { alignment = TextAnchor.MiddleLeft, fontSize = 56 });
+                Shadow(new Rect(24, 14, 300, 70), $"P{me.pos}/{racers.Count}", Stil(big, TextAnchor.MiddleLeft, 56));
                 float ty = 92;
                 int rows = Mathf.Min(order.Count, 12);
                 Fill(new Rect(18, ty - 4, 330, rows * 28 + 8), new Color(0, 0, 0, 0.4f));
@@ -554,7 +566,7 @@ namespace GT
                 Fill(new Rect(lx - 12, 170, 5 * 70 + 14, 82), new Color(0.05f, 0.05f, 0.05f, 0.85f));
                 for (int k = 0; k < 5; k++) Fill(new Rect(lx + k * 70, 180, 60, 60), k < lightsOn ? new Color(1f, 0.1f, 0.05f) : new Color(0.2f, 0.05f, 0.05f));
             }
-            if (messageTimer > 0) Shadow(new Rect(W / 2 - 600, H / 2 - 240, 1200, 60), message, new GUIStyle(big) { fontSize = 38 });
+            if (messageTimer > 0) Shadow(new Rect(W / 2 - 600, H / 2 - 240, 1200, 60), message, Stil(big, big.alignment, 38));
 
             if (state == State.Finished && resultsTimer > 3f && !menuOpen) Results(W, H);
         }
@@ -596,9 +608,10 @@ namespace GT
         void Lamp(Rect r, string s, bool enabled, bool active)
         {
             Fill(r, !enabled ? new Color(0.2f, 0.2f, 0.2f, 0.6f) : active ? new Color(1f, 0.65f, 0.1f, 0.95f) : new Color(0.15f, 0.45f, 0.2f, 0.8f));
-            GUI.Label(r, s, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold });
+            GUI.Label(r, s, Stil(small, TextAnchor.MiddleCenter, 0, FontStyle.Bold));
         }
 
+        Texture2D kartenBild; Track kartenVon;
         Vector2 mapMin, mapMax;
         void Minimap(Rect r)
         {
@@ -612,11 +625,24 @@ namespace GT
             float s = Mathf.Min((r.width - 20) / (mapMax.x - mapMin.x), (r.height - 20) / (mapMax.y - mapMin.y));
             Vector2 off = new Vector2(r.x + r.width / 2 - (mapMin.x + mapMax.x) / 2 * s, r.y + r.height / 2 + (mapMin.y + mapMax.y) / 2 * s);
             Vector2 Map(Vector3 p) => new Vector2(off.x + p.x * s, off.y - p.z * s);
-            for (int i = 0; i < track.N; i += 3)
+            if (kartenBild == null || kartenVon != track)
             {
-                var m = Map(track.center[i]);
-                Fill(new Rect(m.x - 2, m.y - 2, 4, 4), new Color(0.9f, 0.9f, 0.9f, 0.85f));
+                // Streckenverlauf einmal in ein Bild malen (doppelte Aufloesung)
+                if (kartenBild) Destroy(kartenBild);
+                int w = (int)r.width * 2, h = (int)r.height * 2; var px = new Color32[w * h];
+                for (int i = 0; i < px.Length; i++) px[i] = new Color32(230, 230, 230, 0);
+                for (int i = 0; i < track.N; i++)
+                {
+                    var m = (Map(track.center[i]) - r.position) * 2;
+                    for (int y = -4; y <= 4; y++) for (int x = -4; x <= 4; x++)
+                    {
+                        int X = (int)m.x + x, Y = h - 1 - ((int)m.y + y); if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+                        byte a = (byte)(Mathf.Clamp01(4.4f - Mathf.Sqrt(x * x + y * y)) * 217); if (a > px[Y * w + X].a) px[Y * w + X].a = a;
+                    }
+                }
+                kartenBild = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp }; kartenBild.SetPixels32(px); kartenBild.Apply(false, true); kartenVon = track;
             }
+            GUI.color = Color.white; GUI.DrawTexture(r, kartenBild);
             var sf = Map(track.center[0]);
             Fill(new Rect(sf.x - 4, sf.y - 4, 8, 8), Color.black);
             foreach (var rc in racers)
@@ -921,6 +947,7 @@ namespace GT
             string outFile = Arg(args, "-out") ?? "selftest.txt";
             if (part != "") runs = new int[0][];
             if (part == "kamera") yield return CameraTest(r => fail |= !r);
+            if (part == "ruckler") yield return RucklerTest(r => fail |= !r);
             if (part == "grafik") yield return GrafikTest(args, r => fail |= !r);
             if (part == "netz") yield return NetTest(args, r => fail |= !r);
             if (part == "update") yield return UpdateTest(r => fail |= !r);

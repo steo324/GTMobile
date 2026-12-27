@@ -11,16 +11,16 @@ namespace GT
     public class Strahlen : MonoBehaviour
     {
         public bool an = true; public int kartenNeu;
-        const float Halb = 150f, Reichweite = 240f, Dichte = 0.0115f;
-        Material mat; RenderTexture karte, raster, zellen; CommandBuffer cb; Vector3 mitte; Landschaft fuer; int stufe = -1, zx, zy, scheiben;
+        const float Halb = 175f; const int Schritte = 6; const float Reichweite = 240f, Dichte = 0.0115f;
+        Material mat, matZ; RenderTexture karte, karteNeu, raster, zellen; Vector3 mitteNeu; int schritt = -1; Vector3 rx, ry; CommandBuffer cb; Vector3 mitte; Landschaft fuer; int stufe = -1, zx, zy, scheiben;
         Umwelt umwelt; readonly Dictionary<Texture, MaterialPropertyBlock> bloecke = new Dictionary<Texture, MaterialPropertyBlock>();
 
         public void Init(Umwelt u)
         {
-            umwelt = u; mat = new Material(Resources.Load<Material>("ShaderRefs/Strahlen")) { enableInstancing = true }; cb = new CommandBuffer { name = "Lichtstrahlen" };
+            umwelt = u; mat = new Material(Resources.Load<Material>("ShaderRefs/Strahlen")) { enableInstancing = true }; matZ = new Material(mat) { enableInstancing = true }; cb = new CommandBuffer { name = "Lichtstrahlen" };
             Camera.onPreCull += Vor;
         }
-        void OnDestroy() { Camera.onPreCull -= Vor; if (karte) karte.Release(); if (raster) raster.Release(); if (zellen) zellen.Release(); }
+        void OnDestroy() { Camera.onPreCull -= Vor; if (karte) { karte.Release(); karteNeu.Release(); } if (raster) raster.Release(); if (zellen) zellen.Release(); }
 
         void Vor(Camera c)
         {
@@ -30,23 +30,34 @@ namespace GT
             if (st != stufe)
             {
                 stufe = st; zx = st == 1 ? 72 : st == 2 ? 112 : 160; zy = st == 1 ? 40 : st == 2 ? 63 : 90; scheiben = st == 1 ? 24 : st == 2 ? 32 : 48;
-                if (karte) { karte.Release(); Destroy(karte); raster.Release(); Destroy(raster); zellen.Release(); Destroy(zellen); }
+                if (karte) { karte.Release(); Destroy(karte); karteNeu.Release(); Destroy(karteNeu); raster.Release(); Destroy(raster); zellen.Release(); Destroy(zellen); }
                 int n = st == 1 ? 512 : 1024; var f = SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.RHalf) ? RenderTextureFormat.RHalf : RenderTextureFormat.ARGBHalf;
                 karte = new RenderTexture(n, n, 16, f, RenderTextureReadWrite.Linear) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
                 raster = new RenderTexture(zx * 8, zy * (scheiben / 8), 0, f, RenderTextureReadWrite.Linear) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
                 zellen = new RenderTexture(raster.descriptor) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-                karte.Create(); raster.Create(); zellen.Create(); fuer = null;
+                karteNeu = new RenderTexture(karte.descriptor) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+                karte.Create(); karteNeu.Create(); raster.Create(); zellen.Create(); fuer = null;
             }
             var t = c.transform; Vector3 ort = t.position, s = Umwelt.ZurSonne; cb.Clear();
-            Vector3 vor = t.forward; vor.y = 0; Vector3 soll = ort + vor.normalized * (Halb * 0.55f);
-            if (fuer != l || (soll - mitte).sqrMagnitude > 20 * 20)
+            // Neue Karte entsteht ueber mehrere Bilder in karteNeu; Mittelpunkt ist die Kamera selbst, Drehen kostet also nichts
+            bool sofort = fuer != l || (ort - mitte).sqrMagnitude > 90 * 90;
+            if (sofort || schritt < 0 && (ort - mitte).sqrMagnitude > 25 * 25)
             {
-                fuer = l; mitte = soll; kartenNeu++;
-                var dreh = Quaternion.LookRotation(-s); Vector3 rx = dreh * Vector3.right, ry = dreh * Vector3.up;
-                var view = Matrix4x4.Scale(new Vector3(1, 1, -1)) * Matrix4x4.TRS(mitte + s * 300, dreh, Vector3.one).inverse;
-                mat.SetMatrix("_SonnenVP", GL.GetGPUProjectionMatrix(Matrix4x4.Ortho(-Halb, Halb, -Halb, Halb, 1, 700), true) * view);
-                mat.SetVector("_SonnenMitte", mitte); mat.SetVector("_SonnenX", rx / Halb); mat.SetVector("_SonnenY", ry / Halb);
-                cb.SetRenderTarget(karte); cb.ClearRenderTarget(true, true, new Color(-1000, 0, 0, 0)); l.ZeichneSonnenkarte(cb, mat, mitte, Halb * 1.5f, bloecke);
+                fuer = l; mitteNeu = ort; schritt = 0; kartenNeu++;
+                var dreh = Quaternion.LookRotation(-s); rx = dreh * Vector3.right; ry = dreh * Vector3.up;
+                var view = Matrix4x4.Scale(new Vector3(1, 1, -1)) * Matrix4x4.TRS(mitteNeu + s * 300, dreh, Vector3.one).inverse;
+                matZ.SetMatrix("_SonnenVP", GL.GetGPUProjectionMatrix(Matrix4x4.Ortho(-Halb, Halb, -Halb, Halb, 1, 700), true) * view); matZ.SetVector("_SonnenMitte", mitteNeu);
+                cb.SetRenderTarget(karteNeu); cb.ClearRenderTarget(true, true, new Color(-1000, 0, 0, 0));
+            }
+            while (schritt >= 0)
+            {
+                cb.SetRenderTarget(karteNeu); l.ZeichneSonnenkarte(cb, matZ, mitteNeu, Halb * 1.42f, bloecke, schritt, Schritte);
+                if (++schritt == Schritte)
+                {
+                    schritt = -1; (karte, karteNeu) = (karteNeu, karte); mitte = mitteNeu;
+                    mat.SetVector("_SonnenMitte", mitte); mat.SetVector("_SonnenX", rx / Halb); mat.SetVector("_SonnenY", ry / Halb);
+                }
+                if (!sofort) break;
             }
             float ty = Mathf.Tan(c.fieldOfView * 0.5f * Mathf.Deg2Rad), tx = ty * c.aspect; var fa = Umwelt.SonneFarbe;
             Shader.SetGlobalVector("_GTStrahlMass", new Vector4(scheiben, Reichweite, 1f / zx, 1f / zy)); Shader.SetGlobalVector("_GTStrahlOrt", ort);

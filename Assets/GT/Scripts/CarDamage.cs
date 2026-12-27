@@ -15,7 +15,8 @@ namespace GT
         /// <summary>0 aus, 1 nur Optik, 2 normal, 3 hart.</summary>
         public static int Level = 2;
         public static readonly string[] LevelNames = { "Aus", "Nur Optik", "Normal", "Hart" };
-        public static double msSolve, msSkin, msTex;     // groesste Rechenzeit (Selbsttest)
+        public static double msSolve, msSkin, msTex, msPrep, msTear;     // groesste Rechenzeit (Selbsttest)
+        public int Verts => verts;
 
         public RaceCar car;
         public bool player;
@@ -33,6 +34,7 @@ namespace GT
         {
             public MeshFilter mf; public Mesh orig, mesh;
             public NativeArray<Vector3> p, n, op, on; public NativeArray<Vector4> rest;
+            public int lo, hi; public bool bent;      // Gitterzellen des Teils (Schichten laengs); schon einmal verbogen
         }
         readonly List<Panel> panels = new List<Panel>();
         int verts;
@@ -63,9 +65,19 @@ namespace GT
             return false;
         }
 
+        /// <summary>Beim Laden statt beim ersten Treffer: Netzkopien, Schadenskarte, Reserveteile, Effekte.</summary>
+        public void Warm() { if (Level > 0) { Prepare(); CrashFx.Warm(transform.position); } }
+
         void Prepare()
         {
             if (lattice != null) return;
+            double t0 = Time.realtimeSinceStartupAsDouble;
+            PrepareAll();
+            msPrep = System.Math.Max(msPrep, (Time.realtimeSinceStartupAsDouble - t0) * 1000);
+        }
+
+        void PrepareAll()
+        {
             lattice = new DamageLattice(body);
             foreach (var mf in model.GetComponentsInChildren<MeshFilter>())
             {
@@ -81,17 +93,22 @@ namespace GT
                 pn.rest = new NativeArray<Vector4>(n, Allocator.Persistent);
                 pn.mesh.MarkDynamic();
                 pn.mesh.SetUVs(2, pn.n);
-                var b = pn.mesh.bounds; b.Expand(0.3f); pn.mesh.bounds = b;
+                var b = pn.mesh.bounds; 
+                pn.lo = Mathf.Clamp(Mathf.FloorToInt((b.min.z - body.min.z) / body.size.z * (DamageLattice.NZ - 1)), 0, DamageLattice.NZ - 2);
+                pn.hi = Mathf.Clamp(Mathf.CeilToInt((b.max.z - body.min.z) / body.size.z * (DamageLattice.NZ - 1)), pn.lo + 1, DamageLattice.NZ - 1);
+                b.Expand(0.3f); pn.mesh.bounds = b;
                 mf.sharedMesh = pn.mesh;
                 panels.Add(pn);
                 verts += n;
             }
+            dispKopie = new NativeArray<float3>(DamageLattice.Count, Allocator.Persistent);
             PrepareParts();
+            SkinNow(true);
             // Lack gegen den Schadens-Shader tauschen (gleiche Farbe, gleicher Glanz)
             res = player ? 1024 : 512;
             tex = new Texture2D(res, res, TextureFormat.RG16, false, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = "Schadenskarte" };
             px = new NativeArray<byte>(res * res * 2, Allocator.Persistent);
-            texDirty = meshDirty = true;
+            texDirty = true; meshDirty = false;
             var src = Resources.Load<Material>("ShaderRefs/Lack");
             var map = new Dictionary<Material, Material>();
             foreach (var pn in panels)
@@ -370,10 +387,11 @@ namespace GT
         {
             if (lattice == null) return;
             PartsLate();
-            if (meshDirty && (Time.time - meshTime > (verts > 100000 ? (Application.isMobilePlatform ? 0.2f : 0.1f) : 0.03f) || meshTime > Time.time))
+            if (hoch >= 0) Hochladen();
+            else if (meshDirty && (Time.time - meshTime > (verts > 100000 ? (Application.isMobilePlatform ? 0.2f : 0.1f) : 0.03f) || meshTime > Time.time))
             {
                 meshTime = Time.time; meshDirty = false;
-                SkinNow();
+                SkinStart();
             }
             if (texDirty && (Time.time - texTime > (player ? 0.1f : 0.3f) || texTime > Time.time))
             {
@@ -390,19 +408,55 @@ namespace GT
             }
         }
 
-        void SkinNow()
+        // Verbiegen in zwei Schritten: Nebenthreads rechnen, danach werden je Bild nur einige Netze hochgeladen
+        NativeArray<float3> dispKopie; JobHandle skinJob; int hoch = -1, warten; readonly List<Panel> neu = new List<Panel>();
+
+        bool Betroffen(Panel pn)
+        {
+            if (pn.bent) return true;
+            const int S = DamageLattice.NX * DamageLattice.NY; float m = 0;
+            for (int i = pn.lo * S; i < (pn.hi + 1) * S; i++) m = math.max(m, math.lengthsq(dispKopie[i]));
+            return m > 1e-6f;
+        }
+
+        void SkinStart(bool alle = false)
         {
             double t0 = Time.realtimeSinceStartupAsDouble;
+            dispKopie.CopyFrom(lattice.disp); neu.Clear(); skinJob = default;
             foreach (var pn in panels)
             {
-                new DamageLattice.Skin
+                if (!alle && !Betroffen(pn)) continue;
+                pn.bent = !alle; neu.Add(pn);
+                skinJob = JobHandle.CombineDependencies(skinJob, new DamageLattice.Skin
                 {
-                    disp = lattice.disp, srcPos = pn.p, srcNormal = pn.n, outPos = pn.op, outNormal = pn.on, outRest = pn.rest,
+                    disp = dispKopie, srcPos = pn.p, srcNormal = pn.n, outPos = pn.op, outNormal = pn.on, outRest = pn.rest,
                     min = lattice.min, size = lattice.size
-                }.Schedule(pn.p.Length, 512).Complete();
-                pn.mesh.SetVertices(pn.op); pn.mesh.SetNormals(pn.on); pn.mesh.SetUVs(3, pn.rest);
+                }.Schedule(pn.p.Length, 1024));
             }
+            JobHandle.ScheduleBatchedJobs(); hoch = 0; warten = 0;
             msSkin = System.Math.Max(msSkin, (Time.realtimeSinceStartupAsDouble - t0) * 1000);
+        }
+
+        void Hochladen(bool alles = false)
+        {
+            if (!alles && !skinJob.IsCompleted && ++warten < 4) return;
+            double t0 = Time.realtimeSinceStartupAsDouble;
+            skinJob.Complete();
+            const UnityEngine.Rendering.MeshUpdateFlags F = UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds | UnityEngine.Rendering.MeshUpdateFlags.DontValidateIndices;
+            for (int punkte = 0; hoch < neu.Count && (alles || punkte < 40000); hoch++)
+            {
+                var pn = neu[hoch]; int n = pn.op.Length; punkte += n;
+                pn.mesh.SetVertices(pn.op, 0, n, F); pn.mesh.SetNormals(pn.on, 0, n, F); pn.mesh.SetUVs(3, pn.rest, 0, n, F);
+            }
+            if (hoch >= neu.Count) hoch = -1;
+            msSkin = System.Math.Max(msSkin, (Time.realtimeSinceStartupAsDouble - t0) * 1000);
+        }
+
+        /// <summary>Sofort und vollstaendig (Laden, Reparatur, Abreissen).</summary>
+        void SkinNow(bool alle = false)
+        {
+            if (hoch >= 0) Hochladen(true);
+            SkinStart(alle); Hochladen(true);
         }
 
         /// <summary>Alles wie neu.</summary>
@@ -420,14 +474,14 @@ namespace GT
             PartsRepair();
             for (int i = 0; i < px.Length; i++) px[i] = 0;
             texDirty = false; tex.LoadRawTextureData(px); tex.Apply(false);
-            meshDirty = false; SkinNow();
+            meshDirty = false; SkinNow(true);
             lower.center = lowC; lower.size = lowS; roof.center = roofC; roof.size = roofS;
         }
 
         // Selbsttest: groesste Verschiebung im Blech und in der Fahrgastzelle
         public void Measure(out float skin, out float cabin, out float scratched)
         {
-            skin = cabin = scratched = 0;
+            skin = cabin = scratched = 0; if (hoch >= 0) Hochladen(true);
             foreach (var pn in panels) for (int i = 0; i < pn.p.Length; i++) skin = Mathf.Max(skin, (pn.op[i] - pn.p[i]).magnitude);
             if (lattice == null) return;
             cabin = math.length(lattice.Sample(model.eye));
@@ -437,7 +491,8 @@ namespace GT
 
         void OnDestroy()
         {
-            foreach (var l in loose) if (l.debris) Destroy(l.debris);
+            skinJob.Complete(); if (dispKopie.IsCreated) dispKopie.Dispose();
+            foreach (var l in loose) { if (l.debris) Destroy(l.debris); if (l.reserve) Destroy(l.reserve); }
             foreach (var pn in panels) { pn.p.Dispose(); pn.n.Dispose(); pn.op.Dispose(); pn.on.Dispose(); pn.rest.Dispose(); Destroy(pn.mesh); }
             panels.Clear();
             foreach (var (r, _) in painted) if (r) foreach (var m in r.sharedMaterials) if (m && m.HasProperty("_DamageTex")) Destroy(m);

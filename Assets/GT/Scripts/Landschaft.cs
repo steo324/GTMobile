@@ -28,7 +28,7 @@ namespace GT
         class Art { public Mesh[] netz; public Material[] mat; public float von, bis; }
         class Gruppe { public Art art; public Matrix4x4[] m; public Bounds b; }
         readonly List<Gruppe> gruppen = new List<Gruppe>();
-        Material halmMat; GraphicsBuffer halmIdx;
+        Material halmMat; GraphicsBuffer halmIdx; readonly Plane[] ebenen = new Plane[6];
         static readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();
 
         public static Texture2D Bild(string n) => Resources.Load<Texture2D>("Natur/" + n);
@@ -354,11 +354,12 @@ namespace GT
         }
 
         /// <summary>Baeume im Umkreis in die Sonnenkarte der Lichtstrahlen zeichnen.</summary>
-        public void ZeichneSonnenkarte(CommandBuffer cb, Material m, Vector3 mitte, float umkreis, Dictionary<Texture, MaterialPropertyBlock> bloecke)
+        public void ZeichneSonnenkarte(CommandBuffer cb, Material m, Vector3 mitte, float umkreis, Dictionary<Texture, MaterialPropertyBlock> bloecke, int teil, int teile)
         {
             float anteil = Grafik.Stufe == 1 ? 0.7f : 1f;
-            foreach (var g in gruppen)
+            for (int gi = teil; gi < gruppen.Count; gi += teile)
             {
+                var g = gruppen[gi];
                 if (g.art.netz[0].bounds.size.y < 7 || g.b.SqrDistance(mitte) > umkreis * umkreis) continue;
                 int n = Mathf.Clamp(Mathf.RoundToInt(g.m.Length * anteil), 1, 1023);
                 for (int k = 0; k < g.art.netz.Length; k++)
@@ -374,7 +375,7 @@ namespace GT
         void LateUpdate()
         {
             var c = Camera.main; if (!c || !c.enabled || gruppen.Count == 0) return;
-            int st = Grafik.Stufe; Vector3 cp = c.transform.position; var pl = GeometryUtility.CalculateFrustumPlanes(c);
+            int st = Grafik.Stufe; Vector3 cp = c.transform.position; var pl = ebenen; GeometryUtility.CalculateFrustumPlanes(c, pl);
             float weit = st switch { 0 => 380, 1 => 700, 2 => 1600, _ => 2600 }, anteil = st switch { 0 => 0.45f, 1 => 0.7f, _ => 1f }, schatten = QualitySettings.shadowDistance + 25; sichtbar = aufrufe = dreiecke = 0;
             foreach (var g in gruppen)
             {

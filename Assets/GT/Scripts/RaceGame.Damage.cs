@@ -20,7 +20,7 @@ namespace GT
             Fill(new Rect(x, y + 4, 30, h - 8), C(d.rear));
             Fill(new Rect(x + 34, y, w - 68, 11), C(d.left));
             Fill(new Rect(x + 34, y + h - 11, w - 68, 11), C(d.right));
-            Shadow(new Rect(r.x, r.yMax - 42, r.width, 34), $"Schaden {d.total * 100:0} %" + (d.Lost > 0 ? $" · {d.Lost} ab" : ""), new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+            Shadow(new Rect(r.x, r.yMax - 42, r.width, 34), $"Schaden {d.total * 100:0} %" + (d.Lost > 0 ? $" · {d.Lost} ab" : ""), Stil(small, TextAnchor.MiddleCenter));
         }
 
         /// <summary>Gitter einmal leer rechnen, damit der erste Unfall nicht ruckelt.</summary>

@@ -87,6 +87,12 @@ namespace GT
             var c = AudioClip.Create("Schrammen", d.Length, 1, sr, false); c.SetData(d, 0); return c;
         }
 
+        /// <summary>Alles anlegen und je Art ein unsichtbares Teilchen zeichnen, damit die Shader schon beim Laden fertig werden.</summary>
+        public static void Warm(Vector3 p)
+        {
+            foreach (var s in new[] { I.sparks, I.chips, I.smoke }) s.Emit(new ParticleSystem.EmitParams { position = p + Vector3.up, startColor = new Color(1, 1, 1, 0.004f), startSize = 0.02f, startLifetime = 1f }, 1);
+        }
+
         static float Vol => PlayerPrefs.GetFloat("audio.vol", 0.6f);
 
         public static void Hit(CarDamage car, Vector3 p, Vector3 inward, float dv, Color paint)

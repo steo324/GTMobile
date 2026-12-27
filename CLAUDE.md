@@ -77,6 +77,9 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - Tests laufen parallel: `bash Tools/build_and_test.sh [alles|nur-build|nur-test] [rennen|simcade|fahrtest|crash|kamera|netz]`, Ergebnisse `Builds/GT/selftest_*.txt`.
   62 Läufe (Rennen je Klasse, Daumen-, Fahr- und Crashtest je Auto, Kamera, Mehrspieler), höchstens 9 gleichzeitig (`GT_JOBS`), rund 2 min.
   "Daumen-Test" = grober Tastenfahrer mit Auto-Gas und starker Bremshilfe muss jede Strecke schaffen.
+- Ruckler messen: `GTRennen.exe -selftest -mobile -part ruckler` (ohne -batchmode, `RaceGame.Ruckler.cs`): laengstes Bild beim Fahren, in der Haarnadel und bei drei Unfaellen.
+  Regeln daraus: `CarDamage.Warm()` bereitet alles beim Laden vor, Blech wird auf Nebenthreads gerechnet und ueber mehrere Bilder hochgeladen,
+  Truemmerteile liegen als Reserve bereit, die Sonnenkarte haengt nur vom Kameraort ab und entsteht in 6 Schritten.
 - Bilder: `GTRennen.exe -screenshots -menuonly -mobile` (Fahrzeugauswahl, alle Autos in 3 Kameras, Menüs, Ideallinie).
 - Releases: `gh release create vX --repo steo324/GTMobile Builds/Android/GTMobile.apk`.
 
