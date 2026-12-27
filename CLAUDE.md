@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Unity-Projekt "GT Rennen Mobile" (Ballistik Studios): Rundstrecken-Rennspiel fürs Android-Handy.
-Unity 6000.0.85f2, Built-in Render Pipeline. Privates Repo: https://github.com/steo324/GTMobile
+Unity 6000.0.85f2, Built-in Render Pipeline. Öffentliches Repo (seit 2026-12-27, nichts Privates einchecken): https://github.com/steo324/GTMobile
 Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/GT3, ohne Lenkrad/FFB.
 
 ## Git-Workflow (immer einhalten, ohne Nachfrage)
@@ -39,6 +39,7 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - Modelle: `Tools/blender/build_cars.py` (Blender 5.2, Quellen in `Tools/blender/quellen`) → `Assets/GT/CarModels/*.glb`:
   `blender -b --factory-startup -P Tools/blender/build_cars.py -- Tools/blender/quellen <Ausgabe> [id ...]`, danach die .glb kopieren.
   Vorne = −Y, Räder `WHEEL_xx`, Lenkrad `STEER_HR`, Lack-Material `Lack`. Für `Porsche992_KI` muss Porsche992.glb im Ausgabeordner liegen.
+- `Mieze` ist ein eigenes Katzenauto auf Basis des Falke 200 (keine geschützte Figur).
 - Zehn Autos stammen von Daniel Zhabotinsky (`zhab()` im Skript). Die Originale (.glb, 2k) liegen nicht im Repo: Links in der README, Download nur mit
   Sketchfab-Anmeldung, Ablage als `quellen/zhab/<name>_-_low_poly_model.glb`. Alle teilen sich dieselben Texturen: nur Kompakt, Sport und KompaktCup
   enthalten Bilder, `CarModels.common` verteilt die Materialien (`UCB_*`, `RB1c_*`) nach Namen. Diese drei müssen in `Cars` zuerst stehen.
@@ -54,7 +55,7 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
   Stabilisierung ab 8° Schwimmwinkel, Windschatten. KI fährt immer die Simulationsphysik (Lenkung darauf abgestimmt).
 - `RaceGame.Simcade.cs`: Fahrmodell-Auswahl, Bremshilfe (aus/leicht/stark), Auto-Gas, farbige Ideallinie. Rekorde je Fahrmodell getrennt (`best.sc.*`).
 - Tests laufen parallel: `bash Tools/build_and_test.sh [alles|nur-build|nur-test] [rennen|simcade|fahrtest]`, Ergebnisse `Builds/GT/selftest_*.txt`.
-  38 Läufe (Rennen je Klasse, Daumen- und Fahrtest je Auto), höchstens 9 gleichzeitig (`GT_JOBS`), rund 90 s.
+  40 Läufe (Rennen je Klasse, Daumen- und Fahrtest je Auto), höchstens 9 gleichzeitig (`GT_JOBS`), rund 90 s.
   "Daumen-Test" = grober Tastenfahrer mit Auto-Gas und starker Bremshilfe muss jede Strecke schaffen.
 - Bilder: `GTRennen.exe -screenshots -menuonly -mobile` (Fahrzeugauswahl, alle Autos in 3 Kameras, Menüs, Ideallinie).
 - Releases: `gh release create vX --repo steo324/GTMobile Builds/Android/GTMobile.apk`.

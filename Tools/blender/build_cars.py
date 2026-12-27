@@ -14,7 +14,7 @@ def mat(n):
          'Beige':((.55,.42,.26),0,.8),'Streifen':((.02,.03,.12),.1,.3),'Scheibe':((.03,.04,.055),.2,.06),'Reifen':((.018,.018,.018),0,.85),
          'Felge':((.42,.43,.45),.85,.3),'FelgeDunkel':((.07,.07,.075),.7,.35),'Bremse':((.3,.3,.31),.8,.45),'Zange':((.6,.05,.03),.2,.4),
          'Licht':((.9,.9,.85),.1,.15),'Ruecklicht':((.5,.0,.01),.1,.2),'Innen':((.035,.035,.04),0,.85),'Sitz':((.10,.10,.11),0,.9),
-         'Helm':((.85,.65,.05),.1,.25),'Glas':((.05,.07,.09),0,.05)}[n]
+         'Rosa':((.85,.16,.36),0,.45),'Helm':((.85,.65,.05),.1,.25),'Glas':((.05,.07,.09),0,.05)}[n]
     m = bpy.data.materials.new(n); m.use_nodes = True
     p = m.node_tree.nodes['Principled BSDF']
     p.inputs['Base Color'].default_value = (*t[0], .35 if n == 'Glas' else 1)
@@ -271,7 +271,46 @@ def zhab(file, tex=False, rename={}, drop=()):
     y=[v.co.y for o in r for v in o.data.vertices if o.name[:5]=='WHEEL']; z=[v.co.z for o in r for v in o.data.vertices if o.name[:5]=='WHEEL']
     print('RAD %s Radius %.3f'%(file,max(z)/2)); r[0]['tex']=tex; return r
 
-CARS={'Formel':formel,'Prototyp':prototyp,'Hyper':hyper,'Porsche992_KI':porsche_ki,
+def mieze():
+    """Eigenes Katzenauto auf Basis des Sigil '07: Ohren, Schnurrhaare, Pfoten, Schwanz."""
+    from mathutils.bvhtree import BVHTree
+    r=zhab('sigil_07'); body=[o for o in r if o.name.startswith('Koerper')][0]; me=body.data
+    lack=[i for i,m in enumerate(me.materials) if m.name.startswith('Lack')]
+    bvh=BVHTree.FromPolygons([v.co for v in me.vertices],[p.vertices[:] for p in me.polygons if p.material_index in lack])
+    def disc(c,rx,ry,d,m):
+        "Ellipse entlang Richtung d auf den Lack projizieren; c und Radien quer zu d"
+        n=24; u,w=((Vector((0,1,0)),Vector((0,0,1))) if abs(d.x)>.5 else (Vector((1,0,0)),Vector((0,1,0)))); v=[]; f=[]
+        for k in range(4):
+            for i in range(n):
+                a=2*math.pi*i/n; q=c+u*rx*math.cos(a)*k/3+w*ry*math.sin(a)*k/3; h=bvh.ray_cast(q-d*3,d)[0]
+                if h is None: return None
+                v.append(h-d*.006)
+        for k in range(3):
+            for i in range(n): j=(i+1)%n; f.append((k*n+i,k*n+j,k*n+n+j,k*n+n+i))
+        o=mesh('d',v,f,m)
+        if sum((p.normal.dot(d) for p in o.data.polygons))>0: o.data.flip_normals()
+        return o
+    def paw(c,s,d,m='Weiss'):
+        up=Vector((0,0,1)) if abs(d.x)>.5 else Vector((0,1,0)); sd=Vector((0,1,0)) if abs(d.x)>.5 else Vector((1,0,0)); o=[disc(c,s*.5,s*.4,d,m)]
+        for a,b in ((-.62,.42),(-.22,.78),(.22,.78),(.62,.42)): o.append(disc(c+sd*a*s+up*b*s,s*.17,s*.23,d,m))
+        return o
+    P=[body]
+    for s in (1,-1):
+        P+=paw(Vector((0,-.05,.66)),.20,Vector((-s,0,0)))+paw(Vector((0,.95,.72)),.13,Vector((-s,0,0)),'Rosa')
+        # Ohren: Kegel mit Innenflaeche, auf dem Dach
+        x=s*.42; y=.05; z=bvh.ray_cast(Vector((x,y,3)),Vector((0,0,-1)))[0].z-.05
+        def ear(wd,h,th,dy,m):
+            v=[(x-wd,y+dy-th,z),(x+wd,y+dy-th,z),(x+wd,y+dy+th,z),(x-wd,y+dy+th,z),(x+s*.05,y+dy,z+h)]; o=mesh('o',v,[(0,1,4),(1,2,4),(2,3,4),(3,0,4),(3,2,1,0)],m)
+            b=o.modifiers.new('b','BEVEL'); b.width=.018; b.segments=3; apply(o); return smooth(o,50)
+        P+=[ear(.15,.31,.06,0,'Lack'),ear(.095,.22,.05,-.022,'Rosa')]
+        # Schnurrhaare an der Front
+        for k in (-1,0,1): P.append(tube('h',[(s*.34,-2.02,.52+k*.035),(s*.62,-2.12,.54+k*.07),(s*.98,-2.02,.55+k*.13)],.008,'Schwarz',4))
+    P+=paw(Vector((0,-1.52,0)),.24,Vector((0,0,-1)))
+    # Schwanz am Heck
+    P.append(tube('s',[(0,1.98,.72),(0,2.22,.78),(.05,2.34,1.0),(.16,2.30,1.26),(.10,2.16,1.42),(.0,2.12,1.40)],.038,'Lack',12)); P.append(tube('e',[(.13,2.21,1.37),(.10,2.16,1.42),(.0,2.12,1.40)],.042,'Weiss',12))
+    b=join(P,'Koerper'); return [b]+[o for o in bpy.data.objects if o.name.startswith(('WHEEL','SUSP','STEER'))]
+
+CARS={'Mieze':mieze,'Formel':formel,'Prototyp':prototyp,'Hyper':hyper,'Porsche992_KI':porsche_ki,
  'Kompakt':lambda:zhab('sigil_07',True), 'Sport':lambda:zhab('saba_v12_95',True), 'KompaktCup':lambda:zhab('asti_stradale_89',True,{'UCB_BOTTOM':'UCB_BOTTOM_Asti'}),
  'Roadster':lambda:zhab('roadster_00'), 'Muscle':lambda:zhab('palomino_special_67'), 'MuscleS':lambda:zhab('duke_69'), 'Limousine':lambda:zhab('kiri_94_racemod'),
  'Coupe':lambda:zhab('jdm_sport_99'), 'Tuner':lambda:zhab('tozzo_98_tuned',drop=('TrimStock',)), 'Mittelmotor':lambda:zhab('nfr_90')}

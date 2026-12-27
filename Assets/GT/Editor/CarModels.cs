@@ -60,6 +60,7 @@ namespace GT.EditorTools
             Zhab("Kompakt", 4.33f, 0.322f, "Sigil '07", 0.09f), Zhab("Sport", 4.51f, 0.367f, "Saba V12 '95", 0.04f), Zhab("KompaktCup", 3.90f, 0.303f, "Asti Stradale '89"),
             Zhab("Roadster", 3.74f, 0.301f, "Roadster '00"), Zhab("Muscle", 4.72f, 0.306f, "Palomino Special '67"), Zhab("MuscleS", 5.24f, 0.316f, "Duke '69"),
             Zhab("Limousine", 4.58f, 0.314f, "Kiri '94 Racemod"), Zhab("Coupe", 4.68f, 0.325f, "JDM Sport '99", 0.05f), Zhab("Tuner", 4.41f, 0.303f, "Tozzo '98 Tuned", 0.05f),
+            Zhab("Mieze", 4.48f, 0.322f, "Sigil '07", 0.09f),
             Zhab("Mittelmotor", 4.44f, 0.327f, "NFR '90", 0.05f),
             Own("Hyper", 4.36f, 0.38f, "\"Car Concept\" © 2024 Darmstadt Graphics Group GmbH, Modell und Texturen Eric Chadwick, CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht und verändert", 0.09f),
             Own("Prototyp", 5.10f, 0.35f, "eigenes Modell"), Own("Formel", 5.24f, 0.345f, "eigenes Modell"),
