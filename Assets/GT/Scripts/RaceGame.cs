@@ -1035,6 +1035,8 @@ namespace GT
             if (part != "") runs = new int[0][];
             if (part == "feldbild") yield return FeldBilder(args, r => fail |= !r);
             if (part == "frei") yield return FreiTest(r => fail |= !r);
+            if (part == "boden") yield return BodenTest(r => fail |= !r);
+            if (part == "schleuder") CarDamage.RestAus = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-ohnerest") >= 0; if (part == "schleuder") yield return SchleuderTest(r => fail |= !r);
             if (part == "ki") yield return KiTest(args, r => fail |= !r);
             if (part == "kamera") yield return CameraTest(r => fail |= !r);
             if (part == "lack") yield return LackBilder(carId, r => fail |= !r);

@@ -5,6 +5,8 @@ L="$TEMP/gtm_android.log"
 echo "exit=$?"
 grep -E "error CS|BUILD|Android Build Support" "$L" | sort -u
 if grep -q "Shader error" "$L"; then grep "Shader error" "$L" | sort -u; echo "SHADERFEHLER: nicht veroeffentlichen"; exit 1; fi
+# Unity entfernt "unbenutzte" Klassen: ohne TerrainCollider faellt man auf dem Handy durch die Wiese (am PC nicht zu sehen)
+for k in TerrainCollider MeshCollider BoxCollider CapsuleCollider Rigidbody; do grep -q "RegisterUnityClass<$k>(" Library/Bee/artifacts/Android/il2cppOutput/UnityClassRegistration.cpp || { echo "KLASSE FEHLT IM BAU: $k (Assets/GT/link.xml), nicht veroeffentlichen"; exit 1; }; done; echo "KLASSEN OK"
 # Updates im Spiel klappen nur, wenn jede Version gleich signiert ist (Schluessel: ~/.android/debug.keystore)
 A="/c/Program Files/Unity/Hub/Editor/6000.0.85f2/Editor/Data/PlaybackEngines/AndroidPlayer"
 C=$("$A/OpenJDK/bin/java" -jar "$A/SDK/build-tools/36.0.0/lib/apksigner.jar" verify --print-certs Builds/Android/GTMobile.apk | grep -m1 "SHA-256" | sed 's/.*: //')

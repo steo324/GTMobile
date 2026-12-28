@@ -1,0 +1,6 @@
+<linker>
+  <!-- Das Gelaende entsteht erst im Spiel (Terrain.CreateTerrainGameObject). Ohne diese Zeilen entfernt Unity beim Android-Bau die Gelaendekollision: man faellt durch die Wiese. -->
+  <assembly fullname="UnityEngine.TerrainPhysicsModule" preserve="all"/>
+  <assembly fullname="UnityEngine.TerrainModule" preserve="all"/>
+  <assembly fullname="UnityEngine.PhysicsModule" preserve="all"/>
+</linker>

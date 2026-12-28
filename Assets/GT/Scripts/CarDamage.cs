@@ -177,6 +177,7 @@ namespace GT
             if (dv > 1f && !remote)                       // fremde Autos melden ihre Treffer selbst
             {
                 Impact(lp, ln, dv, !c.rigidbody);
+                Schleudern(lp, ln, dv);
             }
             if (dv > 0.25f && !remote) slipAcc += slip.magnitude * 0.18f * Mathf.Clamp01(dv / 1.8f);   // ein Anprall mit Fahrt reisst sofort lange Striche, auch ein leichter
             float sp = slip.magnitude;

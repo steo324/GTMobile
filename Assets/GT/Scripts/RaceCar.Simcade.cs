@@ -12,6 +12,7 @@ namespace GT
         [System.NonSerialized] public bool einfach, fern;    // weit weg vom Spieler: weniger Unterschritte; nur grob gezeichnet (Feld.cs)
         [System.NonSerialized] public AiDriver fahrer;
         public float kiGrip = 1f;                // KI: Reifen so gut wie beim Spieler im Simcade-Modell (je nach KI-Staerke)
+        public float schleuder;                  // Sekunden nach einem harten Stoss: Reifen fassen kaum, keine Stabilisierung (CarDamage.Schleudern)
         public float slipstream;                 // Windschatten 0..1 (setzt das Spiel)
         public const float DriftFree = 8f;       // Schwimmwinkel in Grad, bis zu dem nicht eingegriffen wird
 
@@ -34,7 +35,7 @@ namespace GT
 
         void Stabilize(Vector3 vel)
         {
-            if (!simcade || gear < 0 || vel.magnitude < 6f) return;
+            if (!simcade || gear < 0 || schleuder > 0 || vel.magnitude < 6f) return;      // nach einem Aufprall darf das Auto schleudern
             int g = 0; foreach (var w in wheels) if (w.grounded) g++;
             if (g < 2) return;
             Vector3 lv = new Vector3(Vector3.Dot(vel, seit), Vector3.Dot(vel, hoch), Vector3.Dot(vel, vor));

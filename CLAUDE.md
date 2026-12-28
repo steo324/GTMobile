@@ -68,6 +68,8 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
   anfassen (kein `rb`, `transform`, `Time`). Vergleich: `-part ruckler -gegner 60 -einzeln`. `Pruefen` rettet Autos mit NaN, der Selbsttest wertet das als Fehler.
 - Zeichenaufrufe sind auf dem Handy der Engpass (`ruckler` zeigt sie): heile Autos werfen Schatten über das grobe Netz, `Feld.MaxVoll` volle Modelle, `Grafik.Sparen` regelt im Rennen nach.
 - Bewegungsunschärfe am Rand ist auf Wunsch des Users aus (`Nachbild.Unschaerfe`, Schalter im Menü).
+- Android entfernt unbenutzte Unity-Klassen (bis 0.24 fehlte `TerrainCollider`: man fiel durch die Wiese). Zur Laufzeit erzeugte Komponenten in `Assets/GT/link.xml` eintragen und in
+  `Tools/build_android.sh` prüfen. Die ganze Karte prüft `-part boden`.
 - Freie Fahrt (`mode == 2`, zur Laufzeit `frei`): `Tracks.Frei` steht nicht in `Tracks.All`; Welt in `TrackBuilder.Frei.cs`, Ablauf in `RaceGame.Frei.cs`. Verkehr fährt auf `Track.Spur(gegen)`.
   Baumstämme sind nur um den Spieler herum fest (`Landschaft.Staemme`). Aktuelle Strecke immer über `Strecke` holen.
 - Tests: `Tools/build_and_test.sh nur-test feld`, Bilder `-part feldbild -was feld|frei` (mit Fenster, `shots/n_*`), Bildzeiten `-part ruckler -gegner 60` bzw. `-frei`.
@@ -158,6 +160,8 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
   Zonen-Dreiecke: Index + Untermesh << `CarModel.Bit`. Ausblenden schreibt nur den betroffenen Indexabschnitt neu (`Umschalten`), nie das ganze Netz.
 - `CarDamage.Total.cs`: Rahmen, Motor und Räder haben Haltekraft; ist eins am Ende, ist das Auto `kaputt` und fährt nicht mehr. `RaceGame.Total.cs`: Folgen im
   Rennen (KI fällt aus, Spieler RESET, bei „Hart" Rennende) und `Bergen` (Wracks räumen). `LostMask` geht übers Netz (uint) → bei Änderung `Proto` erhöhen.
+- `CarDamage.Schleudern.cs`: Restenergie nach Stößen über 5 m/s: Eckentreffer drehen das Auto weg, `RaceCar.schleuder` nimmt kurz Grip und Stabilisierung. Die Zusatzenergie ist
+  auf 30 % der Stoßenergie gedeckelt. Abgerissene Teile nehmen Impuls vom Auto mit. Test `-part schleuder` (Vergleich ohne: `-ohnerest`).
 - Bilder aller Autos ohne Hauben/Türen: `-part motor` (braucht ein Fenster) → `shots/motor_*.png`.
 
 ## Fangzaun

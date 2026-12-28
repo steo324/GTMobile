@@ -32,13 +32,14 @@ if [ "${T:-feld}" = feld ]; then
   for x in Porsche992:5:60:2 Muscle:6:60:3 Porsche992:0:25:1 Tuner:2:25:1; do IFS=: read c t g r <<< "$x"; go feld_${c}_$t -car $c -track $t -gegner $g -runden $r; done
   for x in Kometa:5:60:2 Orca:0:60:1 Porsche992:1:60:1; do IFS=: read c t g r <<< "$x"; go multi_${c}_$t -car $c -track $t -gegner $g -runden $r -multi; done
   for c in Porsche992 Kompakt Rallye; do go frei_$c -part frei -car $c; done
+  for c in Porsche992 P963; do go boden_$c -part boden -car $c; done      # ganze Karte: nirgends durchfallen
 fi
 if [ -z "$T" ] || [ "$T" = kamera ]; then go kamera -part kamera; fi
 # Mehrspieler: drei Spiele in Echtzeit auf einem PC (nur 127.0.0.1)
 if [ -z "$T" ] || [ "$T" = netz ]; then
   run netz_host -part netz -role host -n 3 -name Gastgeber -car Kompakt & run netz_gast1 -part netz -role gast -name Gast1 -car Muscle & run netz_gast2 -part netz -role gast -name Gast2 -car Porsche992 &
 fi
-if [ "${T:-crash}" = crash ]; then for c in $ALL; do go crash_$c -part crash -car $c; done; fi
+if [ "${T:-crash}" = crash ]; then for c in $ALL; do go crash_$c -part crash -car $c; done; for c in Porsche992 Muscle P963 Formel Knirps Maunz Kompakt Rallye; do go schleuder_$c -part schleuder -car $c; done; fi
 wait
 bad=0
 for f in selftest_*.rc; do n=${f%.rc}; echo "== $n exit=$(cat $f)"; [ "$(cat $f)" = 0 ] || bad=1; grep -vE "^      .* Runde [0-9]+:|t=[0-9]+ s:" "$n.txt"; done

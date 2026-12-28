@@ -422,6 +422,8 @@ namespace GT
             go.name = "Gelaende";
             go.transform.SetParent(t.root.transform, false);
             go.transform.position = new Vector3(mid.x - half, baseY, mid.z - half);
+            // fester Boden ueberall; der ausdrueckliche Verweis haelt die Klasse ausserdem im Android-Bau (siehe link.xml)
+            var tc = go.GetComponent<TerrainCollider>(); if (!tc) tc = go.AddComponent<TerrainCollider>(); tc.terrainData = td; tc.enabled = true;
             var ter = go.GetComponent<Terrain>();
             ter.materialTemplate = Landschaft.Boden(false, Ton(t));     // Wiese, Waldboden und Fels waehlt der Shader selbst
             ter.heightmapPixelError = Grafik.Stufe < 2 ? 8 : 4;

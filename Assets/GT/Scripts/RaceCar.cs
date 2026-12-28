@@ -190,6 +190,7 @@ namespace GT
 
         public void ResetState()
         {
+            schleuder = 0;
             foreach (var w in wheels) { w.omega = 0; w.compression = w.prevCompression = RestComp(w.front); }
             rpm = idleRpm;
             gear = 1;
@@ -292,6 +293,7 @@ namespace GT
         /// <summary>Ein Physikschritt nur aus gemerkten Werten. gemeinsam: laeuft auf einem Nebenkern, dort keine Unity-Objekte anfassen.</summary>
         public void Rechnen(float dt, bool gemeinsam)
         {
+            if (schleuder > 0) schleuder = Mathf.Max(0, schleuder - dt);
             Vector3 up = hoch;
             Vector3 vel = vel0;
             float vLong = Vector3.Dot(vel, vor);
@@ -525,7 +527,7 @@ namespace GT
             float den = Mathf.Max(Mathf.Abs(vx), 2.5f);
             w.sy = vy / den;
             float syN = w.sy / (p.peakAngle * (w.front ? 1.1f : 0.9f));   // hinten seitensteifer (breitere Reifen): Heck folgt schneller, bricht nicht aus
-            float muFz = p.mu * gripScale * GripBonus(w) * (w.front ? 1f : 1.07f) * w.fz * (1f - 0.12f * Mathf.Clamp01(w.fz / 5000f - 0.5f));   // Lastempfindlichkeit (Slicks)
+            float muFz = p.mu * (1f - 0.5f * Mathf.Clamp01(schleuder * 1.5f)) * gripScale * GripBonus(w) * (w.front ? 1f : 1.07f) * w.fz * (1f - 0.12f * Mathf.Clamp01(w.fz / 5000f - 0.5f));   // Lastempfindlichkeit (Slicks)
 
             float sumFx = 0, sumFy = 0;
             for (int k = 0; k < SubSteps; k++)

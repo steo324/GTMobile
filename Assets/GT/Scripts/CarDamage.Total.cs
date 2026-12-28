@@ -181,7 +181,7 @@ namespace GT
         /// <summary>Tempo kurz vor dem Aufprall merken (abgerissene Raeder fliegen damit weiter); auf der Nabe schleifen gibt Funken.</summary>
         void MechanikSchritt()
         {
-            var v = car.rb.linearVelocity; if (v.sqrMagnitude > vorStoss.sqrMagnitude) vorStoss = v; else vorStoss = Vector3.Lerp(vorStoss, v, 0.06f);
+            var v = vVor = car.rb.linearVelocity; if (v.sqrMagnitude > vorStoss.sqrMagnitude) vorStoss = v; else vorStoss = Vector3.Lerp(vorStoss, v, 0.06f);
             if (RaederAb == 0 || v.sqrMagnitude < 9 || Mathf.Abs(car.rb.angularVelocity.x) > 4) return;
             for (int i = 0; i < 4; i++) if (car.wheels[i].ab)
             {

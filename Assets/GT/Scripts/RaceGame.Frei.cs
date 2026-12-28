@@ -9,6 +9,7 @@ namespace GT
     {
         bool frei; int sitzung, verkehrZahl = 12;      // frei: die laufende Sitzung ist freie Fahrt (mode ist die Auswahl im Menue)
         TrackDef Strecke => frei ? Tracks.Frei : Tracks.All[trackIdx];
+        Terrain gelaende; public int gehoben;
         Track spurHin, spurHer; Rect freiGrenze; System.Random verkehrRnd;
         float vMaxHeute, driftPunkte, driftPause, driftBest, sprungBest, luft, naechsteRunde; Vector3 absprung; bool imPark;
         readonly List<Vector4> stammNah = new List<Vector4>(); CapsuleCollider[] staemme;
@@ -61,6 +62,13 @@ namespace GT
                 if (!freiGrenze.Contains(new Vector2(p.x, p.z)) || p.y < -200) { me.ai.idx = me.idx; me.ai.Respawn("Rand der Karte"); Msg("Hier endet die Karte – zurück auf die Straße", 3f); }
             }
             Baumstaemme(p);
+            // Sicherheitsnetz: unter das Gelaende geratene Autos wieder obenauf setzen
+            if (!gelaende) gelaende = track.root.GetComponentInChildren<Terrain>();
+            if (gelaende && freiGrenze.Contains(new Vector2(p.x, p.z)))
+            {
+                float oben = gelaende.SampleHeight(p) + gelaende.transform.position.y;
+                if (p.y < oben - 2.5f) { p.y = oben + 0.6f; c.rb.position = p; c.transform.position = p; var u = c.rb.linearVelocity; u.y = Mathf.Max(0, u.y); c.rb.linearVelocity = u; gehoben++; }
+            }
 
             int boden = 0; foreach (var w in c.wheels) if (w.grounded) boden++;
             // Sprung: alle vier Raeder in der Luft

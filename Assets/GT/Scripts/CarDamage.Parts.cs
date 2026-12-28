@@ -124,7 +124,10 @@ namespace GT
             var rb = go.GetComponent<Rigidbody>();
             Vector3 away = transform.TransformDirection((c - body.center).normalized + l.push * 0.4f);
             float sp = car.rb.linearVelocity.magnitude;
-            rb.linearVelocity = car.rb.GetPointVelocity(world) * 0.8f + away * Random.Range(0.8f, 2f) + Vector3.up * Random.Range(1f, 2.2f + Mathf.Min(sp, 30f) * 0.05f);
+            // das Teil nimmt den Schwung von vor dem Aufprall mit, dem Auto fehlt er danach (Impuls bleibt erhalten)
+            Vector3 autoV = car.rb.GetPointVelocity(world), mit = autoV * 0.8f; if (!RestAus && vorStoss.sqrMagnitude > autoV.sqrMagnitude) mit = Vector3.Lerp(autoV, vorStoss, Random.Range(0.4f, 0.75f));
+            if (!RestAus && !remote) car.rb.AddForceAtPosition((autoV - mit) * Mathf.Min(rb.mass, 40f), world, ForceMode.Impulse);
+            rb.linearVelocity = mit + away * Random.Range(0.8f, 2f) + Vector3.up * Random.Range(1f, 2.2f + Mathf.Min(sp, 30f) * 0.05f);
             rb.angularVelocity = Random.insideUnitSphere * (2f + Mathf.Min(sp, 30f) * 0.2f);
             l.debris = go; if (l.zone != null) Ausblenden(l.zone); else l.r.enabled = false;
             Hinlegen(go);
