@@ -26,13 +26,77 @@ namespace GT
 
         public static readonly List<Lichter> Alle = new List<Lichter>();
         public RaceCar car; public Vector3 vorn, hinten; public Vector2 massV, massH; public bool kaputtL, kaputtR; public float brems, abstand;
-        Light strahl;
+        Light strahl; readonly List<Material> glas = new List<Material>(); float glasAn = -1, glasBr = -1;
+        public int GlasDreiecke;
+        class Schale { public string pfad; public Mesh netz; public Texture tex; public Vector2 st, so; public bool voll; }
+        static readonly Dictionary<string, List<Schale>> schalen = new Dictionary<string, List<Schale>>();
+
+        /// <summary>
+        /// Schneidet einmal je Modell die Glasflaechen der Rueckleuchten aus dem Autonetz und legt sie als leuchtende Schicht darueber.
+        /// Haengt im Modell, verbiegt sich also bei Unfaellen mit und faellt mit dem Teil ab.
+        /// </summary>
+        void Glas(CarModel model, string id)
+        {
+            var vor = Resources.Load<Material>("ShaderRefs/Ruecklicht"); if (!model || !vor) return;
+            string key = model.gameObject.name + "/" + id + "/" + model.GetComponentsInChildren<MeshFilter>().Length;
+            if (!schalen.TryGetValue(key, out var liste))
+            {
+                schalen[key] = liste = new List<Schale>();
+                foreach (var mf in model.GetComponentsInChildren<MeshFilter>())
+                {
+                    var ms = mf.sharedMesh; var re = mf.GetComponent<Renderer>(); if (!ms || !re || !ms.isReadable) continue;
+                    var mats = re.sharedMaterials; Vector3[] vs = null, ns = null; Vector2[] us = null; var zu = transform.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                    for (int u = 0; u < ms.subMeshCount && u < mats.Length; u++)
+                    {
+                        string n = mats[u] ? mats[u].name : ""; bool ganz = n.StartsWith("Ruecklicht") || n.Contains("_Rear") && n.Contains("Emissive");
+                        if (!ganz && !n.Contains("Lights_and_Glass")) continue;
+                        vs ??= ms.vertices; ns ??= ms.normals; us ??= ms.uv;
+                        var tr = ms.GetTriangles(u); var neu = new Dictionary<int, int>(); var v = new List<Vector3>(); var no = new List<Vector3>(); var uv = new List<Vector2>(); var ort = new List<Vector2>(); var t = new List<int>();
+                        for (int k = 0; k < tr.Length; k += 3)
+                        {
+                            var m = zu.MultiplyPoint3x4((vs[tr[k]] + vs[tr[k + 1]] + vs[tr[k + 2]]) / 3);
+                            if (m.z > hinten.z + 0.30f || !ganz && (Mathf.Abs(Mathf.Abs(m.x) - hinten.x) > massH.x + 0.05f || Mathf.Abs(m.y - hinten.y) > massH.y + (id == "Kompakt" || id == "Mieze" ? 0.01f : 0.08f))) continue;
+                            for (int e = 0; e < 3; e++)
+                            {
+                                int a = tr[k + e];
+                                if (!neu.TryGetValue(a, out int b))
+                                {
+                                    neu[a] = b = v.Count; v.Add(vs[a]); no.Add(a < ns.Length ? ns[a] : Vector3.back); uv.Add(a < us.Length ? us[a] : Vector2.zero);
+                                    var w = zu.MultiplyPoint3x4(vs[a]); ort.Add(new Vector2(w.x - (w.x < 0 ? -hinten.x : hinten.x), w.y - hinten.y));
+                                }
+                                t.Add(b);
+                            }
+                        }
+                        if (t.Count == 0) continue;
+                        var netz = new Mesh { name = "Ruecklichtglas" }; if (v.Count > 65000) netz.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+                        netz.SetVertices(v); netz.SetNormals(no); netz.SetUVs(0, uv); netz.SetUVs(1, ort); netz.SetTriangles(t, 0); netz.RecalculateBounds();
+                        bool bild = mats[u].HasProperty("baseColorTexture") && mats[u].GetTexture("baseColorTexture");
+                        liste.Add(new Schale { pfad = Pfad(mf.transform, model.transform), netz = netz, voll = ganz || !bild, tex = bild ? mats[u].GetTexture("baseColorTexture") : null, st = bild ? mats[u].GetTextureScale("baseColorTexture") : Vector2.one, so = bild ? mats[u].GetTextureOffset("baseColorTexture") : Vector2.zero });
+                    }
+                }
+            }
+            foreach (var s in liste)
+            {
+                var eltern = s.pfad == "" ? model.transform : model.transform.Find(s.pfad); if (!eltern) continue;
+                var g = new GameObject("Ruecklichtglas"); g.transform.SetParent(eltern, false); g.AddComponent<MeshFilter>().sharedMesh = s.netz; GlasDreiecke += (int)s.netz.GetIndexCount(0) / 3;
+                var m = new Material(vor); if (s.tex) { m.mainTexture = s.tex; m.mainTextureScale = s.st; m.mainTextureOffset = s.so; }
+                m.SetFloat("_Voll", s.voll ? 1 : 0); m.SetVector("_Halb", new Vector4(massH.x, massH.y, 0, 0)); glas.Add(m);
+                var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = m; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            }
+        }
+        static string Pfad(Transform t, Transform wurzel) { string p = ""; for (; t && t != wurzel; t = t.parent) p = p == "" ? t.name : t.name + "/" + p; return p; }
+        public void GlasStellen(bool nacht)
+        {
+            float an = nacht ? 0.36f : 0, br = brems * (nacht ? 1.3f : 1.5f); if (an == glasAn && br == glasBr) return;
+            glasAn = an; glasBr = br; foreach (var m in glas) { m.SetFloat("_An", an); m.SetFloat("_Bremse", br); }
+        }
+        void OnDestroy() { foreach (var m in glas) if (m) Destroy(m); }
 
         public static Lichter An(RaceCar c, string id)
         {
             var l = c.gameObject.AddComponent<Lichter>(); l.car = c;
             if (!Orte.TryGetValue(id, out var o)) o = Orte["Kompakt"];
-            l.vorn = new Vector3(o[0], o[1] + Boden, o[2]); l.massV = new Vector2(o[3], o[4]); l.hinten = new Vector3(o[5], o[6] + Boden, o[7]); l.massH = new Vector2(o[8], o[9]);
+            l.vorn = new Vector3(o[0], o[1] + Boden, o[2]); l.massV = new Vector2(o[3], o[4]); l.hinten = new Vector3(o[5], o[6] + Boden, o[7]); l.massH = new Vector2(o[8], o[9]); l.Glas(c.GetComponentInChildren<CarModel>(), id);
             return l;
         }
         public static bool Bekannt(string id) => Orte.ContainsKey(id);
@@ -70,7 +134,7 @@ namespace GT
         readonly Vector4[] p = new Vector4[Max], f = new Vector4[Max], r = new Vector4[Max], mp = new Vector4[MaxMast], mf = new Vector4[MaxMast];
         readonly List<Lichter> nah = new List<Lichter>(); readonly List<Mast> mnah = new List<Mast>();
         readonly List<Vector3> v = new List<Vector3>(); readonly List<Vector2> uv = new List<Vector2>(); readonly List<Vector4> mass = new List<Vector4>(); readonly List<Color> col = new List<Color>(); readonly List<int> tri = new List<int>();
-        Gefuehl gefuehl; Mesh netz; Material mat; Vector3 kam;
+        Mesh netz; Material mat; Vector3 kam;
         public static List<Mast> Masten = new List<Mast>();
         public struct Mast { public Vector3 kopf, ziel; }
 
@@ -92,13 +156,13 @@ namespace GT
                 l.abstand = (l.transform.position - kam).sqrMagnitude; if (l.car.damage && l.car.damage.player) l.abstand = -1;
                 nah.Add(l); l.brems = Mathf.MoveTowards(l.brems, (l.car.gear < 0 ? l.car.throttleIn : l.car.inputLocked ? 1 : l.car.brakeIn) > 0.04f ? 1 : 0, Time.unscaledDeltaTime * 14);
             }
-            nah.Sort(Naeher); if (!gefuehl) gefuehl = GetComponent<Gefuehl>();
+            nah.Sort(Naeher);
             int stufe = Grafik.Stufe, platz = stufe == 0 ? 4 : stufe == 1 ? 6 : Max, aufAutos = stufe <= 1 ? 1 : stufe == 2 ? 2 : 4;
             for (int i = 0; i < nah.Count; i++)
             {
                 var l = nah[i]; var t = l.transform; float d = Mathf.Sqrt(Mathf.Max(0, (t.position - kam).sqrMagnitude));
                 if (d > 700) { l.AufAutos(false); continue; }
-                bool ich = l.abstand < 0; Vector3 vor = t.forward, re = t.right;
+                l.GlasStellen(nacht); bool ich = l.abstand < 0; Vector3 vor = t.forward, re = t.right;
                 if (nacht)
                 {
                     l.AufAutos(i < aufAutos && l.Heile > 0);
@@ -113,13 +177,13 @@ namespace GT
                     else if (l.Heile > 0 && d < 260) Lampe(platz, t.TransformPoint(l.kaputtL ? l.vorn.x : l.kaputtR ? -l.vorn.x : 0, l.vorn.y, l.vorn.z), ziel, re, l.Heile, 1.1f, 0);
                 }
                 else l.AufAutos(false);
-                // Flamme aus dem Auspuff bei Fehlzuendung
-                if (ich && gefuehl && gefuehl.knall > 0.25f) Punkt(t.TransformPoint(l.hinten.x * 0.6f, 0.22f, l.hinten.z - 0.12f), -vor, new Vector2(0.13f, 0.09f) * (0.6f + Random.value * 0.8f), new Color(1f, 0.45f, 0.12f), 1.8f * gefuehl.knall, 0.6f, d);
                 for (int s = -1; s <= 1; s += 2)
                 {
                     if (nacht && !(s < 0 ? l.kaputtL : l.kaputtR)) Punkt(t.TransformPoint(s * l.vorn.x, l.vorn.y, l.vorn.z), vor, l.massV, new Color(1f, 0.95f, 0.85f), 1.9f, 1.5f, d);
                     float rot = nacht ? 0.55f + 1.1f * l.brems : 0.95f * l.brems;
-                    if (rot > 0.02f) Punkt(t.TransformPoint(s * l.hinten.x, l.hinten.y, l.hinten.z), -vor, l.massH, new Color(1f, 0.035f, 0.02f), rot, nacht ? 0.42f + 0.4f * l.brems : 0.3f, d);
+                    // nah leuchtet nur das Glas selbst; erst in der Ferne, wo es kaum noch Bildpunkte hat, hilft ein kleiner Lichtpunkt
+                    rot *= l.GlasDreiecke > 0 ? Mathf.InverseLerp(30, 110, d) : 1;
+                    if (rot > 0.02f) Punkt(t.TransformPoint(s * l.hinten.x, l.hinten.y, l.hinten.z), -vor, l.massH * 0.6f, new Color(1f, 0.035f, 0.02f), rot, 0.3f, d);
                 }
             }
             if (nacht)

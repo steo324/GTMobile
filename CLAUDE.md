@@ -105,6 +105,8 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 
 ## Nacht und Lichter
 - `Umwelt.Zeit(bool)` schaltet Tag/Nacht (Menü „Tageszeit“, `-nacht`); die Fahrzeugauswahl bleibt immer im Tageslicht (`StudioSofort`).
+- Rückleuchten: `Lichter.Glas` schneidet die Glasflächen (Materialien `Lights_and_Glass*`, `Ruecklicht`, `*Emissive*_Rear`) aus dem Autonetz und legt
+  `Ruecklicht.shader` darüber; nur rote Texturstellen leuchten. Bilder aller Autos: `-part nacht -ruecklicht` (Tag), dazu `-nurnacht`.
 - `Lichter.cs`: `Lichter` je Auto (Tabelle `Orte`, Scheinwerfer gehen bei Treffern kaputt), `Lichtanlage` gibt höchstens 8 Lampen und 6 Masten
   als globale Shaderwerte weiter (`GTLampen` in `GTLicht.cginc`, `GTKegel` in `GTStrahl.cginc`). Lampen werfen keine Schatten.
 - Lichtkegel: `Strahlen.shader`, ab Stufe Mittel. Flutlicht der Masten ist in `Landschaft.Flutlicht` eingebacken.

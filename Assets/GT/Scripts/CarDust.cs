@@ -85,6 +85,8 @@ namespace GT
                         velocity = -car.rb.linearVelocity * 0.15f + Vector3.up * 0.6f + Random.insideUnitSphere * 0.8f,
                         startColor = w.props.track ? new Color(0.85f, 0.85f, 0.85f, 0.45f) : w.props.dust
                     };
+                    // die Teilchen rechnen kein Licht: nachts nur schwach vom Ruecklicht angestrahlt
+                    if (Umwelt.Nacht) { var c = ep.startColor; ep.startColor = new Color32((byte)(c.r * 0.24f), (byte)(c.g * 0.19f), (byte)(c.b * 0.20f), c.a); }
                     ps.Emit(ep, 1);
                 }
             }

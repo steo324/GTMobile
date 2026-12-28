@@ -7,6 +7,46 @@ namespace GT
     /// <summary>Nachttest mit Fenster ("-selftest -part nacht"): Lampen, Lichtkegel, kaputte Scheinwerfer, Umschalten Tag/Nacht, Bilder und Bildzeiten.</summary>
     public partial class RaceGame
     {
+        IEnumerator RuecklichtBilder(string[] args, string dir)
+        {
+            // Nahaufnahme der Rueckleuchten: Tag aus, Tag Bremse, Nacht aus, Nacht Bremse; dazu Materialien an der Leuchte
+            bool liste = System.Array.IndexOf(args, "-liste") >= 0; mode = 1; selfTest = false; menuOpen = false; cam.enabled = false;
+            foreach (bool na in System.Array.IndexOf(args, "-nurnacht") >= 0 ? new[] { true } : new[] { false })
+            foreach (var s in CarSpecs.All)
+            {
+                nacht = na; carId = s.id; livery = 0; BuildSession(); for (int f = 0; f < 6; f++) yield return null;
+                var a = me.car.transform; var li = me.car.damage.lichter; L($"    {s.id}: Glas {li.GlasDreiecke} Dreiecke{(li.GlasDreiecke == 0 ? " FEHLER" : "")}");
+                if (liste && !na)
+                {
+                    var summe = new System.Collections.Generic.Dictionary<string, float>();
+                    foreach (var mf in me.car.GetComponentsInChildren<MeshFilter>())
+                    {
+                        var ms = mf.sharedMesh; var re = mf.GetComponent<Renderer>(); if (!ms || !re || !ms.isReadable) { if (ms) L($"    {s.id}: {mf.name} nicht lesbar"); continue; }
+                        var vs = ms.vertices; var mt = a.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                        for (int u = 0; u < ms.subMeshCount; u++)
+                        {
+                            var t = ms.GetTriangles(u); var m = re.sharedMaterials[Mathf.Min(u, re.sharedMaterials.Length - 1)]; string n = m.name + "|" + m.shader.name + "|" + (m.mainTexture ? m.mainTexture.name : "-") + "|" + ColorUtility.ToHtmlStringRGBA(m.HasProperty("_Color") ? m.color : Color.white) + "|q" + m.renderQueue;
+                            for (int k = 0; k < t.Length; k += 3)
+                            {
+                                Vector3 p0 = mt.MultiplyPoint3x4(vs[t[k]]), p1 = mt.MultiplyPoint3x4(vs[t[k + 1]]), p2 = mt.MultiplyPoint3x4(vs[t[k + 2]]), mi = (p0 + p1 + p2) / 3, nn = Vector3.Cross(p1 - p0, p2 - p0);
+                                if (nn.z > 0 || Mathf.Abs(Mathf.Abs(mi.x) - li.hinten.x) > li.massH.x || Mathf.Abs(mi.y - li.hinten.y) > li.massH.y || Mathf.Abs(mi.z - li.hinten.z) > 0.2f) continue;
+                                summe.TryGetValue(n, out float w); summe[n] = w - nn.z * 0.5f;
+                            }
+                        }
+                    }
+                    float ziel = 8 * li.massH.x * li.massH.y; foreach (var kv in summe) if (kv.Value > ziel * 0.03f) L($"    {s.id}: {kv.Key} {kv.Value / ziel * 100:0} %");
+                }
+                foreach (int br in new[] { 0, 1 })
+                {
+                    me.car.inputLocked = br == 1; me.car.brakeIn = br; float ww = Mathf.Max(li.massH.x, 0.12f);
+                    cam.transform.position = a.TransformPoint(new Vector3(li.hinten.x * 0.75f + 0.35f, li.hinten.y + 0.35f, li.hinten.z - 1.5f)); cam.transform.LookAt(a.TransformPoint(new Vector3(li.hinten.x * 0.55f, li.hinten.y - 0.03f, li.hinten.z)));
+                    for (int f = 0; f < 12; f++) { me.car.throttleIn = 0; me.car.brakeIn = br; yield return null; }
+                    ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"rl_{s.id}_{(na ? 2 : 0) + br}.png")); yield return null; yield return null;
+                }
+            }
+            
+        }
+
         IEnumerator NachtTest(string[] args, System.Action<bool> done)
         {
             bool ok = true; int fehler = 0;
@@ -18,6 +58,8 @@ namespace GT
             string dir = Path.Combine(Application.dataPath, "..", "shots"); Directory.CreateDirectory(dir);
             QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; Time.captureDeltaTime = 0;
             trackIdx = int.TryParse(Arg(args, "-track"), out int nt) ? nt : 0; mode = 0; opponents = 5; gridChoice = 1; mapMin = mapMax = Vector2.zero; string id = Tracks.All[trackIdx].id; int gewollt = Grafik.Stufe;
+            if (System.Array.IndexOf(args, "-ruecklicht") >= 0)
+            { yield return RuecklichtBilder(args, dir); done(ok); yield break; }
             if (System.Array.IndexOf(args, "-lampen") >= 0)
             {
                 // jedes Auto von vorn und hinten: sitzen die Lampen richtig?
