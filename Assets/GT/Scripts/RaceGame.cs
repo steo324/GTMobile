@@ -1032,6 +1032,8 @@ namespace GT
             if (part == "ki") yield return KiTest(args, r => fail |= !r);
             if (part == "kamera") yield return CameraTest(r => fail |= !r);
             if (part == "lack") yield return LackBilder(carId, r => fail |= !r);
+            if (part == "zaun") yield return ZaunBilder(r => fail |= !r);
+            if (part == "motor") yield return MotorBilder(r => fail |= !r);
             if (part == "ruckler") yield return RucklerTest(r => fail |= !r);
             if (part == "grafik") yield return GrafikTest(args, r => fail |= !r);
             if (part == "cockpit") yield return CockpitTest(args, r => fail |= !r);

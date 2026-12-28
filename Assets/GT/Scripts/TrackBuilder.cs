@@ -25,6 +25,7 @@ namespace GT
             BuildRoad(t);
             BuildEdges(t);
             if (!def.frei) BuildWalls(t);
+            BuildZaun(t);
             var terrain = BuildTerrain(t);
             if (def.frei) BuildFrei(t);
             else
