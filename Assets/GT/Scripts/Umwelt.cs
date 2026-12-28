@@ -164,6 +164,17 @@ namespace GT
         public static readonly string[] Namen = { "Niedrig", "Mittel", "Hoch", "Ultra" };
         public static int Stufe = 1; public static bool Handy, Auto = true;
         static float summe, seit, scale = 1; static int bilder, nw, nh;
+        /// <summary>0 bis 3: im laufenden Rennen weniger volle Autos und kuerzere Schatten, weil die Bildrate nicht reicht. Gilt nur bis zum naechsten Rennen.</summary>
+        public static int Sparen; static int feld;
+        public static void NeuesFeld() { Sparen = 0; feld = 0; summe = seit = 0; bilder = 0; }
+        /// <summary>Feldgroesse steht fest: grosse Felder auf dem Handy bekommen kuerzere Schatten und hoechstens 1080 Zeilen.</summary>
+        public static void FeldGroesse(int autos) { feld = autos; Anwenden(); if (Handy && autos > 20) Skalieren(scale); else if (Handy && gekappt) Skalieren(scale); }
+        static bool gekappt;
+        static void Skalieren(float s)
+        {
+            if (nh <= 0) return; float k = s; int kurz = Mathf.Min(nw, nh); gekappt = feld > 20 && kurz * s > 1080; if (gekappt) k = 1080f / kurz;
+            int b = Mathf.RoundToInt(nw * k), h = Mathf.RoundToInt(nh * k); if (b != Screen.width || h != Screen.height) Screen.SetResolution(b, h, true);
+        }
 
         public static void Init(bool handy, string arg)
         {
@@ -179,21 +190,23 @@ namespace GT
         {
             QualitySettings.shadowProjection = ShadowProjection.StableFit;
             QualitySettings.shadowDistance = Stufe switch { 0 => 45, 1 => 75, 2 => Handy ? 110 : 160, _ => 260 };
+            if (Handy && feld > 20) QualitySettings.shadowDistance = Mathf.Min(QualitySettings.shadowDistance, 130 - 25 * Sparen);
             QualitySettings.shadowCascades = Handy ? (Stufe >= 2 ? 2 : 1) : Stufe >= 2 ? 4 : 2;
             QualitySettings.shadowResolution = Stufe switch { 0 => ShadowResolution.Medium, 1 => ShadowResolution.High, _ => ShadowResolution.VeryHigh };
             QualitySettings.antiAliasing = Stufe == 0 ? 0 : Handy && Stufe < 3 ? 2 : 4;
             QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
             QualitySettings.lodBias = Stufe == 0 ? 0.7f : 1f;
         }
-        /// <summary>Im Rennen jedes Bild: dauerhaft unter 48 Bildern/s erst die Aufloesung, dann die Stufe senken.</summary>
+        /// <summary>Im Rennen jedes Bild: reicht die Bildrate nicht, erst ferne Autos und Schatten sparen, dann (nur mit "Automatisch senken") Aufloesung und Stufe.</summary>
         public static void Messen(float dt)
         {
-            if (!Auto || dt > 0.25f) { return; }
+            if (!Handy || dt > 0.25f) { return; }
             summe += dt; bilder++; seit += dt;
-            if (seit < 5) return;
+            if (seit < (feld > 12 ? 2.5f : 5)) return;
             float fps = bilder / summe; summe = 0; bilder = 0; seit = 0;
-            if (fps >= 48) return;
-            if (scale > 0.8f) { scale -= 0.15f; Screen.SetResolution(Mathf.RoundToInt(nw * scale), Mathf.RoundToInt(nh * scale), true); }
+            if (fps < 55 && feld > 12 && Sparen < 3) { Sparen++; Anwenden(); Debug.Log($"[Grafik] {fps:0} Bilder/s -> Feld sparsamer {Sparen}"); return; }
+            if (fps >= 48 || !Auto) return;
+            if (scale > 0.8f) { scale -= 0.15f; Skalieren(scale); }
             else if (Stufe > 0) { Setzen(Stufe - 1, true); }
             Debug.Log($"[Grafik] {fps:0} Bilder/s -> {Namen[Stufe]}, Aufloesung {scale * 100:0} %");
         }

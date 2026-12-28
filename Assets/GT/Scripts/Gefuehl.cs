@@ -108,11 +108,12 @@ namespace GT
         public void Aus() { if (stufe == 0 && sperre <= 0) return; stufe = 0; sperre = 0; Stopp(); }
     }
 
-    /// <summary>Bildnachbearbeitung ab Stufe Mittel: harter Kontrast, kraeftige Farben, dunkle Ecken, Bewegungsunschaerfe am Rand bei Tempo.</summary>
+    /// <summary>Bildnachbearbeitung ab Stufe Mittel: harter Kontrast, kraeftige Farben, dunkle Ecken, auf Wunsch leichte Unschaerfe am Rand bei Tempo.</summary>
     [RequireComponent(typeof(Camera))]
     public class Nachbild : MonoBehaviour
     {
-        public static bool An = true; public CarCamera cam; public float tempo; Material mat;
+        // Unschaerfe: auf Wunsch des Users (2026-12) standardmaessig aus
+        public static bool An = true, Unschaerfe; public CarCamera cam; public float tempo; Material mat;
         void Start() { var m = Resources.Load<Material>("ShaderRefs/Nachbild"); if (m) mat = new Material(m); Pruefen(); }
         void Pruefen() => enabled = An && mat && Grafik.Stufe > 0;
         public void Stellen(float v, bool menue)
@@ -120,8 +121,8 @@ namespace GT
             Pruefen(); if (!mat) return;
             tempo = Mathf.Clamp01((v - 22) / 55f); bool innen = cam.mode == CarCamera.Mode.Cockpit, frei = cam.yaw != 0 || cam.pitch != 0;
             // im Cockpit nur ganz wenig Unschaerfe, sonst verschwimmt der Innenraum
-            float w = menue || frei ? 0 : tempo * (innen ? 0.012f : cam.mode == CarCamera.Mode.Verfolger || cam.mode == CarCamera.Mode.Weit ? 0.055f : 0.045f) + (innen ? 0.004f : 0.012f) * cam.wackeln * tempo;
-            mat.SetVector("_Werte", new Vector4(w, (0.30f + 0.22f * tempo) * (innen ? 0.6f : 1), 1.16f, Umwelt.Nacht ? 0.16f : 0.34f));
+            float w = menue || frei || !Unschaerfe ? 0 : 0.4f * tempo * (innen ? 0.012f : cam.mode == CarCamera.Mode.Verfolger || cam.mode == CarCamera.Mode.Weit ? 0.055f : 0.045f) + (Unschaerfe && !menue && !frei ? (innen ? 0.002f : 0.005f) * cam.wackeln * tempo : 0);
+            mat.SetVector("_Werte", new Vector4(w, (0.26f + 0.06f * tempo) * (innen ? 0.6f : 1), 1.16f, Umwelt.Nacht ? 0.16f : 0.34f));
             mat.SetVector("_Mitte", innen ? new Vector4(0.5f, 0.56f, 0, 0) : new Vector4(0.5f, 0.55f, 0, 0));
         }
         void OnRenderImage(RenderTexture a, RenderTexture b) { if (mat) Graphics.Blit(a, b, mat); else Graphics.Blit(a, b); }

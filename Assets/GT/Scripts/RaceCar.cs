@@ -246,8 +246,23 @@ namespace GT
 
         // Lage und Bewegung zu Beginn des Schritts; alle Kraefte werden gesammelt und in einem Aufruf uebergeben (gleiches Ergebnis, viel weniger Aufrufe)
         Vector3 ort, vor, seit, hoch, com, vel0, dreh0, sumF, sumM; Quaternion rot;
+        Vector3 gutOrt, gutTempo; Quaternion gutDreh = Quaternion.identity; bool gut; public static int gerettet; public float letzterStoss;
+        static bool Echt(Vector3 v) => float.IsFinite(v.x + v.y + v.z) && v.sqrMagnitude < 1e8f;
+        /// <summary>PhysX liefert nach ineinander verkeilten Autos selten ungueltige Werte (NaN): dann zurueck auf den letzten gueltigen Zustand.</summary>
+        void Pruefen()
+        {
+            Vector3 p = rb.position, v = rb.linearVelocity, w = rb.angularVelocity;
+            if (Echt(p) && Echt(v) && Echt(w)) { gutOrt = p; gutDreh = rb.rotation; gutTempo = v; gut = true; return; }
+            if (!gut) return; gerettet++;
+            Debug.LogWarning($"[Physik] {name}: ungueltig, Ort {p}, Tempo {v}, Drehung {w}; davor Ort {gutOrt}, Tempo {gutTempo}, Kraft {sumF}, Moment {sumM}, Stoss {letzterStoss}, Traegheit {rb.inertiaTensor}, Boxen {string.Join(" ", System.Array.ConvertAll(GetComponents<BoxCollider>(), b => b.size.ToString() + b.center))}");
+            rb.position = gutOrt; rb.rotation = gutDreh; transform.SetPositionAndRotation(gutOrt, gutDreh); rb.linearVelocity = rb.angularVelocity = Vector3.zero;
+            foreach (var r in wheels) { r.omega = r.compression = r.prevCompression = 0; }
+            if (!float.IsFinite(rpm)) rpm = idleRpm;
+        }
+
         public void Lage()
         {
+            Pruefen();
             transform.GetPositionAndRotation(out ort, out rot); vor = rot * Vector3.forward; seit = rot * Vector3.right; hoch = rot * Vector3.up;
             com = rb.worldCenterOfMass; vel0 = rb.linearVelocity; dreh0 = rb.angularVelocity; sumF = sumM = Vector3.zero;
         }
@@ -360,9 +375,11 @@ namespace GT
                 {
                     rpm = Mathf.Lerp(rpm, wheelRpm, clutchEngage);
                     float tq = EngineTorque(rpm) * torqueScale * throttle;
-                    float engBrake = (1f - throttle) * (25f + rpm * 0.012f) * Mathf.Min(1f, 9000f / limiterRpm);
+                    // Motorbremse wirkt immer gegen die Drehung; drehen die Raeder gegen den Gang, wuerde sie sie sonst endlos beschleunigen
+                    float sinn = DrivenOmega() * ratio < 0 ? -1f : 1f;
+                    float engBrake = sinn * (1f - throttle) * (25f + Mathf.Min(rpm, limiterRpm * 1.3f) * 0.012f) * Mathf.Min(1f, 9000f / limiterRpm);
                     engineTorqueOut = tq - engBrake;
-                    if (rpm >= limiterRpm) engineTorqueOut = Mathf.Min(engineTorqueOut, -engBrake);
+                    if (rpm >= limiterRpm && sinn > 0) engineTorqueOut = Mathf.Min(engineTorqueOut, -engBrake);
                 }
                 rpm = Mathf.Clamp(rpm, idleRpm * 0.8f, limiterRpm + 200);
             }
@@ -400,7 +417,18 @@ namespace GT
             float dfN = downforce * vF * vF * dmgAero;
             Kraft(-up * dfN * aeroBalance, Welt(new Vector3(0, 0.25f, wheels[0].mount.z)));
             Kraft(-up * dfN * (1f - aeroBalance), Welt(new Vector3(0, 0.25f, wheels[2].mount.z)));
+            Melden();
         }
+
+        public static string ersterFehler;
+        void Melden()
+        {
+            if (ersterFehler != null || float.IsFinite(sumF.x + sumF.y + sumF.z + sumM.x + sumM.y + sumM.z)) return;
+            var s = new System.Text.StringBuilder($"{carName()} lenk {steerIn} {steerAngle} gas {throttleIn} br {brakeIn} hand {handbrakeIn} rpm {rpm} gang {gear} grip {gripScale} {kiGrip} aero {dmgAero} kraft {dmgPower} {torqueScale} wind {slipstream} ort {ort} vel {vel0} dreh {dreh0} F {sumF}");
+            foreach (var w in wheels) s.Append($" | om {w.omega} fz {w.fz} fx {w.fx} fy {w.fy} sx {w.sx} sy {w.sy} komp {w.compression} vor {w.prevCompression} dist {w.strahl.distance} n {w.normal} toe {w.toe} drive {w.drive} br {w.brake} {w.surface} mu {w.props.mu} boden {w.boden} rippe {w.rippe} phase {w.roughPhase} ab {w.ab}");
+            ersterFehler = s.ToString(); Debug.LogWarning("[Physik] erster Fehler: " + ersterFehler);
+        }
+        string carName() => spec != null ? spec.id : "?";
 
         float DrivenOmega()
         {

@@ -116,6 +116,7 @@ namespace GT
             cam = camGo.AddComponent<CarCamera>();
             camGo.tag = "MainCamera";
             if (Landschaft.Moeglich) { nachbild = camGo.AddComponent<Nachbild>(); nachbild.cam = cam; }
+            Nachbild.Unschaerfe = PlayerPrefs.GetInt("gt.unschaerfe", 0) == 1;
             Gefuehl.Vibration = Mathf.Clamp(PlayerPrefs.GetInt("gt.vibration", 3), 0, 3); gefuehl = gameObject.AddComponent<Gefuehl>(); gefuehl.cam = cam;
         }
 
@@ -196,7 +197,7 @@ namespace GT
             // Blech nur fuer die Autos rund um den Spieler vorbereiten, die anderen bei Bedarf (CarDamage.Bereit)
             int meiner = racers.IndexOf(me);
             for (int g = 0; g < racers.Count; g++) if (racers[g].car.damage && Landschaft.Moeglich && Mathf.Abs(g - meiner) <= 7) racers[g].car.damage.Warm();
-            WarmUpDamage(); if (frei) FreiAufbauen();
+            WarmUpDamage(); if (frei) FreiAufbauen(); Grafik.FeldGroesse(racers.Count);
             cam.car = me.car; umwelt.auto = me.car.transform; gefuehl.Auto(me.car, audioCar);
             bestEver = PlayerPrefs.GetFloat(BestKey, -1);
             PlaceGrid();
@@ -951,6 +952,7 @@ namespace GT
             GUILayout.BeginHorizontal();
             for (int i = 0; i < Grafik.Namen.Length; i++) if (GUILayout.Toggle(Grafik.Stufe == i, Grafik.Namen[i], btn) && Grafik.Stufe != i) Grafik.Setzen(i, true);
             GUILayout.EndHorizontal();
+            { bool u = Toggle(Nachbild.Unschaerfe, "Leichte Unschärfe am Rand bei hohem Tempo"); if (u != Nachbild.Unschaerfe) { Nachbild.Unschaerfe = u; PlayerPrefs.SetInt("gt.unschaerfe", u ? 1 : 0); } }
             if (Application.isMobilePlatform)
             {
                 Grafik.Auto = Toggle(Grafik.Auto, "Automatisch senken, wenn es ruckelt");
@@ -1098,6 +1100,7 @@ namespace GT
             }
             autopilot = false;
             if (part == "drive" || part == "" && !quick && onlyTrack < 0) { BuildSession(); simcade = false; ApplyCarSettings(); yield return DriveTests(); yield return AbuseTest(r => fail |= !r); }
+            if (RaceCar.gerettet > 0) { fail = true; L($"  FEHLER {RaceCar.gerettet}x ungueltige Physikwerte"); }
             L(fail ? "ERGEBNIS: FEHLER" : "ERGEBNIS: OK");
             File.WriteAllText(Path.Combine(Application.dataPath, "..", outFile), log.ToString());
             Application.Quit(fail ? 1 : 0);

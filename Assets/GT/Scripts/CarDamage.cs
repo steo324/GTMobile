@@ -173,6 +173,7 @@ namespace GT
             float dv = c.impulse.magnitude / car.rb.mass;
             float dt = Time.fixedDeltaTime;
 
+            car.letzterStoss = dv;
             if (dv > 1f && !remote)                       // fremde Autos melden ihre Treffer selbst
             {
                 Impact(lp, ln, dv, !c.rigidbody);

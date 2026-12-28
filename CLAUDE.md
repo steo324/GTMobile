@@ -64,6 +64,10 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
   Nur das Auto des Spielers (`rettung`, Autopilot/Auslaufrunde) wird automatisch zurückgesetzt. Verkeilte KI-Autos in Feldern über 12 fahren kurz durch andere KI-Autos (`Geist`).
 - Felder: höchstens 25 Gegner auf Rundkursen, 60 auf Ovalen und in Mehrklassenrennen (`MaxGegner`). `Feld.cs` zeigt nur die nächsten Autos voll, sonst grobe Netze aus `Editor/FernBau.cs`
   (`CarModel.fern`, Shader `GT/Fern`). Kräfte eines Autos werden gesammelt und in einem Aufruf übergeben. Halber Physiktakt für ferne Autos wurde probiert: KI fährt damit schlecht.
+- `FahrTakt.cs`: bei über 12 Autos rechnen KI-Autos gemeinsam (Federungsstrahlen als `RaycastCommand`, `RaceCar.Rechnen` auf Nebenkernen). In `Rechnen` keine Unity-Objekte
+  anfassen (kein `rb`, `transform`, `Time`). Vergleich: `-part ruckler -gegner 60 -einzeln`. `Pruefen` rettet Autos mit NaN, der Selbsttest wertet das als Fehler.
+- Zeichenaufrufe sind auf dem Handy der Engpass (`ruckler` zeigt sie): heile Autos werfen Schatten über das grobe Netz, `Feld.MaxVoll` volle Modelle, `Grafik.Sparen` regelt im Rennen nach.
+- Bewegungsunschärfe am Rand ist auf Wunsch des Users aus (`Nachbild.Unschaerfe`, Schalter im Menü).
 - Freie Fahrt (`mode == 2`, zur Laufzeit `frei`): `Tracks.Frei` steht nicht in `Tracks.All`; Welt in `TrackBuilder.Frei.cs`, Ablauf in `RaceGame.Frei.cs`. Verkehr fährt auf `Track.Spur(gegen)`.
   Baumstämme sind nur um den Spieler herum fest (`Landschaft.Staemme`). Aktuelle Strecke immer über `Strecke` holen.
 - Tests: `Tools/build_and_test.sh nur-test feld`, Bilder `-part feldbild -was feld|frei` (mit Fenster, `shots/n_*`), Bildzeiten `-part ruckler -gegner 60` bzw. `-frei`.
