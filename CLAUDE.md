@@ -56,6 +56,18 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - Ab 4000 Punkten (8 km, Nordschleife) andere Wege: Landschaftskarte 1024², Punktblöcke statt Vollsuche, Mauern in Stücken, Wald nur bis 210 m.
 - Streckenliste geändert = `NetSession.Proto` erhöhen (Index geht übers Netz). `testRunden`/`runden` je Strecke im `TrackDef`.
 
+## KI, grosse Felder, Freie Fahrt
+
+- KI-Stärke: `RaceGame.Ki.cs` `KiStaerke` (Reifen `RaceCar.kiGrip`, Tempoprofil mit eigenem mu/Bremse, `AiDriver.kraft`). Messen: `-part ki -car X -track N -werte 0.8,1,1.1 [-spur]`;
+  jede Stufe muss schneller sein, ohne Reset. Regeln am Streckenrand immer relativ zur Ideallinie rechnen, sonst lupft die KI auf jeder Geraden.
+- KI-Autos werden nie zurückgesetzt (Wunsch des Users, 2026-12): sie rangieren sich frei oder fallen aus (`AiDriver.Ausfall`, `Racer.Aus`, übers Netz `finishTime` = −1).
+  Nur das Auto des Spielers (`rettung`, Autopilot/Auslaufrunde) wird automatisch zurückgesetzt. Verkeilte KI-Autos in Feldern über 12 fahren kurz durch andere KI-Autos (`Geist`).
+- Felder: höchstens 25 Gegner auf Rundkursen, 60 auf Ovalen und in Mehrklassenrennen (`MaxGegner`). `Feld.cs` zeigt nur die nächsten Autos voll, sonst grobe Netze aus `Editor/FernBau.cs`
+  (`CarModel.fern`, Shader `GT/Fern`). Kräfte eines Autos werden gesammelt und in einem Aufruf übergeben. Halber Physiktakt für ferne Autos wurde probiert: KI fährt damit schlecht.
+- Freie Fahrt (`mode == 2`, zur Laufzeit `frei`): `Tracks.Frei` steht nicht in `Tracks.All`; Welt in `TrackBuilder.Frei.cs`, Ablauf in `RaceGame.Frei.cs`. Verkehr fährt auf `Track.Spur(gegen)`.
+  Baumstämme sind nur um den Spieler herum fest (`Landschaft.Staemme`). Aktuelle Strecke immer über `Strecke` holen.
+- Tests: `Tools/build_and_test.sh nur-test feld`, Bilder `-part feldbild -was feld|frei` (mit Fenster, `shots/n_*`), Bildzeiten `-part ruckler -gegner 60` bzw. `-frei`.
+
 ## Autos und Klassen
 
 - `CarSpec.cs`: technische Daten aller Autos (`CarSpecs.All`) und Klassen. `RaceCar.ApplySpec` macht daraus Fahrwerk, Motor, Getriebe,

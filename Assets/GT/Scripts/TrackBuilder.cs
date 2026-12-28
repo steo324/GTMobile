@@ -9,7 +9,7 @@ namespace GT
     /// Asphaltstreifen, Wiese bzw. Kiesbett als Auslauf, Mauern/Reifenstapel, Gelaende, Start/Ziel mit Ampel,
     /// Boxengebaeude, Tribuene, Bremsmarken und Wald.
     /// </summary>
-    public static class TrackBuilder
+    public static partial class TrackBuilder
     {
         const float Apron = 1.5f;      // Asphalt neben der weissen Linie
         const float KerbW = 1.4f;
@@ -24,12 +24,16 @@ namespace GT
             Classify(t);
             BuildRoad(t);
             BuildEdges(t);
-            BuildWalls(t);
+            if (!def.frei) BuildWalls(t);
             var terrain = BuildTerrain(t);
-            BuildStartFinish(t);
-            BuildPitsAndStands(t);
-            BuildBoards(t);
-            BuildMasten(t);
+            if (def.frei) BuildFrei(t);
+            else
+            {
+                BuildStartFinish(t);
+                BuildPitsAndStands(t);
+                BuildBoards(t);
+                BuildMasten(t);
+            }
             Landschaft.Build(t, terrain);
             Surfaces.ClearCache();
             return t;
@@ -43,6 +47,7 @@ namespace GT
             t.gravel = new[] { new bool[n], new bool[n] };
             t.wall = new[] { new float[n], new float[n] };
             float hw = t.halfWidth;
+            if (t.def.frei) { for (int i = 0; i < n; i++) t.wall[0][i] = t.wall[1][i] = hw + Apron + 6f; return; }     // Landstrasse: Bankett statt Mauer
             for (int i = 0; i < n; i++)
             {
                 float k = t.curvature[i]; if (t.def.oval != 0) break;
@@ -245,7 +250,7 @@ namespace GT
                                 {
                                     float f = c / (float)cols;
                                     float d = Mathf.Lerp(w0, w1, f);
-                                    float y = edgeY - 0.04f - f * 0.12f - (gr ? 0.06f * Mathf.Sin(f * Mathf.PI) : 0f);
+                                    float y = edgeY - 0.04f - f * (t.def.frei ? 0.6f : 0.12f) - (gr ? 0.06f * Mathf.Sin(f * Mathf.PI) : 0f);
                                     Vector3 p = P(t, idx, sgn * d, y);
                                     V.Add(p);
                                     U.Add(new Vector2(p.x / 6f, p.z / 6f));
@@ -339,7 +344,7 @@ namespace GT
             bool berge = t.def.berge; float baseY = -80f, height = 260f;
             if (berge) { baseY = mn.y - 70f; height = mx.y - mn.y + 160f; }
             float tief = t.def.oval != 0 ? 1.4f : 0.45f;       // unter der Fahrbahn; in Steilkurven mehr, damit das grobe Gelaende nicht durchsticht
-            var td = new TerrainData { heightmapResolution = Application.isMobilePlatform && size < 4000 && t.def.oval == 0 ? 513 : 1025 };
+            var td = new TerrainData { heightmapResolution = Application.isMobilePlatform && size < 4000 && t.def.oval == 0 && !t.def.frei ? 513 : 1025 };
             td.size = new Vector3(size, height, size);
             int res = td.heightmapResolution;
             float cell = size / (res - 1);
@@ -405,6 +410,7 @@ namespace GT
                             h = Mathf.Lerp(roadH[idx] - 0.3f, g, f);
                         }
                     }
+                    if (t.def.frei) h = ParkGelaende(wx, wz, h);
                     heights[z, x] = Mathf.Clamp01((h - baseY) / height);
                 }
             td.SetHeights(0, 0, heights);

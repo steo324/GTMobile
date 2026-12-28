@@ -23,10 +23,23 @@ namespace GT
         public float bank, bankRadius = 100;             // Ueberhoehung (Tangens), voll erreicht bei diesem Kurvenradius
         public Vector2[] bankVonBis;      // nur in diesen Abschnitten (m), sonst ueberall
         public float wiese = 14f, kies = 30f;            // Auslauf bis zur Mauer
+        public bool frei;                 // offene Welt: Landstrasse ohne Mauern, Curbs und Boxen
     }
 
     public static class Tracks
     {
+        /// <summary>Welt der freien Fahrt; steht nicht in der Streckenliste. Um den Ursprung ist die Strasse gerade und eben (Stuntpark).</summary>
+        public static readonly TrackDef Frei = new TrackDef
+        {
+            id = "frei", name = "Freie Fahrt", forest = 0.6f, width = 9f, grass = new Color(0.31f, 0.46f, 0.19f), berge = true, frei = true,
+            pts = new[]
+            {
+                new Vector3(0, 10, 0), new Vector3(250, 10, 0), new Vector3(400, 10, 0), new Vector3(650, 13, -50), new Vector3(880, 24, -230), new Vector3(980, 38, -500), new Vector3(890, 52, -760),
+                new Vector3(660, 60, -880), new Vector3(430, 52, -820), new Vector3(290, 44, -960), new Vector3(80, 46, -1110), new Vector3(-200, 58, -1080), new Vector3(-420, 67, -930), new Vector3(-650, 60, -980),
+                new Vector3(-900, 45, -900), new Vector3(-1050, 31, -660), new Vector3(-960, 22, -430), new Vector3(-1080, 16, -220), new Vector3(-900, 12, -20), new Vector3(-620, 10, 22), new Vector3(-380, 10, 0), new Vector3(-150, 10, 0),
+            },
+        };
+
         public static readonly TrackDef[] All =
         {
             new TrackDef
@@ -330,6 +343,25 @@ namespace GT
                 o.CopyTo(lineOffset);
             }
 
+            Auswerten();
+        }
+
+        /// <summary>Fahrspur fuer den Verkehr: dieselbe Strasse, rechts gefahren, auf Wunsch in Gegenrichtung.</summary>
+        public Track Spur(bool gegen)
+        {
+            var t = (Track)MemberwiseClone();
+            if (gegen)
+            {
+                float[] R(float[] a, float s) { var b = new float[N]; for (int i = 0; i < N; i++) b[i] = a[N - 1 - i] * s; return b; }
+                t.center = new List<Vector3>(center); t.center.Reverse(); t.right = new List<Vector3>(); for (int i = N - 1; i >= 0; i--) t.right.Add(-right[i]);
+                t.curvature = R(curvature, -1); t.tan = R(tan, -1); t.kuppe = R(kuppe, 1); t.steig = R(steig, -1); t.wall = new[] { R(wall[1], 1), R(wall[0], 1) };
+            }
+            t.lineOffset = new float[N]; for (int i = 0; i < N; i++) t.lineOffset[i] = halfWidth * 0.5f;
+            t.Auswerten(); return t;
+        }
+
+        void Auswerten()
+        {
             // Kruemmung der Linie
             lineK = new float[N];
             var raw = new float[N];

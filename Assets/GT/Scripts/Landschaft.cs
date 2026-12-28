@@ -87,7 +87,7 @@ namespace GT
             for (int i = 0; i < t.N; i++)
             {
                 var c = t.center[i]; mn = math.min(mn, new float2(c.x, c.z)); mx = math.max(mx, new float2(c.x, c.z));
-                bool haus = Mathf.Abs(t.Delta(0, i)) < 72;
+                bool haus = !t.def.frei && Mathf.Abs(t.Delta(0, i)) < 72;
                 pkt[i] = new float4(c.x, c.y, c.z, haus ? 1 : 0); recht[i] = new float3(t.right[i].x, t.right[i].z, t.tan[i]);
                 wand[i] = new float4(t.wall[0][i], t.wall[1][i], t.gravel[0][i] ? 1 : 0, t.gravel[1][i] ? 1 : 0);
             }
@@ -105,6 +105,9 @@ namespace GT
             karte = new NativeArray<float4>(res * res, Allocator.Persistent);
             var tp = ter.transform.position;
             new KarteJob { bloecke = bloecke, nah = nah, rand = t.halfWidth + 2.5f, res = res, ecke = ecke, zelle = zelle, pkt = pkt, recht = recht, wand = wand, halb = t.halfWidth + Asphaltrand, hoehen = hh, hr = hr, tpos = tp, tsize = td.size, aus = karte }.Schedule(res, 8).Complete();
+            if (t.def.frei)      // Stuntpark: Asphalt, keine Pflanzen
+                for (int z = 0; z < res; z++) for (int x = 0; x < res; x++)
+                    { float d = TrackBuilder.ZumPark(ecke.x + (x + 0.5f) * zelle, ecke.y + (z + 0.5f) * zelle); if (d < 12) { var k = karte[z * res + x]; if (d < 1) k.x = TrackBuilder.ParkHoehe; k.y = Mathf.Min(k.y, d < 1 ? -1 : d); k.z = 0.3f; karte[z * res + x] = k; } }
             bloecke.Dispose(); pkt.Dispose(); recht.Dispose(); wand.Dispose(); hh.Dispose();
         }
 
@@ -409,6 +412,24 @@ namespace GT
                     cb.DrawMeshInstanced(g.art.netz[k], 0, m, 0, g.m, n, b);
                 }
             }
+        }
+
+        Dictionary<(int, int), List<Vector4>> staemme;
+        /// <summary>Baumstaemme (x, y, z, Radius) im Umkreis; das Verzeichnis entsteht beim ersten Aufruf.</summary>
+        public void Staemme(Vector3 p, float r, List<Vector4> aus)
+        {
+            const float Z = 25f;
+            if (staemme == null)
+            {
+                staemme = new Dictionary<(int, int), List<Vector4>>();
+                foreach (var g in gruppen)
+                {
+                    if (g.art.netz[0].bounds.size.y < 7) continue;
+                    foreach (var m in g.m) { var o = m.GetPosition(); var k = (Mathf.FloorToInt(o.x / Z), Mathf.FloorToInt(o.z / Z)); if (!staemme.TryGetValue(k, out var l)) staemme[k] = l = new List<Vector4>(); l.Add(new Vector4(o.x, o.y, o.z, 0.38f * m.lossyScale.x)); }
+                }
+            }
+            aus.Clear(); int cx = Mathf.FloorToInt(p.x / Z), cz = Mathf.FloorToInt(p.z / Z), n = Mathf.CeilToInt(r / Z);
+            for (int a = -n; a <= n; a++) for (int b = -n; b <= n; b++) if (staemme.TryGetValue((cx + a, cz + b), out var l)) foreach (var s in l) if ((s.x - p.x) * (s.x - p.x) + (s.z - p.z) * (s.z - p.z) < r * r) aus.Add(s);
         }
 
         // ======================= Zeichnen =======================

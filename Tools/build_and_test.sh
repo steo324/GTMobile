@@ -1,5 +1,5 @@
 #!/bin/bash
-# Baut den PC-Testplayer und startet den Selbsttest parallel: bash Tools/build_and_test.sh [alles|nur-build|nur-test] [rennen|simcade|fahrtest|crash]
+# Baut den PC-Testplayer und startet den Selbsttest parallel: bash Tools/build_and_test.sh [alles|nur-build|nur-test] [rennen|simcade|fahrtest|crash|kamera|netz|feld]
 L="$TEMP/gtm_build.log"
 if [ "$1" != "nur-test" ]; then
   "/c/Program Files/Unity/Hub/Editor/6000.0.85f2/Editor/Unity.exe" -batchmode -quit -projectPath "$(pwd -W)" -executeMethod GT.EditorTools.BuildGame.BuildWindows -logFile "$L"
@@ -14,7 +14,7 @@ cd "Builds/${GT_OUT:-GT}" || exit 1
 rm -f selftest_*.txt selftest_*.rc
 run() { n=$1; shift; timeout 900 ./GTRennen.exe -batchmode -nographics -selftest -mobile "$@" -out "selftest_$n.txt" -logFile "selftest_$n.log" >/dev/null 2>&1; echo $? > "selftest_$n.rc"; }
 JOBS="${GT_JOBS:-9}"
-T="$2"   # optional nur ein Teil: rennen | simcade | fahrtest | crash
+T="$2"   # optional nur ein Teil, z. B. rennen
 ALL="Kompakt Mieze Maunz Knirps Drift Roadster Tuner Mittelmotor Coupe Boxer Keil Muscle MuscleS Phoenix KompaktCup Limousine Rallye Sport Hyper Rosso Klassik Porsche992 Prototyp Formel Kometa Halcyon Raijin Nordwind Orca Lynx Titan Zenit Kaiju Falke Nova BoxerGT4 TunerGT4 MuscleGT4 RossoGT4"
 # hoechstens JOBS Prozesse gleichzeitig
 go() { while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 0.3; done; run "$@" & }
@@ -27,6 +27,12 @@ if [ "${T:-simcade}" = simcade ]; then
   for x in Porsche992:4 Maunz:4 Hyper:4 Porsche992:3 Muscle:3 Formel:3 Porsche992:5 Hyper:5 Knirps:5 Porsche992:6 Muscle:6 Prototyp:6 Halcyon:4 Kometa:3 Raijin:5 Titan:3; do go simcade_${x%:*}_${x#*:} -part simcade -track ${x#*:} -car ${x%:*}; done
   i=1; for c in $ALL; do go simcade_${c}_$((i%3)) -part simcade -track $((i%3)) -car $c; i=$((i+1)); done; fi
 if [ "${T:-fahrtest}" = fahrtest ]; then for c in $ALL; do go fahrtest_$c -part drive -car $c; done; fi
+# grosse Felder, Mehrklassenrennen, freie Fahrt
+if [ "${T:-feld}" = feld ]; then
+  for x in Porsche992:5:60:2 Muscle:6:60:3 Porsche992:0:25:1 Tuner:2:25:1; do IFS=: read c t g r <<< "$x"; go feld_${c}_$t -car $c -track $t -gegner $g -runden $r; done
+  for x in Kometa:5:60:2 Orca:0:60:1 Porsche992:1:60:1; do IFS=: read c t g r <<< "$x"; go multi_${c}_$t -car $c -track $t -gegner $g -runden $r -multi; done
+  for c in Porsche992 Kompakt Rallye; do go frei_$c -part frei -car $c; done
+fi
 if [ -z "$T" ] || [ "$T" = kamera ]; then go kamera -part kamera; fi
 # Mehrspieler: drei Spiele in Echtzeit auf einem PC (nur 127.0.0.1)
 if [ -z "$T" ] || [ "$T" = netz ]; then

@@ -12,7 +12,8 @@ namespace GT
         {
             QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; Time.captureDeltaTime = 0; Grafik.Auto = false;
             if (int.TryParse(Arg(System.Environment.GetCommandLineArgs(), "-track"), out int nt)) trackIdx = nt;
-            mode = 0; opponents = 7; mapMin = mapMax = Vector2.zero; CarDamage.Level = 2;
+            if (int.TryParse(Arg(System.Environment.GetCommandLineArgs(), "-gegner"), out int ng)) opponents = ng; else opponents = 7;
+            mode = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-frei") >= 0 ? 2 : 0; mapMin = mapMax = Vector2.zero; CarDamage.Level = 2;
             BuildSession(); menuOpen = false; cam.mode = CarCamera.Mode.Verfolger; cam.enabled = true; cam.Snap();
             autopilot = true; me.ai.active = true;
             var z = new List<float>(); bool ok = true;
@@ -24,7 +25,7 @@ namespace GT
                 L($"  {n}: Mitte {med:0.0} ms, 99 % {p99:0.0} ms, laengstes {mx:0.0} ms, {s.Count(x => x > med + 4)} von {s.Count} Bildern ueber +4 ms; Sonnenkarte {(umwelt.strahlen ? umwelt.strahlen.kartenNeu - k0 : 0)}x, GC {System.GC.CollectionCount(0) - g0}x");
             }
             L($"  Auto {carId}");
-            float w0 = Time.time; while (state != State.Racing && Time.time - w0 < 20) yield return null;
+            float w0 = Time.time; while (state != State.Racing && Time.time - w0 < 20) yield return null; if (frei) yield return new WaitForSeconds(2);
             yield return Messen("Anfahren und Fahren", 8);
             // Kamera dreht sich wie in einer Haarnadel
             cam.enabled = false; var ct = cam.transform;
@@ -39,7 +40,7 @@ namespace GT
                 yield return null; yield return null;
                 yield return Messen($"Crash {k + 1}", 2.5f);
                 L($"    Vorbereiten {CarDamage.msPrep:0.0} ms, Blech {CarDamage.msSkin:0.0} ms ({c.damage.Verts} Punkte), Gitter {CarDamage.msSolve:0.0} ms, Kratzer {CarDamage.msTex:0.0} ms, Abreissen {CarDamage.msTear:0.0} ms, Schaden {c.damage.total * 100:0} %, ab: {c.damage.LostNames}");
-                ok &= c.damage.maxHit > 5;
+                ok &= frei || c.damage.maxHit > 5;
             }
             done(ok);
         }

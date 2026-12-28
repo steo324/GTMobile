@@ -32,6 +32,7 @@ namespace GT
         }
 
         public float haerte;                // 0 vorsichtig .. 1 dicht auffahren
+        public bool verkehr;                // Alltagsverkehr der freien Fahrt
         public bool gegenverkehr;           // freie Fahrt: andere koennen entgegenkommen
         float lane;                         // aktueller seitlicher Versatz zur Linie
         float stuckTimer, upsideTimer, offTimer;
@@ -118,6 +119,7 @@ namespace GT
                 if (!geist && stauTimer > 1f && !spielerNah) Geist(true);
                 else if (geist && frei && speed > 12f || geist && spielerNah && frei) Geist(false);
             }
+            if (verkehr) { wantLane = 0; grenzL = -99f; grenzR = 99f; if (speedCap < 5f) festTimer = 0; }      // Alltagsverkehr bleibt auf seiner Spur und wartet hinter Hindernissen
             if (grenzL > grenzR) { eng = true; grenzL = grenzR = (grenzL + grenzR) * 0.5f; }      // dazwischen eingeklemmt: Mitte halten und zurueckfallen
             if (grenzL > -90f || grenzR < 90f) wantLane = Mathf.Clamp(wantLane, grenzL - track.lineOffset[idx], grenzR - track.lineOffset[idx]);
             float laneMin = -hw - track.lineOffset[idx], laneMax = hw - track.lineOffset[idx];

@@ -62,10 +62,12 @@ namespace GT
             // Simcade: um die Mitte feinfuehliger
             c.steerIn = simcade ? 0.65f * steer + 0.35f * steer * steer * steer : steer;
             if (autoGas) gas = brake > 0.05f ? 0 : 1;
-            if (brakeHelp > 0 && state == State.Racing && c.gear > 0)
+            if (brakeHelp > 0 && !frei && state == State.Racing && c.gear > 0)
             {
                 float r = BrakeNeed(brakeHelp == 2 ? 0.93f : 1.03f);
                 float from = brakeHelp == 2 ? 0.62f : 0.85f;
+                // starke Hilfe: neben der Strecke vom Gas und anbremsen, sonst schiebt das Auto ueber die Vorderraeder immer weiter hinaus
+                if (brakeHelp == 2 && c.rb.linearVelocity.magnitude > 22f && Mathf.Abs(track.Lateral(c.transform.position, me.idx)) > track.halfWidth + 0.3f) { gas = 0; brake = Mathf.Max(brake, 0.3f); brakeHelpActive = true; }
                 if (r > from) { gas = 0; brake = Mathf.Max(brake, Mathf.Clamp01(r / (from + 0.15f))); brakeHelpActive = true; }
                 else if (brakeHelp == 2 && c.rb.linearVelocity.magnitude > track.lineSpeed[me.idx] * 0.95f) { gas = Mathf.Min(gas, 0.15f); }
             }
@@ -132,7 +134,7 @@ namespace GT
                 }
                 lineMesh.triangles = tri;
             }
-            lineRend.enabled = showLine && !me.finished && state != State.None;
+            lineRend.enabled = showLine && !frei && !me.finished && state != State.None;
             if (!lineRend.enabled) return;
             float v = me.car.rb.linearVelocity.magnitude, cap = BrakeCap(v);
             for (int i = 0; i < LineN; i++)
@@ -217,7 +219,7 @@ namespace GT
             trackIdx = ti; mode = 1; mapMin = mapMax = Vector2.zero;
             BuildSession();
             yield return null;
-            bool wasOff = false;
+            bool wasOff = false; float takt = float.TryParse(Arg(System.Environment.GetCommandLineArgs(), "-takt"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float ta) ? ta : 0.1f;
             float ramp = 0, press = 0, nextDecision = 0, off = 0, slow = 0, maxBeta = 0, maxV = 0, t0 = Time.time;
             int bisRunde = Tracks.All[ti].testRunden > 1 ? 3 : 2;
             while (me.lap < bisRunde && Time.time - t0 < track.idealLap * 5f)
@@ -226,7 +228,7 @@ namespace GT
                 float v = c.rb.linearVelocity.magnitude;
                 if (Time.time >= nextDecision)
                 {
-                    nextDecision = Time.time + 0.1f;
+                    nextDecision = Time.time + takt;
                     int li = track.Wrap(me.idx + Mathf.RoundToInt((8f + v * 0.5f) / track.spacing));
                     Vector3 l = c.transform.InverseTransformPoint(track.LinePoint(li));
                     // gewuenschte Kruemmung im Verhaeltnis zur groesstmoeglichen
