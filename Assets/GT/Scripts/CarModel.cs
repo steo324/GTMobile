@@ -36,6 +36,8 @@ namespace GT
         public Transform steeringWheel;                   // dreht um steerAxis (lokal)
         public Vector3 steerAxis = Vector3.forward;
 
+        public Vector3 innenOrt; public Quaternion innenDreh = Quaternion.identity; public float innenMass = 1;   // Lage des neuen Innenraums (Cockpit.cs)
+
         public string paintMaterial;                      // Material mit der Lackierung
         public Texture skin;                              // Original-Lackiertextur
         public string skinProperty;

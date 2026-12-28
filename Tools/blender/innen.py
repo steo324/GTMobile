@@ -155,7 +155,7 @@ def innenraum(id):
     art,anz,ak=INNEN[id]; bpy.ops.import_scene.gltf(filepath=f"{MOD}/{id}.glb"); bpy.context.view_layer.update(); al=[o for o in bpy.data.objects if o.type=='MESH']
     st=[o.matrix_world@v.co for o in al if o.name.startswith('STEER') for v in o.data.vertices]
     if st: lo=[min(q[i] for q in st) for i in range(3)]; hi=[max(q[i] for q in st) for i in range(3)]; C=Vector((lo[0]+hi[0],0,0))/2; R=(hi[0]-lo[0])/2-.012; oben=max(st,key=lambda q:q.z); unten=min(st,key=lambda q:q.z); C.y=(oben.y+unten.y)/2; C.z=(oben.z+unten.z)/2; neig=math.atan2(unten.y-oben.y,oben.z-unten.z)
-    else: C=Vector((.34,-.08,.80)) if id=='Keil' else Vector((.34,-.30,.70)); R=.165; neig=math.radians(20)
+    else: C=Vector((.34,-.08,.75)) if id=='Keil' else Vector((.34,-.30,.70)); R=.165; neig=math.radians(20)
     neig=min(max(abs(neig),math.radians(8)),math.radians(30))
     if art=='renn': R=min(R,.150)
     if art in('proto','formel'): R=min(R,.135)
@@ -197,9 +197,17 @@ def innenraum(id):
                 else: t=1 if p.z>zb+.25 else 2
                 cls[f]=t
         for f,t in cls.items(): f.material_index=t
-        bmesh.ops.delete(b,geom=weg,context='FACES'); me=bpy.data.meshes.new('schale'); b.to_mesh(me); b.free()
+        bmesh.ops.delete(b,geom=weg,context='FACES')
+        if id=='Keil':        # das Original hat statt Kabine nur einen flachen Deckel: aufschneiden, Wanne und Sitze einsetzen
+            for co,no in (((0,-.26,0),(0,1,0)),((0,.92,0),(0,1,0)),((.62,0,0),(1,0,0)),((-.62,0,0),(1,0,0))): bmesh.ops.bisect_plane(b,geom=b.verts[:]+b.edges[:]+b.faces[:],plane_co=co,plane_no=no)
+            bmesh.ops.delete(b,geom=[f for f in b.faces if -.26<f.calc_center_median().y<.92 and abs(f.calc_center_median().x)<.62 and f.calc_center_median().z<.95],context='FACES')
+            for lo,hi,m in (((-.64,-.30,.20),(.64,.95,.23),'I_Teppich_schwarz'),((-.66,-.28,.20),(-.62,.93,.74),'I_Leder_schwarz'),((.62,-.28,.20),(.66,.93,.74),'I_Leder_schwarz'),((-.64,-.30,.42),(.64,-.25,.725),'I_Leder_schwarz'),((-.64,-.31,.655),(.64,-.243,.675),'I_Glanz_holz'),((-.64,.92,.20),(.64,.95,.80),'I_Teppich_schwarz'),((-.09,-.28,.20),(.09,.90,.40),'I_Leder_schwarz')): o.append(box('wa',lo,hi,m,.012))
+            for x in (.34,-.34): o+=sitz(x,.62,.30,.58,'klassik','braun')
+            o.append(tube('sh',[(0,.02,.40),(0,.0,.54)],.006,'I_Metall_chrom',10)); o.append(zyl(.022,.034,'I_Glanz_holz',20,.5,(0,-.02,.555)))
+        bmesh.ops.remove_doubles(b,verts=b.verts,dist=.0005); me=bpy.data.meshes.new('schale'); b.to_mesh(me); b.free()
+        if me.attributes.get('custom_normal'): me.attributes.remove(me.attributes['custom_normal'])     # alte Normalen passen nach dem Umbau nicht mehr
         for n in ms: me.materials.append(mat(n))
-        me.polygons.foreach_set('use_smooth',[True]*len(me.polygons)); sch=link(bpy.data.objects.new('schale',me)); sch.data.set_sharp_from_angle(angle=math.radians(38)); o.append(sch); P=[v.co.copy() for v in me.vertices]; F=[tuple(p.vertices) for p in me.polygons]
+        me.polygons.foreach_set('use_smooth',[p.material_index!=5 for p in me.polygons]); sch=link(bpy.data.objects.new('schale',me)); sch.data.set_sharp_from_angle(angle=math.radians(38)); o.append(sch); P=[v.co.copy() for v in me.vertices]; F=[tuple(p.vertices) for p in me.polygons]
     else:
         for q in al:
             if q.name.startswith(('STEER','WHEEL','TEIL')): continue
@@ -238,6 +246,8 @@ def innenraum(id):
             for nm,r,x,z in (('DREH',.050,.030,0),('TACHO',.030,-.062,.018)): a,b_=instrument(nm,r,x,z); g+=a; kn+=b_
         else:
             q=.010 if art=='renn' else .004; g.append(box('dr',(-w/2+.004,.0,-hh/2+.002),(w/2-.004,q,hh/2-.002),'I_Kunststoff_schwarz',.004)); f=flaeche('DISPLAY_TAFEL',w-.022,hh-.020,'A_DISPLAY'); f.location=(0,q+.0006,0); kn.append(f)
+        if art!='modern' and anz=='rund':       # Uhren sitzen auf der Blende, nicht dahinter
+            for q in kn: q.location.y+=.005 if art=='klassik' else .0075
         M=Matrix.Translation((C.x,y,zc))@Matrix.Rotation(math.radians(14),4,'X'); g=[q for q in g if q]; setz(g,M); o+=g
         for q in kn: q.matrix_world=M@Matrix.Translation(q.location); knoten.append(q)
     # Sitze

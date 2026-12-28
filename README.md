@@ -53,3 +53,11 @@ Gebäude und Bepflanzung sind vereinfacht und nicht nachgebaut. Das Spiel hat ke
 | Bäume und Büsche | [Low Poly Forest Tree Pack](https://sketchfab.com/3d-models/low-poly-forest-tree-pack-5ff5a51e74324845a4e4905f182dfb2b) von 99.Miles, verändert (zerlegt, umbenannt, umgefärbt) | CC-BY 4.0 |
 | Steine | [Lowpoly Rocks - Free Download](https://sketchfab.com/3d-models/lowpoly-rocks-free-download-c5da5675001f4bec9ecfbc8343453417) von Loïc Norgeot, verändert (vereinfacht) | CC-BY 4.0 |
 | Straße, Wiese, Waldboden, Kies, Fels, Beton, Gras, Wolken | selbst erzeugt (`Assets/GT/Editor/NaturBuild.cs`, Shader) | – |
+
+## Innenräume
+
+| Teil | Quelle | Lizenz |
+|---|---|---|
+| Lenkräder, Sitze, Instrumente, Schalter, Displays | eigene Modelle (`Tools/blender/innen.py`); Schalen der Kabinen aus den oben genannten Automodellen | wie das jeweilige Auto |
+| Leder, Alcantara, Carbon, Metall, Kunststoff, Teppich, Gurt | selbst erzeugt (`Tools/blender/innen_texturen.py`) | – |
+| Zeichen der Displays (`Zeichen.png`) | Schrift [Inter](https://rsms.me/inter/), The Inter Project Authors | SIL Open Font License 1.1 |

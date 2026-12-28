@@ -289,6 +289,12 @@ namespace GT.EditorTools
                 Debug.Log($"[Auto] {d.id}: Lenkrad bei {pivot}, Achse {axis}");
             }
 
+            // neuer Innenraum (CockpitBau): Lage der Quelle im fertigen Auto merken; ohne eigenes Lenkrad sitzt das Auge hinter dem neuen
+            model.innenOrt = -origin; model.innenDreh = holder.transform.rotation; model.innenMass = scale;
+            var innen = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/GT/CarModels/Innen/{d.id}_Innen.glb");
+            if (innen && sw.Count == 0) foreach (var tr in innen.GetComponentsInChildren<Transform>())
+                if (tr.name == "LENK") { var lp = model.innenOrt + model.innenDreh * (tr.position * scale); model.eye = lp + new Vector3(0, 0.2f + d.eyeUp, -0.55f); model.eye.y = Mathf.Min(model.eye.y, bb.max.y - 0.2f); }
+
             SeatHeight(d, model, root.transform.Find("Karosserie").GetComponent<MeshFilter>().sharedMesh);
 
             // ---- Lackierungen ----

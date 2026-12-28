@@ -51,7 +51,7 @@ namespace GT.EditorTools
             Mat("StandardTex", "Standard");
             Mat("StandardEmission", "Standard", "_EMISSION");
             Mat("StandardNormal", "Standard", "_NORMALMAP");
-            Mat("Lack", "GT/Lack");
+            Mat("Lack", "GT/Lack"); Mat("Anzeige", "GT/Anzeige"); Mat("Unsichtbar", "GT/Unsichtbar");
             foreach (var n in new[] { "Boden", "Strasse", "Bau", "Pflanze", "Halm", "Himmel", "Kontakt", "Schein", "Ruecklicht" }) Mat(n, "GT/" + n);
             Mat("Wolken", "Hidden/GT/Wolken"); Mat("Strahlen", "Hidden/GT/Strahlen"); Mat("Nachbild", "Hidden/GT/Nachbild");
             AssetDatabase.DeleteAsset(dir + "/Terrain.mat");
@@ -73,7 +73,7 @@ namespace GT.EditorTools
             MakeScene();
             ShaderRefs();
             NaturBuild.Run();
-            CarModels.RunAll();
+            CarModels.RunAll(); CockpitBau.Run();
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.companyName = "Ballistik Studios";
             PlayerSettings.productName = "GT Rennen Mobile";
@@ -85,7 +85,7 @@ namespace GT.EditorTools
             MakeScene();
             ShaderRefs();
             NaturBuild.Run();
-            CarModels.RunAll();
+            CarModels.RunAll(); CockpitBau.Run();
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.companyName = "Ballistik Studios";
             PlayerSettings.productName = "GT Rennen";

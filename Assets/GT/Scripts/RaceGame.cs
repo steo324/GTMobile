@@ -175,7 +175,7 @@ namespace GT
                 if (selfTest) { var rn = r; r.ai.OnReset = a => L($"      Reset {rn.name}: {a.lastReason}"); }
                 if (isMe)
                 {
-                    me = r; audioCar = au;
+                    me = r; audioCar = au; Cockpit.An(r.car, id, r.car.GetComponentInChildren<CarModel>());
                     r.ai.basePace = 0.97f * mySpec.ai;
                 }
                 else
@@ -505,7 +505,9 @@ namespace GT
             var car = me.car;
             if (!menuOpen && !selfTest) Controls(W, H);
             // Tacho (unten Mitte, zwischen den Touch-Feldern)
-            float x = W / 2 - 150, y = H - 190;
+            float x = W / 2 - 150, y = H - 190; bool instr = InstrumenteSichtbar; CockpitDaten();
+            if (!instr)
+            {
             Fill(new Rect(x - 15, y - 15, 335, 185), new Color(0, 0, 0, 0.35f));
             Shadow(new Rect(x, y, 300, 70), $"{car.speedKmh:0} km/h", mid);
             string g = car.gear < 0 ? "R" : car.gear == 0 ? "N" : car.gear.ToString();
@@ -515,8 +517,9 @@ namespace GT
             Shadow(new Rect(x, y + 92, 300, 30), (car.automatic ? "Automatik" : "Sequenziell") + $"   {car.rpm:0} U/min", small);
             Lamp(new Rect(x, y + 126, 80, 28), "ABS", car.abs > 0, car.absActive);
             Lamp(new Rect(x + 90, y + 126, 80, 28), car.tc > 0 ? $"TC {car.tc}" : "TC", car.tc > 0, car.tcActive);
-            if (brakeHelp > 0) Lamp(new Rect(x + 180, y + 126, 110, 28), "BREMSH.", true, brakeHelpActive);
-            if (car.slipstream > 0.3f) Shadow(new Rect(W / 2 - 200, H - 290, 400, 34), "WINDSCHATTEN", Stil(small, TextAnchor.MiddleCenter, 0, FontStyle.Bold));
+            }
+            if (brakeHelp > 0 && (!instr || brakeHelpActive)) Lamp(instr ? new Rect(W / 2 - 55, 226, 110, 28) : new Rect(x + 180, y + 126, 110, 28), "BREMSH.", true, brakeHelpActive);
+            if (car.slipstream > 0.3f) Shadow(new Rect(W / 2 - 200, instr ? 188 : H - 290, 400, 34), "WINDSCHATTEN", Stil(small, TextAnchor.MiddleCenter, 0, FontStyle.Bold));
 
             // Runde / Zeiten
             float now = Time.time;
@@ -602,7 +605,7 @@ namespace GT
             if (input.ctrl == RaceInput.Ctrl.Neigen)
             {
                 // Lenkanzeige ueber dem Tacho
-                var r = new Rect(W / 2 - 200, H - 240, 400, 16);
+                var r = new Rect(W / 2 - 200, InstrumenteSichtbar ? -99 : H - 240, 400, 16);   // im Cockpit zeigt es das Lenkrad
                 Fill(r, new Color(0, 0, 0, 0.45f));
                 Fill(new Rect(W / 2 - 1, r.y - 4, 2, r.height + 8), Color.white);
                 float s = Mathf.Clamp(input.Steer, -1, 1);
@@ -981,6 +984,7 @@ namespace GT
             if (part == "lack") yield return LackBilder(carId, r => fail |= !r);
             if (part == "ruckler") yield return RucklerTest(r => fail |= !r);
             if (part == "grafik") yield return GrafikTest(args, r => fail |= !r);
+            if (part == "cockpit") yield return CockpitTest(args, r => fail |= !r);
             if (part == "nacht") yield return NachtTest(args, r => fail |= !r);
             if (part == "netz") yield return NetTest(args, r => fail |= !r);
             if (part == "update") yield return UpdateTest(r => fail |= !r);
