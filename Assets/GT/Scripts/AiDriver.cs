@@ -253,7 +253,7 @@ namespace GT
         public bool rettung;          // nur das Auto des Spielers (Autopilot, Auslaufrunde) wird automatisch zurueckgesetzt
         public bool aus;              // ausgefallen: bleibt liegen
         Vector3 anker; float festTimer;
-        void Ausfall(string grund)
+        public void Ausfall(string grund)
         {
             lastReason = $"{grund} bei {idx * track.spacing:0} m, seitlich {quer:0.0} m";
             aus = true; active = false; if (geist) Geist(false);

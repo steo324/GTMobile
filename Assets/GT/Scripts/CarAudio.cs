@@ -42,7 +42,7 @@ namespace GT
         {
             if (!car) return;
             rpm = car.rpm; fire = car.cylinders * 0.5f;
-            load = Mathf.Lerp(load, car.throttleIn, Time.deltaTime * 10f);
+            load = Mathf.Lerp(load, car.kaputt ? 0 : car.throttleIn, Time.deltaTime * 10f);
             speed = car.rb.linearVelocity.magnitude;
             slip = Mathf.Lerp(slip, car.avgSlip, Time.deltaTime * 8f);
             var p = car.wheels[0].props;
@@ -62,7 +62,7 @@ namespace GT
             if (rate <= 0) return;
             float f = rpm / 60f * fire;    // Zuendungen pro Sekunde
             float l = load, sp = speed, sl = slip, sn = surfaceNoise;
-            float vol = volume;
+            float vol = volume, an = Mathf.Clamp01(rpm / 500f);     // Motor aus (Totalschaden): nur noch Rollen und Wind
             for (int i = 0; i < data.Length; i += channels)
             {
                 phase += f / rate;
@@ -75,7 +75,7 @@ namespace GT
                 float pulse = Mathf.Pow(Mathf.Max(0, Mathf.Sin(ph)), 6f) * (0.5f + l);
                 e += pulse;
                 float n = Rand();
-                e = (float)System.Math.Tanh(e * (0.9f + l * 1.6f)) * (0.35f + l * 0.4f) * (cut > 0 ? 0.55f : 1f);
+                e = (float)System.Math.Tanh(e * (0.9f + l * 1.6f)) * (0.35f + l * 0.4f) * (cut > 0 ? 0.55f : 1f) * an;
                 // Turbo / Ansaugen
                 lp1 += (n - lp1) * 0.15f;
                 float intake = lp1 * l * 0.12f * Mathf.Clamp01(rpm / 8000f);

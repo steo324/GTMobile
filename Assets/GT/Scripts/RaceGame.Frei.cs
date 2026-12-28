@@ -29,7 +29,7 @@ namespace GT
                 r.car = CarSpawner.Build(id, liv, r.name, true); r.car.gameObject.AddComponent<AudioSource>(); var au = r.car.gameObject.AddComponent<CarAudio>(); au.car = r.car; au.spatial = true; r.car.gameObject.AddComponent<CarDust>().car = r.car;
                 r.car.automatic = true; r.car.steerAssist = false; r.car.abs = 1; r.car.tc = 2;
                 var a = r.ai = r.car.gameObject.AddComponent<AiDriver>(); a.car = r.car; r.car.fahrer = a; a.track = gegen ? spurHer : spurHin; a.profile = gegen ? her : hin; a.verkehr = a.gegenverkehr = true;
-                a.basePace = 0.8f + 0.3f * (float)verkehrRnd.NextDouble(); { var rn = r; a.OnAus = x => { rn.finishTime = -1; if (selfTest) L($"      Ausfall {rn.name}: {x.lastReason}"); }; }
+                a.basePace = 0.8f + 0.3f * (float)verkehrRnd.NextDouble(); { var rn = r; a.OnAus = x => { rn.finishTime = -1; if (selfTest) L($"      Ausfall {rn.name}: {x.lastReason}"); }; } SchadenAn(r);
                 racers.Add(r); AiDriver.AllCars.Add(r.car); feld.Dazu(r.car, false);
             }
         }

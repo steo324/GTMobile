@@ -179,8 +179,8 @@ namespace GT
             for (int i = 0; i < 4; i++) if (GUILayout.Toggle(CarDamage.Level == i, CarDamage.LevelNames[i], btn)) CarDamage.Level = i;
             GUILayout.EndHorizontal();
             GUILayout.Label(new[] { "Autos bleiben immer heil.", "Beulen und Kratzer, das Auto fährt aber wie neu.",
-                "Beulen, Kratzer und etwas Einfluss: weniger Leistung und Abtrieb, Lenkung zieht leicht.",
-                "Voller Einfluss: Leistung bricht ein, verbogene Räder ziehen stark zur Seite." }[CarDamage.Level] + " RESET repariert das Auto.", small);
+                "Teile, Scheiben und Räder brechen ab. Schwere Unfälle sind ein Totalschaden: Das Auto fährt nicht mehr, bis du RESET drückst.",
+                "Wie Normal, aber das Auto hält weniger aus, und ein Totalschaden beendet dein Rennen." }[CarDamage.Level] + (CarDamage.Level == 0 ? "" : " RESET repariert das Auto."), small);
             if (oldDmg > CarDamage.Level && CarDamage.Level < 2) foreach (var r in racers) if (r.car && r.car.damage) r.car.damage.Repair();
             SaveSimcade();
         }

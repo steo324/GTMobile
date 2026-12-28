@@ -16,7 +16,7 @@ namespace GT
     public class NetSession : IDisposable
     {
         public const int Port = 47777, MaxHumans = 8, MaxCars = 10;
-        const byte Proto = 7;       // 2: neue Autos und Sponsoren-Lackierungen (0.15), 3: Tageszeit (0.16), 4: neue Strecken (0.18), 5: Langstrecken-Autos (0.19), 6: Ausfaelle der KI (0.21), 7: Porsche 963 (0.22)
+        const byte Proto = 8;       // 2: neue Autos und Sponsoren-Lackierungen (0.15), 3: Tageszeit (0.16), 4: neue Strecken (0.18), 5: Langstrecken-Autos (0.19), 6: Ausfaelle der KI (0.21), 7: Porsche 963 (0.22), 8: Totalschaden, Raeder und Zonen (0.23)
         const uint Magic = 0x4D544721;
         enum Msg : byte { Search = 1, Offer, Client, Host, Deny, State, Leave }
         public enum Phase : byte { Lobby, Loading, Race }
@@ -31,7 +31,7 @@ namespace GT
         {
             public byte id; public ushort tick; public Vector3 pos, vel, ang; public Quaternion rot = Quaternion.identity;
             public float steer, throttle, brake, rpm; public sbyte gear; public ushort idx; public short lap; public bool finished;
-            public float finishTime, best, last; public ushort lost; public byte repairs, hitCount; public Hit[] hits = new Hit[3];
+            public float finishTime, best, last; public uint lost; public byte repairs, hitCount; public Hit[] hits = new Hit[3];
             public float recv;       // Empfangszeit
         }
         public class Offer { public IPEndPoint ep; public string name; public int players, track; public bool racing, wrongVersion; public float seen; }
@@ -193,7 +193,7 @@ namespace GT
             q.Normalize(); c.rot = new Quaternion(q.x, q.y, q.z, q.w);
             c.steer = r.ReadSByte() / 3f; c.throttle = r.ReadByte() / 255f; c.brake = r.ReadByte() / 255f;
             c.rpm = r.ReadUInt16(); c.gear = r.ReadSByte(); c.idx = r.ReadUInt16(); c.lap = r.ReadInt16(); c.finished = r.ReadBoolean();
-            c.finishTime = F(r, 36000); c.best = F(r, 36000); c.last = F(r, 36000); c.lost = r.ReadUInt16(); c.repairs = r.ReadByte(); c.hitCount = r.ReadByte();
+            c.finishTime = F(r, 36000); c.best = F(r, 36000); c.last = F(r, 36000); c.lost = r.ReadUInt32(); c.repairs = r.ReadByte(); c.hitCount = r.ReadByte();
             for (int k = 0; k < 3; k++)
             {
                 var h = new Hit { p = V(r, 6) }; for (int i = 0; i < 3; i++) h.n[i] = r.ReadSByte() / 127f;

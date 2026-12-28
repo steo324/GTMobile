@@ -6,7 +6,7 @@ namespace GT
     public class CrashFx : MonoBehaviour
     {
         static CrashFx inst;
-        ParticleSystem sparks, chips, smoke;
+        ParticleSystem sparks, chips, smoke, feuer; AudioClip glas;
         AudioSource[] shots = new AudioSource[4]; int next;
         AudioSource scrape; float scrapeVol;
         AudioClip crash, bump;
@@ -39,6 +39,7 @@ namespace GT
             sparks = Sys("Funken", 1f, true, 500);
             chips = Sys("Splitter", 1f, false, 200);
             smoke = Sys("Qualm", -0.05f, false, 300);
+            feuer = Sys("Feuer", -0.1f, false, 120); glas = GlasClip();
             var size = smoke.sizeOverLifetime; size.enabled = true; size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 0.5f, 1, 3f));
             crash = Noise("Aufprall", 0.9f, true); bump = Noise("Rempler", 0.28f, false);
             for (int i = 0; i < shots.Length; i++) shots[i] = Src();
@@ -90,7 +91,7 @@ namespace GT
         /// <summary>Alles anlegen und je Art ein unsichtbares Teilchen zeichnen, damit die Shader schon beim Laden fertig werden.</summary>
         public static void Warm(Vector3 p)
         {
-            foreach (var s in new[] { I.sparks, I.chips, I.smoke }) s.Emit(new ParticleSystem.EmitParams { position = p + Vector3.up, startColor = new Color(1, 1, 1, 0.004f), startSize = 0.02f, startLifetime = 1f }, 1);
+            foreach (var s in new[] { I.sparks, I.chips, I.smoke, I.feuer }) s.Emit(new ParticleSystem.EmitParams { position = p + Vector3.up, startColor = new Color(1, 1, 1, 0.004f), startSize = 0.02f, startLifetime = 1f }, 1);
         }
 
         static float Vol => PlayerPrefs.GetFloat("audio.vol", 0.6f);
@@ -130,8 +131,39 @@ namespace GT
             }
         }
 
-        public static void Smoke(Vector3 p, Vector3 v)
+        /// <summary>Scheibe zerspringt: glitzernde Kruemel ueber die ganze Flaeche.</summary>
+        public static void Scherben(Transform auto, Bounds b, Vector3 aus, Vector3 v, bool nah)
         {
+            var x = I; int n = nah ? 60 : 28;
+            for (int i = 0; i < n; i++)
+            {
+                var p = auto.TransformPoint(new Vector3(Random.Range(b.min.x, b.max.x), Random.Range(b.min.y, b.max.y), Random.Range(b.min.z, b.max.z)));
+                x.chips.Emit(new ParticleSystem.EmitParams { position = p, velocity = v * 0.75f + aus * Random.Range(0.3f, 3f) + Random.insideUnitSphere * 1.6f + Vector3.up * Random.Range(0f, 1.8f),
+                    startColor = Color.Lerp(new Color(0.62f, 0.82f, 0.85f, 0.75f), new Color(1, 1, 1, 0.95f), Random.value), startSize = Random.Range(0.015f, 0.055f), startLifetime = Random.Range(0.7f, 1.6f), rotation = Random.Range(0, 360f) }, 1);
+            }
+            var a = x.shots[x.next++ % x.shots.Length]; a.transform.position = auto.TransformPoint(b.center); a.pitch = Random.Range(0.9f, 1.2f); a.PlayOneShot(x.glas, Vol * 0.8f);
+        }
+
+        /// <summary>Feuer: heller Kern, der im Aufsteigen rot wird.</summary>
+        public static void Flamme(Vector3 p, Vector3 v)
+        {
+            I.feuer.Emit(new ParticleSystem.EmitParams { position = p + Random.insideUnitSphere * 0.15f, velocity = v * 0.6f + Vector3.up * Random.Range(1f, 2.4f) + Random.insideUnitSphere * 0.4f,
+                startColor = Color.Lerp(new Color(1f, 0.45f, 0.08f, 0.85f), new Color(1f, 0.78f, 0.25f, 0.9f), Random.value), startSize = Random.Range(0.25f, 0.6f), startLifetime = Random.Range(0.3f, 0.65f) }, 1);
+        }
+
+        static AudioClip GlasClip()
+        {
+            const int sr = 22050; var d = new float[(int)(sr * 0.8f)]; var r = new System.Random(21);
+            void Klirr(float t0, float f, float a, float k) { for (int i = (int)(t0 * sr); i < d.Length; i++) { float t = i / (float)sr - t0; d[i] += Mathf.Sin(t * f * 6.2832f) * a * Mathf.Exp(-t * k); } }
+            for (int i = 0; i < 1500; i++) d[i] += ((float)r.NextDouble() * 2 - 1) * 0.8f * Mathf.Exp(-i / 330f);
+            for (int i = 0; i < 46; i++) { float t = (float)(r.NextDouble() * r.NextDouble()) * 0.55f; Klirr(t, 2300 + (float)r.NextDouble() * 5200, 0.22f * (1 - t), 26 + (float)r.NextDouble() * 50); }
+            float mx = 0.01f; foreach (float f in d) mx = Mathf.Max(mx, Mathf.Abs(f)); for (int i = 0; i < d.Length; i++) d[i] *= 0.9f / mx;
+            var c = AudioClip.Create("Glas", d.Length, 1, sr, false); c.SetData(d, 0); return c;
+        }
+
+        public static void Smoke(Vector3 p, Vector3 v, bool dunkel = false)
+        {
+            if (dunkel) { I.smoke.Emit(new ParticleSystem.EmitParams { position = p, velocity = v * 0.4f + Vector3.up * 1.7f + Random.insideUnitSphere * 0.4f, startColor = new Color(0.09f, 0.09f, 0.1f, 0.42f), startSize = Random.Range(0.6f, 1.1f), startLifetime = Random.Range(1.4f, 2.8f) }, 1); return; }
             I.smoke.Emit(new ParticleSystem.EmitParams { position = p + Random.insideUnitSphere * 0.2f, velocity = v * 0.4f + Vector3.up * 1.2f + Random.insideUnitSphere * 0.3f,
                 startColor = new Color(0.75f, 0.75f, 0.77f, 0.28f), startSize = Random.Range(0.5f, 0.9f), startLifetime = Random.Range(1f, 2f) }, 1);
         }

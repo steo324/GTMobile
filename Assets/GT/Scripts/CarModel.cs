@@ -33,6 +33,27 @@ namespace GT
         [System.Serializable] public class Piece { public string name; public Transform t; public Bounds b; }
         public Piece[] pieces = new Piece[0];
 
+        /// <summary>Stueck der geschlossenen Karosserie, das abreissen oder zersplittern kann: Dreiecke (Startindex + Untermesh * 2^22) im Netz "Karosserie". "+Haube" verschwindet zusammen mit dem Teil "Haube".</summary>
+        [System.Serializable] public class Zone { public string name; public Bounds b; public int[] tris; }
+        public Zone[] zonen = new Zone[0]; public const int Bit = 22;
+        public MeshRenderer rohbau; public bool motorDa, motorVorn;      // Motor, Radhaeuser, Tuerrahmen (Editor/TeileBau.cs); sichtbar erst, wenn etwas fehlt
+
+        /// <summary>Rohbau zeigen; die Tuerrahmen nur dort, wo die Tuer fehlt.</summary>
+        public void ZeigeRohbau(bool links, bool rechts)
+        {
+            if (!rohbau) return;
+            rohbau.enabled = true; var m = rohbau.sharedMaterials; if (m.Length < 3) return;
+            var weg = Resources.Load<Material>("ShaderRefs/Unsichtbar"); m[1] = links ? m[0] : weg; m[2] = rechts ? m[0] : weg; rohbau.sharedMaterials = m;
+        }
+
+        /// <summary>Netz ohne die markierten Dreiecke (weg[Untermesh][Dreieck]).</summary>
+        public static void Ausschneiden(Mesh ziel, Mesh quelle, int s, System.Collections.BitArray weg)
+        {
+            var t = quelle.GetTriangles(s); var neu = new System.Collections.Generic.List<int>(t.Length);
+            for (int k = 0; k < t.Length; k += 3) if (!weg[k / 3]) { neu.Add(t[k]); neu.Add(t[k + 1]); neu.Add(t[k + 2]); }
+            ziel.SetTriangles(neu, s, false);
+        }
+
         public Transform steeringWheel;                   // dreht um steerAxis (lokal)
         public Vector3 steerAxis = Vector3.forward;
 

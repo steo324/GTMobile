@@ -43,7 +43,7 @@ namespace GT
             string dir = System.IO.Path.Combine(Application.dataPath, "..", "shots"); System.IO.Directory.CreateDirectory(dir);
             if (!studio) BuildStudio();
             const int W = 480, H = 330, S = 5; var rt = new RenderTexture(W, H, 24) { antiAliasing = 4 }; bool ok = true;
-            for (int seite = 0; seite < 2; seite++)
+            for (int seite = 0; seite < 3; seite++)       // 2: von der Seite ohne Tueren, Kotfluegel und Scheiben
                 for (int teil = 0; teil < 2; teil++)
                 {
                     int n = (CarSpecs.All.Length + 1) / 2, von = teil * n, bis = Mathf.Min(CarSpecs.All.Length, von + n), ze = (n + S - 1) / S;
@@ -52,13 +52,19 @@ namespace GT
                     {
                         ShowInStudio(CarSpecs.All[i].id, 0); RenderStudio(rt, 35f);
                         var m = studioCar.GetComponentInChildren<CarModel>();
-                        foreach (var p in m.pieces) if (p.name.StartsWith("Haube") || p.name.StartsWith("Klappe") || p.name.StartsWith("Motor")) p.t.gameObject.SetActive(false);
-                        float vz = seite == 0 ? 1 : -1; var c = studioCam.transform; var o = m.transform;
+                        foreach (var p in m.pieces) if (p.name.StartsWith("Haube") || p.name.StartsWith("Klappe") || seite == 2 && p.name.StartsWith("Tuer")) p.t.gameObject.SetActive(false);
+                        var kf = m.transform.Find("Karosserie").GetComponent<MeshFilter>(); var orig = kf.sharedMesh; var netz = Instantiate(orig); var weg = new BitArray[orig.subMeshCount]; for (int s = 0; s < weg.Length; s++) weg[s] = new BitArray((int)orig.GetIndexCount(s) / 3);
+                        foreach (var z in m.zonen) if (seite == 2 || z.name[0] == '+' || z.name.StartsWith("Haube") || z.name.StartsWith("Motor")) foreach (int e in z.tris) weg[e >> CarModel.Bit][(e & ((1 << CarModel.Bit) - 1)) / 3] = true;
+                        for (int s = 0; s < weg.Length; s++) CarModel.Ausschneiden(netz, orig, s, weg[s]); kf.sharedMesh = netz; m.ZeigeRohbau(seite == 2, seite == 2);
+                        if (seite == 0 && !m.motorDa && CarSpecs.All[i].id != "Maunz") { ok = false; L($"  {CarSpecs.All[i].id}: kein Motor"); }
+                        if (seite == 0) L($"  {CarSpecs.All[i].id,-11} {m.pieces.Length + System.Array.FindAll(m.zonen, z => z.name[0] != '+').Length + 4} Teile (mit Raedern): {string.Join(" ", System.Array.ConvertAll(m.zonen, z => z.name))}");
+                        float vz = seite == 1 ? -1 : 1; var c = studioCam.transform; var o = m.transform;
                         c.position = o.TransformPoint(new Vector3(1.6f, 2.9f, vz * (m.body.extents.z + 2.2f))); c.LookAt(o.TransformPoint(new Vector3(0, 0.45f, vz * 1.05f)));
+                        if (seite == 2) { c.position = o.TransformPoint(new Vector3(4.6f, 1.7f, 2.4f)); c.LookAt(o.TransformPoint(new Vector3(0, 0.5f, 0.1f))); }
                         float fov = studioCam.fieldOfView; studioCam.fieldOfView = 34; studio.SetActive(true); studioCam.Render(); studio.SetActive(false); studioCam.fieldOfView = fov;
                         RenderTexture.active = rt; int k = i - von; t.ReadPixels(new Rect(0, 0, W, H), W * (k % S), H * (ze - 1 - k / S)); RenderTexture.active = null;
                     }
-                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, $"motor_{(seite == 0 ? "v" : "h")}{teil}.png"), t.EncodeToPNG()); Destroy(t); yield return null;
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, $"motor_{"vhs"[seite]}{teil}.png"), t.EncodeToPNG()); Destroy(t); yield return null;
                 }
             studioCam.targetTexture = null; rt.Release(); if (studioCar) DestroyImmediate(studioCar); studioKey = "";
             done(ok);

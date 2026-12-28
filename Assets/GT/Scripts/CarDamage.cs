@@ -176,8 +176,8 @@ namespace GT
             if (dv > 1f && !remote)                       // fremde Autos melden ihre Treffer selbst
             {
                 Impact(lp, ln, dv, !c.rigidbody);
-                slipAcc += slip.magnitude * 0.12f * Mathf.Clamp01(dv / 3f) * 1.5f;   // ein Anprall mit Fahrt reisst sofort lange Striche
             }
+            if (dv > 0.25f && !remote) slipAcc += slip.magnitude * 0.18f * Mathf.Clamp01(dv / 1.8f);   // ein Anprall mit Fahrt reisst sofort lange Striche, auch ein leichter
             float sp = slip.magnitude;
             if (sp > 1.5f && dv > 0.002f && Bereit())
             {
@@ -203,7 +203,7 @@ namespace GT
             lattice.Hit(lp, ln, (dv - 1f) * 0.028f * (Level == 3 ? 1.25f : 1f), wide ? 6f : 0.45f);
             if (!remote)
             {
-                Wear(lp, ln, dv);
+                Wear(lp, ln, dv); Mechanik(lp, ln, dv, wide);
                 hitCount++;
                 lastHits[2] = lastHits[1]; lastHits[1] = lastHits[0]; lastHits[0] = new NetSession.Hit { p = lp, n = ln, dv = dv, wide = wide };
             }
@@ -211,7 +211,8 @@ namespace GT
             CrashFx.Hit(this, transform.TransformPoint(lp), transform.TransformDirection(ln), dv, model.paintMaterial == null ? Color.gray : PaintColor);
         }
 
-        public ushort LostMask { get { int m = 0; foreach (var l in loose) if (l.off) m |= 1 << System.Array.IndexOf(model.pieces, l.d); return (ushort)m; } }
+        /// <summary>Was fehlt: Bit 0-11 Teile, 12-25 Zonen, 26-29 Raeder, 30 Totalschaden.</summary>
+        public uint LostMask { get { uint m = kaputt ? 1u << 30 : 0; foreach (var l in loose) if (l.off && l.bit < 26) m |= 1u << l.bit; for (int i = 0; i < 4; i++) if (car.wheels[i].ab) m |= 1u << 26 + i; return m; } }
 
         bool synced;
         /// <summary>Schaden eines fremden Autos aus den Netzdaten uebernehmen.</summary>
@@ -226,7 +227,9 @@ namespace GT
             if (s.lost != 0)
             {
                 Prepare();
-                foreach (var l in loose) if (!l.off && l.breakAt < 0 && (s.lost >> System.Array.IndexOf(model.pieces, l.d) & 1) == 1) l.breakAt = Time.time + 0.05f;
+                foreach (var l in loose) if (!l.off && l.breakAt < 0 && l.bit < 26 && (s.lost >> l.bit & 1) == 1) l.breakAt = Time.time + 0.05f;
+                for (int i = 0; i < 4; i++) if ((s.lost >> 26 + i & 1) == 1) RadAbreissen(i);
+                if ((s.lost >> 30 & 1) == 1) Totalschaden("");
             }
         }
 
@@ -333,7 +336,7 @@ namespace GT
         void FixedUpdate() { if (lattice == null) return; long t = System.Diagnostics.Stopwatch.GetTimestamp(); Schritt(); Zeiten.schaden += System.Diagnostics.Stopwatch.GetTimestamp() - t; }
         void Schritt()
         {
-            PartsFixed();
+            PartsFixed(); MechanikSchritt();
             double t0 = Time.realtimeSinceStartupAsDouble;
             bool was = lattice.awake > 0;
             if (lattice.Step(Time.fixedDeltaTime))
@@ -390,7 +393,7 @@ namespace GT
         void LateUpdate()
         {
             if (lattice == null) return;
-            PartsLate();
+            PartsLate(); Brennen();
             if (hoch >= 0) Hochladen();
             else if (meshDirty && (Time.time - meshTime > (verts > 100000 ? (Application.isMobilePlatform ? 0.2f : 0.1f) : 0.03f) || meshTime > Time.time))
             {
@@ -405,7 +408,7 @@ namespace GT
                 msTex = System.Math.Max(msTex, (Time.realtimeSinceStartupAsDouble - t0) * 1000);
             }
             // Kuehlerqualm bei schwerem Frontschaden
-            if (front > 0.45f && Level > 0 && Time.timeScale > 0)
+            if (front > 0.45f && Level > 0 && !kaputt && Time.timeScale > 0)
             {
                 smokeAcc += Time.deltaTime * 14f * front;
                 while (smokeAcc > 1) { smokeAcc -= 1; CrashFx.Smoke(transform.TransformPoint(new Vector3(0, body.max.y * 0.6f, body.max.z - 0.7f)), car.rb.linearVelocity); }
@@ -466,13 +469,14 @@ namespace GT
         /// <summary>Alles wie neu.</summary>
         public void Repair()
         {
-            front = rear = left = right = top = total = maxHit = 0;
+            front = rear = left = right = top = total = maxHit = 0; seed = 7;
             repairs++; if (lichter) lichter.Heil();
             if (car)
             {
                 car.dmgPower = car.dmgAero = 1f;
                 foreach (var w in car.wheels) { w.offset = Vector3.zero; w.camber = w.toe = 0; }
             }
+            MechanikReparieren();
             if (lattice == null) return;
             lattice.Repair();
             PartsRepair();
@@ -496,6 +500,7 @@ namespace GT
         void OnDestroy()
         {
             skinJob.Complete(); if (dispKopie.IsCreated) dispKopie.Dispose();
+            foreach (var g in radTeil) if (g) Destroy(g);
             foreach (var l in loose) { if (l.debris) Destroy(l.debris); if (l.reserve) Destroy(l.reserve); }
             foreach (var pn in panels) { pn.p.Dispose(); pn.n.Dispose(); pn.op.Dispose(); pn.on.Dispose(); pn.rest.Dispose(); Destroy(pn.mesh); }
             panels.Clear();

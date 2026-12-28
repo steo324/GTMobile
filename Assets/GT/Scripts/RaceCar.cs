@@ -26,11 +26,13 @@ namespace GT
             public float roughPhase;
             public float toe, camber;      // verbogenes Fahrwerk (Grad)
             public Vector3 offset;         // verschobenes Rad (nur Optik)
+            public bool ab;                // abgerissen: traegt, lenkt und treibt nicht mehr
         }
 
         // Unfallschaden (setzt CarDamage)
         public CarDamage damage;
         [HideInInspector] public float dmgPower = 1f, dmgAero = 1f;
+        [HideInInspector] public bool kaputt;        // Totalschaden: Motor aus, nur noch rollen und bremsen
 
         // --- Abmessungen / Fahrwerk ---
         public float mass = 1300f;
@@ -266,9 +268,10 @@ namespace GT
 
             float throttle = inputLocked ? 0 : throttleIn;
             float brake = inputLocked ? 1 : brakeIn;
+            if (kaputt) { throttle = 0; if (gear < 0) gear = 1; brake = Mathf.Max(brake, 0.06f); }
 
             // ---- Automatik / Rueckwaerts ----
-            if (automatic && !inputLocked)
+            if (automatic && !inputLocked && !kaputt)
             {
                 if (gear > 0 && Mathf.Abs(vLong) < 1.0f && brake > 0.3f && throttle < 0.05f) { revTimer += dt; if (revTimer > 0.35f) { gear = -1; revTimer = 0; } }
                 else if (gear < 0 && Mathf.Abs(vLong) < 1.0f && throttle > 0.3f && brake < 0.05f) { gear = 1; }
@@ -320,7 +323,8 @@ namespace GT
             float clutchEngage = (1f - clutchIn) * (shiftCut ? 0f : 1f);
             float wheelRpm = Mathf.Abs(DrivenOmega() * ratio) * 9.549f;
             float engineTorqueOut = 0;
-            if (gear == 0 || clutchEngage < 0.05f)
+            if (kaputt) rpm = Mathf.MoveTowards(rpm, 0, 4500f * dt);
+            else if (gear == 0 || clutchEngage < 0.05f)
             {
                 float target = idleRpm + throttle * (limiterRpm - idleRpm);
                 rpm = Mathf.MoveTowards(rpm, target, (target > rpm ? 9000f : 5000f) * dt);
@@ -403,7 +407,7 @@ namespace GT
             Vector3 origin = Welt(w.mount);
             float max = suspLength + wheelRadius;
             w.prevCompression = w.compression;
-            if (Physics.Raycast(origin, -up, out RaycastHit hit, max + 0.1f, RaycastMask, QueryTriggerInteraction.Ignore))
+            if (!w.ab && Physics.Raycast(origin, -up, out RaycastHit hit, max + 0.1f, RaycastMask, QueryTriggerInteraction.Ignore))
             {
                 w.surface = Surfaces.Of(hit.collider);
                 w.props = Surfaces.Get(w.surface);

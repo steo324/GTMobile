@@ -307,6 +307,7 @@ namespace GT.EditorTools
                       $"{counted} Teile an Raedern/Lenkrad, Karosserie {bb.size.x:0.00} x {bb.size.y:0.00} x {bb.size.z:0.00}");
 
             FernBau.Baue(root, model, meshDir, d.id);
+            TeileBau.Baue(root, model, meshDir, d.id);
             PrefabUtility.SaveAsPrefabAsset(root, $"{OutDir}/{d.id}.prefab");
             Object.DestroyImmediate(root);
             Object.DestroyImmediate(holder);

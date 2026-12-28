@@ -27,6 +27,7 @@ namespace GT
             public int idx, lap;
             public float lapStart, lastLap = -1, bestLap = -1;
             public bool finished, lapInvalid;
+            public int liegt;                                    // Sekunden, die das Wrack schon auf der Strecke liegt
             public float finishTime; public int zielRunden;      // finishTime -1 = ausgefallen (geht so auch uebers Netz)
             public bool Aus => !finished && finishTime < 0;
             public int pos, klassePos; public string klasse; public bool verkehr;
@@ -174,6 +175,7 @@ namespace GT
                 r.ai = r.car.gameObject.AddComponent<AiDriver>();
                 r.ai.car = r.car; r.car.fahrer = r.ai; r.ai.track = track; r.ai.profile = r.remote || isMe ? null : Profile(id);
                 r.ai.rettung = isMe; { var rn = r; r.ai.OnAus = a => { rn.finishTime = -1; if (selfTest) L($"      Ausfall {rn.name}: {a.lastReason}"); }; }
+                SchadenAn(r);
                 if (selfTest) { var rn = r; r.ai.OnReset = a => L($"      Reset {rn.name}: {a.lastReason}"); }
                 if (isMe)
                 {
@@ -294,7 +296,7 @@ namespace GT
             bool camPage = menuOpen && page == Page.Kamera;
             input.lookBlock = camPage ? camArea : Rect.zero;
             if (!menuOpen || camPage) cam.Look(input.Look, input.Zoom, input.Looking, Time.unscaledDeltaTime);
-            UpdateSlipstream();
+            UpdateSlipstream(); Bergen();
             UpdateLine();
             if (menuOpen && !selfTest && !netRace) return;
 
@@ -983,7 +985,9 @@ namespace GT
                 "Dicht hinter einem anderen Auto bist du im Windschatten schneller. Bremshilfe, automatisches Gas und das Fahrmodell \"Simulation\" findest du unter Optionen.\n\n" +
                 "Fahrtipps: Die Tafeln 3-2-1 stehen 150/100/50 m vor der Kurve. Gerade anbremsen, sanft einlenken, " +
                 "erst am Scheitel wieder Gas. Mit viel Tempo drückt der Abtrieb das Auto auf die Straße.\n\n" +
-                "Schaden: Unfälle verbeulen das Blech und zerkratzen den Lack; bei harten Treffern hängen Stoßstangen, Hauben, Spiegel und Flügel lose oder reißen ab. Je nach Einstellung (Optionen) fährt das Auto danach schlechter. RESET repariert es.\n\n" +
+                "Schaden: Unfälle verbeulen das Blech und zerkratzen den Lack; bei harten Treffern reißen Stoßstangen, Hauben, Türen, Kotflügel, Flügel und Räder ab, und Scheiben zersplittern. Darunter siehst du Motor und Rahmen. " +
+                "Fehlt ein Rad oder ist der Motor zerstört, ist es ein Totalschaden: Das Auto fährt nicht mehr. RESET bringt ein repariertes Auto; mit Schaden \"Hart\" ist das Rennen dann vorbei. Auch Gegner fallen so aus.\n\n" +
+                "Oval: Auf der Außenmauer steht ein Fangzaun, der Autos und Teile auf der Strecke hält.\n\n" +
                 "Updates: Gibt es eine neue Version, steht das oben im Hauptmenü. Das Spiel lädt und installiert sie selbst; Rekorde bleiben erhalten.\n\n" +
                 "Mehrspieler: Alle Handys ins selbe WLAN (oder in den Hotspot eines Handys). Einer tippt auf \"Rennen eröffnen\", die anderen auf \"Rennen suchen\". " +
                 "Alle brauchen dieselbe Spielversion. Im Mehrspieler gibt es keine Pause.\n\n" +
