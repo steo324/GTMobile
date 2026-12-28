@@ -203,7 +203,7 @@ namespace GT
             for (int g = 0; g < racers.Count; g++)
             {
                 var r = racers[g];
-                int gi = mode == 0 ? GridIndex(g) : track.Wrap(-150);
+                int gi = mode == 0 ? GridIndex(g) : track.Wrap(-Mathf.Min(150, track.N / 5));
                 AiDriver.Place(r.car, track, gi, mode == 0 ? GridLat(g) : track.lineOffset[gi]);
                 r.idx = gi; r.ai.idx = gi;
                 r.lap = 0; r.finished = false; r.lapInvalid = false; r.lastLap = r.bestLap = -1; r.split = r.bestSplit = null;
@@ -761,9 +761,7 @@ namespace GT
             if (GUILayout.Button("Mehrspieler im WLAN", btn)) OpenNet();
             CarBanner();
             GUILayout.Label("Strecke", label);
-            GUILayout.BeginHorizontal();
-            for (int i = 0; i < Tracks.All.Length; i++) if (GUILayout.Toggle(trackIdx == i, Tracks.All[i].name, btn)) trackIdx = i;
-            GUILayout.EndHorizontal();
+            int neu = StreckenWahl(trackIdx); if (neu != trackIdx) { trackIdx = neu; laps = Tracks.All[neu].runden; }
             GUILayout.Label(Tracks.All[trackIdx].info + (PlayerPrefs.GetFloat(BestKey, -1) > 0 ? $"   ·   Rekord {Fmt(PlayerPrefs.GetFloat(BestKey))}" : ""), small);
             nacht = TagNacht(nacht);
             GUILayout.Label("Modus", label);
@@ -783,6 +781,19 @@ namespace GT
             }
 
             GUILayout.Space(20);
+        }
+
+        /// <summary>Streckentasten, vier je Reihe.</summary>
+        int StreckenWahl(int w)
+        {
+            const int Reihe = 4;
+            for (int a = 0; a < Tracks.All.Length; a += Reihe)
+            {
+                GUILayout.BeginHorizontal();
+                for (int i = a; i < Mathf.Min(a + Reihe, Tracks.All.Length); i++) if (GUILayout.Toggle(w == i, Tracks.All[i].name, btn)) w = i;
+                GUILayout.EndHorizontal();
+            }
+            return w;
         }
 
         bool TagNacht(bool n)
@@ -935,7 +946,7 @@ namespace GT
         void CreditsPage()
         {
             Title("Modelle und Lizenzen");
-            GUILayout.Label(CarSpawner.Credits() + "\n\nBäume: \"Low Poly Forest Tree Pack\" von 99.Miles (sketchfab.com/99.Miles), CC-BY 4.0, verändert.\nSteine: \"Lowpoly Rocks - Free Download\" von Loïc Norgeot (sketchfab.com/norgeotloic), CC-BY 4.0, verändert." + "\n\nDas Porsche-Modell darf nur nicht-kommerziell verwendet werden.", label);
+            GUILayout.Label(CarSpawner.Credits() + "\n\nBäume: \"Low Poly Forest Tree Pack\" von 99.Miles (sketchfab.com/99.Miles), CC-BY 4.0, verändert.\nSteine: \"Lowpoly Rocks - Free Download\" von Loïc Norgeot (sketchfab.com/norgeotloic), CC-BY 4.0, verändert." + "\n\nVerlauf der Nordschleife: © OpenStreetMap-Mitwirkende, ODbL 1.0 (openstreetmap.org/copyright). Verlauf von Spa: bacinger/f1-circuits, © Tomislav Bacinger, MIT. Geländehöhen: EU-DEM (Copernicus, Europäische Union). Alles geglättet und vereinfacht, keine Verbindung zu den Betreibern der Rennstrecken." + "\n\nDas Porsche-Modell darf nur nicht-kommerziell verwendet werden.", label);
             GUILayout.Space(10);
             if (GUILayout.Button("Zurück", btn)) Go(Page.Help);
         }
@@ -960,7 +971,7 @@ namespace GT
             int traceA = traceOn && args.Length > ai_ + 2 ? int.Parse(args[ai_ + 1]) / 2 : 120, traceB = traceOn && args.Length > ai_ + 2 ? int.Parse(args[ai_ + 2]) / 2 : 230;
             int ti_ = System.Array.IndexOf(args, "-track");
             int onlyTrack = ti_ >= 0 && args.Length > ti_ + 1 ? int.Parse(args[ti_ + 1]) : -1;
-            int[][] runs = onlyTrack >= 0 ? new[] { new[] { onlyTrack, 7, 2 } } : quick ? new[] { new[] { 1, 5, 2 } } : new[] { new[] { 0, 7, 2 }, new[] { 1, 5, 2 }, new[] { 2, 7, 2 } };
+            int[][] runs = onlyTrack >= 0 ? new[] { new[] { onlyTrack, 7, Tracks.All[onlyTrack].testRunden } } : quick ? new[] { new[] { 1, 5, 2 } } : new[] { new[] { 0, 7, 2 }, new[] { 1, 5, 2 }, new[] { 2, 7, 2 } };
             // Teil-Laeufe fuer parallele Prozesse: "-part simcade -track N" oder "-part drive", Ergebnis in "-out Datei"
             if (Arg(args, "-car") != null) carId = CarSpecs.Get(Arg(args, "-car")).id;
             string part = Arg(args, "-part") ?? "";

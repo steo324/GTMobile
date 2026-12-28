@@ -71,7 +71,7 @@ namespace GT
         void OnDestroy()
         {
             foreach (var x in new Object[] { karteT, gi0T, gi1T, halmMat }) if (x) Destroy(x);
-            if (gi0.IsCreated) gi0.Dispose(); if (gi1.IsCreated) gi1.Dispose(); if (karte.IsCreated) karte.Dispose();
+            if (gi0.IsCreated) gi0.Dispose(); if (gi1.IsCreated) gi1.Dispose(); if (karte.IsCreated) karte.Dispose(); if (nah.IsCreated) nah.Dispose();
             halmIdx?.Dispose();
             if (Aktuell == this) Aktuell = null;
         }
@@ -81,45 +81,66 @@ namespace GT
         /// <summary>Karte: Bodenhoehe, Abstand zum Asphalt, bebaut/Kies, Baumbestand.</summary>
         void Karte(Track t, Terrain ter)
         {
-            res = Grafik.Stufe >= 2 ? 512 : 384;
+
             var mn = new float2(1e9f, 1e9f); var mx = -mn;
-            var pkt = new NativeArray<float4>(t.N, Allocator.TempJob); var recht = new NativeArray<float2>(t.N, Allocator.TempJob); var wand = new NativeArray<float4>(t.N, Allocator.TempJob);
+            var pkt = new NativeArray<float4>(t.N, Allocator.TempJob); var recht = new NativeArray<float3>(t.N, Allocator.TempJob); var wand = new NativeArray<float4>(t.N, Allocator.TempJob);
             for (int i = 0; i < t.N; i++)
             {
                 var c = t.center[i]; mn = math.min(mn, new float2(c.x, c.z)); mx = math.max(mx, new float2(c.x, c.z));
                 bool haus = Mathf.Abs(t.Delta(0, i)) < 72;
-                pkt[i] = new float4(c.x, c.y, c.z, haus ? 1 : 0); recht[i] = new float2(t.right[i].x, t.right[i].z);
+                pkt[i] = new float4(c.x, c.y, c.z, haus ? 1 : 0); recht[i] = new float3(t.right[i].x, t.right[i].z, t.tan[i]);
                 wand[i] = new float4(t.wall[0][i], t.wall[1][i], t.gravel[0][i] ? 1 : 0, t.gravel[1][i] ? 1 : 0);
             }
-            groesse = math.cmax(mx - mn) + 560; ecke = (mn + mx) * 0.5f - groesse * 0.5f; zelle = groesse / res;
+            groesse = math.cmax(mx - mn) + 560; ecke = (mn + mx) * 0.5f - groesse * 0.5f;
+            lang = t.N > 4000; res = lang ? 1024 : Grafik.Stufe >= 2 ? 512 : 384; zelle = groesse / res;
+            // lange Strecke: Punkte in Bloecke mit Umkreis, damit nicht jede Zelle alle Punkte prueft
+            int bl = lang ? (t.N + Block - 1) / Block : 0; var bloecke = new NativeArray<float3>(bl, Allocator.TempJob); nah = new NativeArray<int>(lang ? res * res : 1, Allocator.Persistent);
+            for (int b = 0; b < bl; b++)
+            {
+                int a = b * Block, e = Mathf.Min(t.N, a + Block); float2 m = pkt[(a + e) / 2].xz; float r = 0; for (int i = a; i < e; i++) r = math.max(r, math.distance(m, pkt[i].xz)); bloecke[b] = new float3(m, r);
+            }
             var td = ter.terrainData; int hr = td.heightmapResolution; var h2 = td.GetHeights(0, 0, hr, hr);
             var hh = new NativeArray<float>(hr * hr, Allocator.TempJob);
             for (int z = 0; z < hr; z++) for (int x = 0; x < hr; x++) hh[z * hr + x] = h2[z, x];
             karte = new NativeArray<float4>(res * res, Allocator.Persistent);
             var tp = ter.transform.position;
-            new KarteJob { res = res, ecke = ecke, zelle = zelle, pkt = pkt, recht = recht, wand = wand, halb = t.halfWidth + Asphaltrand, hoehen = hh, hr = hr, tpos = tp, tsize = td.size, aus = karte }.Schedule(res, 8).Complete();
-            pkt.Dispose(); recht.Dispose(); wand.Dispose(); hh.Dispose();
+            new KarteJob { bloecke = bloecke, nah = nah, rand = t.halfWidth + 2.5f, res = res, ecke = ecke, zelle = zelle, pkt = pkt, recht = recht, wand = wand, halb = t.halfWidth + Asphaltrand, hoehen = hh, hr = hr, tpos = tp, tsize = td.size, aus = karte }.Schedule(res, 8).Complete();
+            bloecke.Dispose(); pkt.Dispose(); recht.Dispose(); wand.Dispose(); hh.Dispose();
         }
+
+        const int Block = 64; bool lang; NativeArray<int> nah;
 
         [BurstCompile]
         struct KarteJob : IJobParallelFor
         {
+            [ReadOnly] public NativeArray<float3> bloecke; [NativeDisableParallelForRestriction] public NativeArray<int> nah; public float rand;
             public int res, hr; public float2 ecke; public float zelle, halb; public float3 tpos, tsize;
-            [ReadOnly] public NativeArray<float4> pkt, wand; [ReadOnly] public NativeArray<float2> recht; [ReadOnly] public NativeArray<float> hoehen;
+            [ReadOnly] public NativeArray<float4> pkt, wand; [ReadOnly] public NativeArray<float3> recht; [ReadOnly] public NativeArray<float> hoehen;
             [NativeDisableParallelForRestriction] public NativeArray<float4> aus;
             public void Execute(int z)
             {
+                int vor = 0;
                 for (int x = 0; x < res; x++)
                 {
                     float2 p = ecke + (new float2(x, z) + 0.5f) * zelle; float best = 1e9f; int bi = 0;
-                    for (int i = 0; i < pkt.Length; i += 4) { float d = math.distancesq(p, pkt[i].xz); if (d < best) { best = d; bi = i; } }
+                    if (bloecke.Length > 0)
+                    {
+                        bi = vor; best = math.distancesq(p, pkt[bi].xz);
+                        for (int b = 0; b < bloecke.Length; b++)
+                        {
+                            float u0 = math.distance(p, bloecke[b].xy) - bloecke[b].z; if (u0 > 0 && u0 * u0 >= best) continue;
+                            for (int i = b * Block; i < math.min(pkt.Length, (b + 1) * Block); i += 4) { float d = math.distancesq(p, pkt[i].xz); if (d < best) { best = d; bi = i; } }
+                        }
+                    }
+                    else for (int i = 0; i < pkt.Length; i += 4) { float d = math.distancesq(p, pkt[i].xz); if (d < best) { best = d; bi = i; } }
                     for (int k = -4; k <= 4; k++) { int i = (bi + k + pkt.Length) % pkt.Length; float d = math.distancesq(p, pkt[i].xz); if (d < best) { best = d; bi = i; } }
-                    float dist = math.sqrt(best); float2 r = p - pkt[bi].xz; bool rechts = math.dot(r, recht[bi]) > 0;
+                    float dist = math.sqrt(best); float2 r = p - pkt[bi].xz; float quer = math.dot(r, recht[bi].xy); bool rechts = quer > 0;
+                    if (bloecke.Length > 0) { nah[z * res + x] = bi; vor = bi; }
                     float w = rechts ? wand[bi].y : wand[bi].x, g = rechts ? wand[bi].w : wand[bi].z;
                     float2 u = math.saturate((p - tpos.xz) / tsize.xz) * (hr - 1.001f); int2 q = (int2)u; float2 f = u - q;
                     float h = math.lerp(math.lerp(hoehen[q.y * hr + q.x], hoehen[q.y * hr + q.x + 1], f.x), math.lerp(hoehen[(q.y + 1) * hr + q.x], hoehen[(q.y + 1) * hr + q.x + 1], f.x), f.y) * tsize.y + tpos.y;
                     float kante = dist - halb, frei = 0;
-                    if (dist < w + 1.5f) { float s = math.saturate(kante / math.max(1, w + 1.5f - halb)); h = pkt[bi].y - 0.05f - math.step(0, kante) * (0.04f + 0.12f * s); frei = g; }
+                    if (dist < w + 1.5f) { float s = math.saturate(kante / math.max(1, w + 1.5f - halb)); h = pkt[bi].y - recht[bi].z * math.clamp(quer, -rand, rand) - 0.05f - math.step(0, kante) * (0.04f + 0.12f * s); frei = g; }
                     else if (pkt[bi].w > 0.5f && dist < w + 30) frei = 1;
                     aus[z * res + x] = new float4(h, kante, frei, 0);
                 }
@@ -189,7 +210,7 @@ namespace GT
                 {
                     float x = gx + (Rand01(rnd) - 0.5f) * 5.6f, z = gz + (Rand01(rnd) - 0.5f) * 5.6f; float wurf = Rand01(rnd), wahl = Rand01(rnd);
                     var k = Lies(karte, x, z);
-                    if (k.z > 0.02f) continue;
+                    if (k.z > 0.02f || lang && k.y > 210) continue;
                     // Abstand hinter der Mauer: die Mauer steht 14 (Wiese) bis 30 m (Kies) neben dem Asphalt, oder naeher
                     float hinter = HinterMauer(t, x, z);
                     if (hinter < 5) continue;
@@ -229,7 +250,9 @@ namespace GT
         float HinterMauer(Track t, float x, float z)
         {
             var p = new Vector3(x, 0, z); float best = 1e9f; int bi = 0;
-            for (int i = 0; i < t.N; i += 6) { float dx = t.center[i].x - x, dz = t.center[i].z - z, d = dx * dx + dz * dz; if (d < best) { best = d; bi = i; } }
+            int von = 0, bis = t.N;
+            if (lang) { int cx = Mathf.Clamp((int)((x - ecke.x) / zelle), 0, res - 1), cz = Mathf.Clamp((int)((z - ecke.y) / zelle), 0, res - 1); von = Mathf.Max(0, nah[cz * res + cx] - 12); bis = Mathf.Min(t.N, von + 25); }
+            for (int i = von; i < bis; i += lang ? 3 : 6) { float dx = t.center[i].x - x, dz = t.center[i].z - z, d = dx * dx + dz * dz; if (d < best) { best = d; bi = i; } }
             letzter = bi; float lat = (x - t.center[bi].x) * t.right[bi].x + (z - t.center[bi].z) * t.right[bi].z; int s = lat < 0 ? 0 : 1;
             float w = 0; for (int k = -8; k <= 8; k += 4) w = Mathf.Max(w, t.wall[s][t.Wrap(bi + k)]);
             return Mathf.Sqrt(best) - w;

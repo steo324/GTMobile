@@ -91,7 +91,7 @@ namespace GT
                 Msg("Warte auf die anderen …", 3f);
             }
             if (netRace && net.phase != NetSession.Phase.Lobby) goTime = net.goTime;
-            if (net.host && net.phase == NetSession.Phase.Loading && builtSeq == net.seq && (net.AllLoaded || Time.realtimeSinceStartup - loadStart > 25f)) { net.HostGo(); netClock = 0; }
+            if (net.host && net.phase == NetSession.Phase.Loading && builtSeq == net.seq && (net.AllLoaded || Time.realtimeSinceStartup - loadStart > 40f)) { net.HostGo(); netClock = 0; }
             if (netRace && net.phase == NetSession.Phase.Lobby && !net.host)
             {
                 // Gastgeber ist zurueck in der Lobby
@@ -206,9 +206,7 @@ namespace GT
             if (net.host)
             {
                 GUILayout.Label("Strecke", label);
-                GUILayout.BeginHorizontal();
-                for (int i = 0; i < Tracks.All.Length; i++) if (GUILayout.Toggle(net.track == i, Tracks.All[i].name, btn)) net.track = i;
-                GUILayout.EndHorizontal();
+                int neu = StreckenWahl(net.track); if (neu != net.track) { net.track = neu; net.laps = Tracks.All[neu].runden; }
                 net.nacht = TagNacht(net.nacht);
                 net.laps = Stepper("Runden", net.laps, 1, 15);
                 net.ai = Stepper("KI-Gegner", net.ai, 0, 6);

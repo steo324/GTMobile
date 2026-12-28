@@ -219,7 +219,8 @@ namespace GT
             yield return null;
             bool wasOff = false;
             float ramp = 0, press = 0, nextDecision = 0, off = 0, slow = 0, maxBeta = 0, maxV = 0, t0 = Time.time;
-            while (me.lap < 3 && Time.time - t0 < track.idealLap * 5f)
+            int bisRunde = Tracks.All[ti].testRunden > 1 ? 3 : 2;
+            while (me.lap < bisRunde && Time.time - t0 < track.idealLap * 5f)
             {
                 var c = me.car;
                 float v = c.rb.linearVelocity.magnitude;
@@ -245,7 +246,7 @@ namespace GT
                 if (v > 8f) maxBeta = Mathf.Max(maxBeta, Beta());
                 yield return null;
             }
-            if (me.lap < 3 || slow > 2f || maxBeta > 40f || off > 6f) ok = false;
+            if (me.lap < bisRunde || slow > 2f || maxBeta > 40f || off > 6f) ok = false;
             L($"  Simcade Daumen-Test {carId} {Tracks.All[ti].name}: beste Runde {Fmt(me.bestLap)} (ideal {Fmt(track.idealLap)}), max {maxV:0} km/h, ganz neben der Strecke {off:0.0} s, Schwimmwinkel max {maxBeta:0} Grad, Stillstand {slow:0.0} s -> {(ok ? "OK" : "FEHLER")}");
             done(ok);
         }

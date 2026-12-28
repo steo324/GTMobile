@@ -16,7 +16,7 @@ namespace GT
     public class NetSession : IDisposable
     {
         public const int Port = 47777, MaxHumans = 8, MaxCars = 10;
-        const byte Proto = 3;       // 2: neue Autos und Sponsoren-Lackierungen (0.15), 3: Tageszeit (0.16)
+        const byte Proto = 4;       // 2: neue Autos und Sponsoren-Lackierungen (0.15), 3: Tageszeit (0.16), 4: neue Strecken (0.18)
         const uint Magic = 0x4D544721;
         enum Msg : byte { Search = 1, Offer, Client, Host, Deny, State, Leave }
         public enum Phase : byte { Lobby, Loading, Race }
@@ -216,7 +216,7 @@ namespace GT
             if (host)
             {
                 for (int i = entries.Count - 1; i >= 0; i--)
-                    if (entries[i].ep != null && now - entries[i].seen > 8f) Gone(entries[i]);
+                    if (entries[i].ep != null && now - entries[i].seen > (phase == Phase.Loading || phase == Phase.Race && timer < 5 ? 45f : 8f)) Gone(entries[i]);
                 if (now - lastInfo > (phase == Phase.Race && timer < goTime + 2 ? 0.1f : 0.25f))
                 {
                     lastInfo = now;
@@ -231,7 +231,7 @@ namespace GT
                     var p = Begin(Msg.Client); p.w.Write(token); WriteName(p.w, me.name); WriteName(p.w, me.car); p.w.Write(me.livery); p.w.Write(me.loaded);
                     Send(p, hostEp);
                 }
-                if (now - hostSeen > (connected ? 8f : 6f))
+                if (now - hostSeen > (!connected ? 6f : phase == Phase.Race && timer > 5 ? 8f : 45f))      // beim Laden schweigt das Handy, die Nordschleife braucht laenger
                 {
                     error = connected ? "Verbindung zum Gastgeber verloren." : "Keine Antwort. Seid ihr im selben WLAN?";
                     hostEp = null; connected = false; info = "";

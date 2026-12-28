@@ -43,7 +43,7 @@ namespace GT
             float hw = t.halfWidth;
             for (int i = 0; i < n; i++)
             {
-                float k = t.curvature[i];
+                float k = t.curvature[i]; if (t.def.oval != 0) break;
                 int inside = k > 0 ? 1 : 0, outside = 1 - inside;
                 // Curb innen am Scheitel
                 if (Mathf.Abs(k) > 1f / 170f)
@@ -72,7 +72,8 @@ namespace GT
                 var raw = new float[n];
                 for (int i = 0; i < n; i++)
                 {
-                    float want = hw + Apron + (t.gravel[side][i] ? 30f : 14f);
+                    if (t.def.oval != 0 && side == (t.def.oval < 0 ? 1 : 0)) { raw[i] = hw + Apron + 1f; continue; }      // Oval: Mauer direkt an der Aussenbahn
+                    float want = hw + Apron + (t.gravel[side][i] ? t.def.kies : t.def.wiese);
                     float free = want;
                     for (float d = hw + 3f; d <= want; d += 1.5f)
                     {
@@ -102,7 +103,7 @@ namespace GT
         }
 
         // ---------------- Fahrbahn ----------------
-        static Vector3 P(Track t, int i, float lateral, float dy) => t.center[t.Wrap(i)] + t.right[t.Wrap(i)] * lateral + Vector3.up * dy;
+        static Vector3 P(Track t, int i, float lateral, float dy) => t.Punkt(i, lateral) + Vector3.up * dy;
 
         static float Crown(Track t, float lat) { float u = lat / t.halfWidth; return -0.05f * u * u; }
 
@@ -284,11 +285,13 @@ namespace GT
             for (int side = 0; side < 2; side++)
             {
                 float sgn = side == 0 ? -1 : 1;
+                int teil = t.N > 4000 ? 400 : t.N;     // lange Strecke: Mauer in Stuecken, damit nur die nahen gezeichnet werden
+                for (int von = 0; von < t.N; von += teil)
                 for (int type = 0; type < 2; type++)   // 0 Beton, 1 Reifen (am Kiesbett)
                 {
                     var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
                     float h = type == 0 ? 1.1f : 1.0f, th = type == 0 ? 0.35f : 0.9f;
-                    for (int i = 0; i < t.N; i++)
+                    for (int i = von; i < Mathf.Min(t.N, von + teil); i++)
                     {
                         int a = i, b = t.Wrap(i + 1);
                         if (t.gravel[side][a] != (type == 1)) continue;
@@ -331,8 +334,10 @@ namespace GT
             float size = Mathf.Max(mx.x - mn.x, mx.z - mn.z) + 1400f;
             Vector3 mid = (mn + mx) * 0.5f;
             float half = size * 0.5f;
-            const float baseY = -80f, height = 260f;
-            var td = new TerrainData { heightmapResolution = Application.isMobilePlatform ? 513 : 1025 };
+            bool berge = t.def.berge; float baseY = -80f, height = 260f;
+            if (berge) { baseY = mn.y - 70f; height = mx.y - mn.y + 160f; }
+            float tief = t.def.oval != 0 ? 1.4f : 0.45f;       // unter der Fahrbahn; in Steilkurven mehr, damit das grobe Gelaende nicht durchsticht
+            var td = new TerrainData { heightmapResolution = Application.isMobilePlatform && size < 4000 && t.def.oval == 0 ? 513 : 1025 };
             td.size = new Vector3(size, height, size);
             int res = td.heightmapResolution;
             float cell = size / (res - 1);
@@ -358,12 +363,26 @@ namespace GT
                         int idx = z * res + x;
                         if (d < minD[idx])
                         {
-                            minD[idx] = d; roadH[idx] = c.y;
                             float lat = ddx * t.right[i].x + ddz * t.right[i].z;
+                            minD[idx] = d; roadH[idx] = c.y + t.Quer(i, lat);
                             wallD[idx] = t.wall[lat < 0 ? 0 : 1][i];
                         }
                     }
                 }
+            }
+            // echte Hoehen: die Landschaft folgt grob der Strecke (nach Abstand gewichtetes Mittel der Fahrbahnhoehen auf einem groben Gitter)
+            const int gn = 80; var grob = new float[gn + 1, gn + 1];
+            if (berge)
+                for (int z = 0; z <= gn; z++) for (int x = 0; x <= gn; x++)
+                    {
+                        float wx = mid.x - half + size * x / gn, wz = mid.z - half + size * z / gn, sw = 0, sh = 0;
+                        for (int i = 0; i < t.N; i += 10) { var c = t.center[i]; float q = (c.x - wx) * (c.x - wx) + (c.z - wz) * (c.z - wz) + 3600f, w = 1 / (q * Mathf.Sqrt(q)); sw += w; sh += w * c.y; }
+                        grob[z, x] = sh / sw;
+                    }
+            float Grob(float wx, float wz)
+            {
+                float u = Mathf.Clamp((wx - mid.x + half) / size * gn, 0, gn - 0.001f), v = Mathf.Clamp((wz - mid.z + half) / size * gn, 0, gn - 0.001f); int a = (int)u, b = (int)v;
+                return Mathf.Lerp(Mathf.Lerp(grob[b, a], grob[b, a + 1], u - a), Mathf.Lerp(grob[b + 1, a], grob[b + 1, a + 1], u - a), v - b);
             }
             var heights = new float[res, res];
             for (int z = 0; z < res; z++)
@@ -371,12 +390,13 @@ namespace GT
                 {
                     float wx = mid.x - half + x * cell, wz = mid.z - half + z * cell;
                     float g = meanY - 6f + Mathf.PerlinNoise(wx * 0.0021f + 3.1f, wz * 0.0021f + 1.7f) * 45f + Mathf.PerlinNoise(wx * 0.007f, wz * 0.007f) * 10f - 18f;
+                    if (berge) g = Grob(wx, wz) - 24f + Mathf.PerlinNoise(wx * 0.0021f + 3.1f, wz * 0.0021f + 1.7f) * 45f + Mathf.PerlinNoise(wx * 0.007f, wz * 0.007f) * 10f;
                     int idx = z * res + x;
                     float d = minD[idx], h = g;
                     if (d < influence)
                     {
                         float w = wallD[idx] + 1.5f;
-                        if (d < w) h = roadH[idx] - 0.45f;
+                        if (d < w) h = roadH[idx] - tief;
                         else
                         {
                             float f = Mathf.InverseLerp(w, influence, d); f = f * f * (3 - 2 * f);
@@ -410,7 +430,7 @@ namespace GT
             var chk = Mats.Bau(Tex.Checker(), 0.3f);
             {
                 Vector3 c = t.center[0] + Vector3.up * y;
-                Quaternion q = Quaternion.LookRotation(t.Forward(0));
+                Quaternion q = Quaternion.LookRotation(t.Forward(0), t.Up(0));
                 batch.Box(c, new Vector3(t.def.width, 0.01f, 1.6f), q, chk, new Vector2(1, 1));
             }
             // Startaufstellung: je Platz eine weisse Querlinie, versetzt links/rechts
@@ -419,7 +439,7 @@ namespace GT
                 int i = t.Wrap(-(6 + g * 4));
                 float lat = (g % 2 == 0 ? 1 : -1) * 2.8f;
                 Vector3 c = P(t, i, lat, Crown(t, lat) + y);
-                Quaternion q = Quaternion.LookRotation(t.Forward(i));
+                Quaternion q = Quaternion.LookRotation(t.Forward(i), t.Up(i));
                 batch.Box(c, new Vector3(2.6f, 0.01f, 0.18f), q, white, Vector2.one);
                 batch.Box(c + q * new Vector3(lat > 0 ? 1.25f : -1.25f, 0, -0.8f), new Vector3(0.15f, 0.01f, 1.6f), q, white, Vector2.one);
             }

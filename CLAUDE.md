@@ -49,6 +49,12 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
   `RaceGame.Controls` zeichnet dieselben Rechtecke (`ZoneRect`). Am PC: Maus = Finger, Tastatur WASD.
 - Handy-Modus (`Application.isMobilePlatform` oder `-mobile`): Physik 120 Hz, 60 fps, Gelände 513².
 - Strecken `Tracks.All` → `TrackBuilder`; `RaceCar` Fahrphysik; `AiDriver` KI auf der Ideallinie.
+- Echte Strecken (`berge`): Punkte in `StreckenDaten.cs` (x/z Dezimeter, Höhe Zentimeter; grober gerundet entstehen Wellen im Tempoprofil).
+  Kuppen, Senken und Steigung zählen im `SpeedProfile`, das Gelände folgt grob den Fahrbahnhöhen. Quellen/Lizenzen stehen in der README.
+- Überhöhung: `Track.tan` aus `TrackDef.bank`/`bankRadius`; Punkte auf der Fahrbahn immer mit `Track.Punkt(i, seitlich)` holen, nie `center + right * x`.
+  Ovale: `Tracks.Oval(...)`, `oval = -1` setzt die Mauer direkt an die Außenbahn.
+- Ab 4000 Punkten (8 km, Nordschleife) andere Wege: Landschaftskarte 1024², Punktblöcke statt Vollsuche, Mauern in Stücken, Wald nur bis 210 m.
+- Streckenliste geändert = `NetSession.Proto` erhöhen (Index geht übers Netz). `testRunden`/`runden` je Strecke im `TrackDef`.
 
 ## Autos und Klassen
 

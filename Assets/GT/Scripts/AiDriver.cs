@@ -100,9 +100,9 @@ namespace GT
             for (int s = 0; s < 6; s++) kAhead += track.lineK[track.Wrap(idx + 2 + s * Mathf.Max(1, Mathf.RoundToInt(speed * 0.05f)))];
             kAhead /= 6f;
             // Mehr Radlast (Abtrieb) = weniger Schraeglauf; Bezug ist der GT3, auf den der Wert abgestimmt ist
-            float v2 = speed * speed;
-            float stiffer = (1f + car.downforce * v2 / (car.mass * 9.81f)) / (1f + 1.8f * v2 / (1300f * 9.81f));
-            steerDeg += Mathf.Clamp(v2 * kAhead * 0.22f / (Mathf.Max(0.5f, car.gripScale) * stiffer), -6f, 6f);
+            float v2 = speed * speed, bankT = track.tan[track.Wrap(idx + 4)] * 9.81f;     // Steilkurve: die Neigung nimmt den Reifen Seitenkraft ab
+            float stiffer = (1f + car.downforce * v2 / (car.mass * 9.81f) + Mathf.Max(0, v2 * kAhead * bankT) / (9.81f * 9.81f)) / (1f + 1.8f * v2 / (1300f * 9.81f));
+            steerDeg += Mathf.Clamp((v2 * kAhead - bankT) * 0.22f / (Mathf.Max(0.5f, car.gripScale) * stiffer), -6f, 6f);
             // Querabweichung zur (versetzten) Linie direkt ausregeln
             float latErr = (track.lineOffset[idx] + lane) - track.Lateral(car.transform.position, idx);
             steerDeg += Mathf.Clamp(latErr * 0.45f, -4f, 4f);
@@ -205,8 +205,8 @@ namespace GT
 
         public static void Place(RaceCar car, Track track, int i, float lateral)
         {
-            var rot = Quaternion.LookRotation(track.Forward(i), Vector3.up);
-            Vector3 p = track.center[track.Wrap(i)] + track.right[track.Wrap(i)] * lateral + Vector3.up * 0.45f;
+            var rot = Quaternion.LookRotation(track.Forward(i), track.Up(i));
+            Vector3 p = track.Punkt(i, lateral) + Vector3.up * 0.45f;
             car.rb.position = p;
             car.rb.rotation = rot;
             car.transform.SetPositionAndRotation(p, rot);

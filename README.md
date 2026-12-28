@@ -1,8 +1,20 @@
 # GT Rennen Mobile
 
-Rundstreckenrennen fürs Android-Handy gegen KI-Gegner und Freunde im selben WLAN: 24 Autos in 8 Klassen, 10 Sponsoren-Lackierungen, drei erfundene Strecken, Rennen bei Tag und Nacht.
+Rundstreckenrennen fürs Android-Handy gegen KI-Gegner und Freunde im selben WLAN: 24 Autos in 8 Klassen, 10 Sponsoren-Lackierungen, 7 Strecken, Rennen bei Tag und Nacht.
 Steuerung: Handy neigen oder Lenktasten (im Menü umschaltbar), Gas/Bremse als Touch-Felder.
 Unity 6000.0.85f2. Bauen: `sh Tools/build_android.sh` → `Builds/Android/GTMobile.apk`.
+
+## Strecken
+
+| Strecke | Länge | Quelle | Lizenz |
+|---|---|---|---|
+| Waldring, Bergring, Küstenring, Superoval, Kurzoval | 4,1 / 3,4 / 3,2 / 4,0 / 1,3 km | erfunden | – |
+| Spa | 7,0 km | Verlauf: [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits), © Tomislav Bacinger | MIT |
+| Nordschleife | 20,8 km | Verlauf: © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende, geglättet | ODbL 1.0 |
+
+Geländehöhen von Spa und Nordschleife: EU-DEM, erzeugt mit Mitteln der Europäischen Union (Copernicus), über opentopodata.org, geglättet.
+Die Streckendaten stehen in `Assets/GT/Scripts/StreckenDaten.cs`; der Nordschleifen-Teil bleibt unter der ODbL. Fahrbahnbreite, Curbs, Auslauf,
+Gebäude und Bepflanzung sind vereinfacht und nicht nachgebaut. Das Spiel hat keine Verbindung zu den Betreibern der Rennstrecken.
 
 ## Automodelle und Lizenzen
 

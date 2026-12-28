@@ -11,6 +11,7 @@ namespace GT
         IEnumerator RucklerTest(System.Action<bool> done)
         {
             QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; Time.captureDeltaTime = 0; Grafik.Auto = false;
+            if (int.TryParse(Arg(System.Environment.GetCommandLineArgs(), "-track"), out int nt)) trackIdx = nt;
             mode = 0; opponents = 7; mapMin = mapMax = Vector2.zero; CarDamage.Level = 2;
             BuildSession(); menuOpen = false; cam.mode = CarCamera.Mode.Verfolger; cam.enabled = true; cam.Snap();
             autopilot = true; me.ai.active = true;

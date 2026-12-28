@@ -1,9 +1,14 @@
 using System.Collections.Generic;
+using System.Globalization;
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Jobs;
+using Unity.Mathematics;
 using UnityEngine;
 
 namespace GT
 {
-    /// <summary>Erfundener Rundkurs: Stuetzpunkte (x, Hoehe, z) als geschlossene Kurve, Start/Ziel bei Punkt 0.</summary>
+    /// <summary>Rundkurs: Stuetzpunkte (x, Hoehe, z) als geschlossene Kurve, Start/Ziel bei Punkt 0.</summary>
     public class TrackDef
     {
         public string id, name, info;
@@ -12,6 +17,12 @@ namespace GT
         public int pitSide = -1;          // Boxenseite an der Start-Ziel-Geraden: -1 links, +1 rechts
         public float forest = 0.6f;       // Baumdichte
         public Color grass = new Color(0.30f, 0.45f, 0.18f);
+        public int runden = 3, testRunden = 2;          // Vorschlag im Menue, Runden im Selbsttest
+        public bool berge;                // echte Hoehen: Kuppen, Senken und Steigung zaehlen im Tempoprofil, das Gelaende folgt der Strecke
+        public int oval;                  // 0 Rundkurs, -1 Oval linksherum: Mauer direkt an der Aussenbahn, keine Curbs, kein Kies
+        public float bank, bankRadius = 100;             // Ueberhoehung (Tangens), voll erreicht bei diesem Kurvenradius
+        public Vector2[] bankVonBis;      // nur in diesen Abschnitten (m), sonst ueberall
+        public float wiese = 14f, kies = 30f;            // Auslauf bis zur Mauer
     }
 
     public static class Tracks
@@ -63,7 +74,60 @@ namespace GT
                     new Vector3(-300, 1, -300), new Vector3(-290, 0.5f, -160), new Vector3(-200, 0, -30),
                 },
             },
+            new TrackDef
+            {
+                id = "spa", name = "Spa", info = "7,0 km · Ardennen · 106 m Höhenunterschied, Senke und steile Kuppe, sehr schnell",
+                pitSide = 1, forest = 0.85f, width = 13f, grass = new Color(0.27f, 0.43f, 0.17f), berge = true, runden = 2, pts = Lesen(StreckenDaten.Spa),
+            },
+            new TrackDef
+            {
+                id = "nordschleife", name = "Nordschleife", info = "20,8 km · Eifel · 288 m Höhenunterschied, über 70 Kurven, schmal · eine Runde dauert 7 bis 10 Minuten",
+                pitSide = 1, forest = 0.95f, width = 10f, grass = new Color(0.26f, 0.42f, 0.17f), berge = true, runden = 1, testRunden = 1, wiese = 7f, kies = 13f,
+                bank = 0.2f, bankRadius = 40f, bankVonBis = new[] { new Vector2(14100, 14330), new Vector2(18950, 19300) }, pts = Lesen(StreckenDaten.Nordschleife),
+            },
+            new TrackDef
+            {
+                id = "superoval", name = "Superoval", info = "4,0 km · linksherum · 22 Grad Steilkurven, Dauervollgas im Windschatten",
+                pitSide = -1, forest = 0.35f, width = 16f, oval = -1, bank = 0.40f, bankRadius = 240f, runden = 5, testRunden = 3, pts = Oval(240, 80, 9, 900, 450),
+            },
+            new TrackDef
+            {
+                id = "kurzoval", name = "Kurzoval", info = "1,3 km · linksherum · 12 Grad Überhöhung, enge Zweikämpfe, kurze Runden",
+                pitSide = -1, forest = 0.45f, width = 15f, oval = -1, bank = 0.21f, bankRadius = 90f, runden = 10, testRunden = 5, pts = Oval(90, 40, 0, 0, 170),
+            },
         };
+
+        static Vector3[] Lesen(string s)
+        {
+            var a = s.Split(','); var p = new Vector3[a.Length];
+            for (int i = 0; i < a.Length; i++) { var k = a[i].Split(' '); p[i] = new Vector3(int.Parse(k[0], CultureInfo.InvariantCulture), int.Parse(k[1], CultureInfo.InvariantCulture), int.Parse(k[2], CultureInfo.InvariantCulture)) * 0.1f; p[i].y *= 0.1f; }
+            return p;
+        }
+
+        /// <summary>
+        /// Oval linksherum, Start in der Mitte der Hauptgeraden. Kurvenradius r, Uebergangsbogen lr, Knick der Hauptgeraden (Grad je Haelfte, Radius rk),
+        /// gerade Strecke bis zur Kurve. Eine Haelfte wird aus dem Kruemmungsverlauf aufsummiert, die andere gespiegelt; so schliesst sich die Runde genau.
+        /// </summary>
+        static Vector3[] Oval(float r, float lr, float knick, float rk, float gerade)
+        {
+            float a = knick * Mathf.Deg2Rad; var seg = new List<Vector3>();      // Laenge, Kruemmung Anfang, Ende
+            if (a > 0) { seg.Add(new Vector3(a * rk - lr * 0.5f, 1 / rk, 1 / rk)); seg.Add(new Vector3(lr, 1 / rk, 0)); }
+            seg.Add(new Vector3(gerade, 0, 0)); seg.Add(new Vector3(lr, 0, 1 / r)); seg.Add(new Vector3((Mathf.PI - a) * r - lr, 1 / r, 1 / r)); seg.Add(new Vector3(lr, 1 / r, 0));
+            var halb = new List<Vector2> { Vector2.zero }; double w = 0, x = 0, z = 0; const double ds = 0.25;
+            foreach (var s in seg)
+            {
+                int n = Mathf.RoundToInt(s.x / (float)ds); double d = s.x / n;
+                for (int i = 0; i < n; i++) { double k = s.y + (s.z - s.y) * (i + 0.5) / n; w += k * d * 0.5; x += System.Math.Cos(w) * d; z += System.Math.Sin(w) * d; w += k * d * 0.5; halb.Add(new Vector2((float)x, (float)z)); }
+            }
+            int m = Mathf.Max(1, Mathf.RoundToInt((float)(x / ds))); double xe = x; for (int i = 1; i <= m; i++) halb.Add(new Vector2((float)(xe * (1 - i / (double)m)), (float)z));
+            int teile = Mathf.RoundToInt(halb.Count * (float)ds / 12f); var p = new Vector3[teile * 2];
+            for (int i = 0; i <= teile; i++)
+            {
+                var h = halb[Mathf.Min(halb.Count - 1, Mathf.RoundToInt(i * (halb.Count - 1f) / teile))];
+                p[i] = new Vector3(h.x, 0, h.y); if (i > 0 && i < teile) p[teile * 2 - i] = new Vector3(-h.x, 0, h.y);
+            }
+            return p;
+        }
 
         /// <summary>Punkte aus (Winkel, Radius) um einen Mittelpunkt; Hoehe als sanfte Wellen.</summary>
         static Vector3[] Polar(Vector2 c, float rot, Vector2[] ar)
@@ -97,6 +161,13 @@ namespace GT
         public float halfWidth;
         public float length;
         public int N => center.Count;
+        public float[] tan;              // Querneigung (+ = rechts tiefer), Tangens
+        float[] kuppe, steig;            // senkrechte Kruemmung (+ = Senke) und Steigung, nur bei echten Hoehen
+        /// <summary>Hoehe gegenueber der Mitte durch die Ueberhoehung; ausserhalb der Fahrbahn geht es eben weiter.</summary>
+        public float Quer(int i, float lat) { float b = halfWidth + 2.5f; return -tan[i] * Mathf.Clamp(lat, -b, b); }
+        /// <summary>Punkt auf der Fahrbahn, seitlich lat neben der Mitte.</summary>
+        public Vector3 Punkt(int i, float lat) { i = Wrap(i); var p = center[i] + right[i] * lat; p.y += Quer(i, lat); return p; }
+        public Vector3 Up(int i) { i = Wrap(i); var r = right[i]; r.y = -tan[i]; return Vector3.Cross(Forward(i), r).normalized; }
 
         // Streckenrand je Seite (0 = links, 1 = rechts)
         public bool[][] kerb;            // Curb am Rand
@@ -116,7 +187,7 @@ namespace GT
             return f.normalized;
         }
 
-        public Vector3 LinePoint(int i, float extra = 0) => center[Wrap(i)] + right[Wrap(i)] * (lineOffset[Wrap(i)] + extra);
+        public Vector3 LinePoint(int i, float extra = 0) => Punkt(i, lineOffset[Wrap(i)] + extra);
 
         public int Wrap(int i) { i %= N; return i < 0 ? i + N : i; }
 
@@ -204,6 +275,27 @@ namespace GT
                 float s = 0; for (int k = -3; k <= 3; k++) s += raw[t.Wrap(i + k)];
                 t.curvature[i] = s / 7f;
             }
+            t.tan = new float[t.N]; t.kuppe = new float[t.N]; t.steig = new float[t.N];
+            if (def.bank > 0)
+            {
+                for (int i = 0; i < t.N; i++)
+                {
+                    bool hier = def.bankVonBis == null; if (!hier) foreach (var b in def.bankVonBis) hier |= i * t.spacing >= b.x && i * t.spacing <= b.y;
+                    if (hier) t.tan[i] = Mathf.Clamp(t.curvature[i] * def.bankRadius, -1, 1) * def.bank;
+                }
+                for (int l = 0; l < 2; l++) { var g = new float[t.N]; for (int i = 0; i < t.N; i++) { float s = 0; for (int k = -8; k <= 8; k++) s += t.tan[t.Wrap(i + k)]; g[i] = s / 17f; } t.tan = g; }
+            }
+            if (def.berge)
+            {
+                var roh = new float[t.N];
+                for (int i = 0; i < t.N; i++)
+                {
+                    float a = t.center[t.Wrap(i - 6)].y, b = t.center[i].y, c = t.center[t.Wrap(i + 6)].y, d = 6 * t.spacing;
+                    roh[i] = (a + c - 2 * b) / (d * d); t.steig[i] = (c - a) / (2 * d);
+                }
+                // vorsichtig: Kuppen (weniger Anpressdruck) zaehlen voll und schon 16 m vorher und nachher, Senken nur halb
+                for (int i = 0; i < t.N; i++) { float m = 9; for (int k = -8; k <= 8; k++) m = Mathf.Min(m, roh[t.Wrap(i + k)]); t.kuppe[i] = m < 0 ? m * 1.1f : m * 0.5f; }
+            }
             return t;
         }
 
@@ -229,31 +321,13 @@ namespace GT
         {
             float lim = halfWidth - 1.7f;   // Platz fuer Fahrzeugbreite + Reserve (Track Limits)
             lineOffset = new float[N];
-            // Mehrgitter: grob (40 m) -> fein (2 m). Je Stufe: Glaettung der 2. Ableitung (bi-harmonisch, minimale Kruemmung)
-            int[] steps = { 20, 10, 5, 2, 1 };
-            int[] iters = { 2500, 1500, 1000, 600, 300 };
-            for (int lv = 0; lv < steps.Length; lv++)
+            using (var c = new NativeArray<float3>(N, Allocator.TempJob))
+            using (var r = new NativeArray<float3>(N, Allocator.TempJob))
+            using (var o = new NativeArray<float>(N, Allocator.TempJob))
             {
-                int s = steps[lv], M = N / s;
-                if (M < 8) continue;
-                var idx = new int[M];
-                var co = new float[M];
-                for (int j = 0; j < M; j++) { idx[j] = Mathf.RoundToInt(j * N / (float)M) % N; co[j] = lineOffset[idx[j]]; }
-                Vector3 Pt(int j) { j = ((j % M) + M) % M; return center[idx[j]] + right[idx[j]] * co[j]; }
-                for (int it = 0; it < iters[lv]; it++)
-                    for (int j = 0; j < M; j++)
-                    {
-                        Vector3 tgt = (-Pt(j - 2) + 4f * Pt(j - 1) + 4f * Pt(j + 1) - Pt(j + 2)) / 6f;
-                        int i = idx[j];
-                        float target = Vector3.Dot(tgt - center[i], right[i]);
-                        co[j] = Mathf.Lerp(co[j], Mathf.Clamp(target, -lim, lim), 0.45f);
-                    }
-                for (int j = 0; j < M; j++)
-                {
-                    int i0 = idx[j], i1 = idx[(j + 1) % M];
-                    int span = Wrap(i1 - i0); if (span == 0) span = N;
-                    for (int k = 0; k < span; k++) lineOffset[Wrap(i0 + k)] = Mathf.Lerp(co[j], co[(j + 1) % M], k / (float)span);
-                }
+                var cc = c; var rr = r; for (int i = 0; i < N; i++) { cc[i] = center[i]; rr[i] = right[i]; }
+                new LinieJob { mitte = c, rechts = r, off = o, lim = lim }.Schedule().Complete();
+                o.CopyTo(lineOffset);
             }
 
             // Kruemmung der Linie
@@ -276,6 +350,37 @@ namespace GT
             idealLap = LapTime(lineSpeed);
         }
 
+        /// <summary>Mehrgitter: grob (40 m) -> fein (2 m). Je Stufe: Glaettung der 2. Ableitung (bi-harmonisch, minimale Kruemmung).</summary>
+        [BurstCompile]
+        struct LinieJob : IJob
+        {
+            [ReadOnly] public NativeArray<float3> mitte, rechts; public NativeArray<float> off; public float lim;
+            public void Execute()
+            {
+                int n = mitte.Length;
+                for (int lv = 0; lv < 5; lv++)
+                {
+                    int s = lv == 0 ? 20 : lv == 1 ? 10 : lv == 2 ? 5 : lv == 3 ? 2 : 1, iters = lv == 0 ? 2500 : lv == 1 ? 1500 : lv == 2 ? 1000 : lv == 3 ? 600 : 300, M = n / s;
+                    if (M < 8) continue;
+                    var idx = new NativeArray<int>(M, Allocator.Temp); var co = new NativeArray<float>(M, Allocator.Temp); var p = new NativeArray<float3>(M, Allocator.Temp);
+                    for (int j = 0; j < M; j++) { int i = (int)math.round(j * (float)n / M) % n; idx[j] = i; co[j] = off[i]; p[j] = mitte[i] + rechts[i] * co[j]; }
+                    for (int it = 0; it < iters; it++)
+                        for (int j = 0; j < M; j++)
+                        {
+                            float3 a = p[j >= 2 ? j - 2 : j - 2 + M], b = p[j >= 1 ? j - 1 : M - 1], c = p[j + 1 < M ? j + 1 : 0], d = p[j + 2 < M ? j + 2 : j + 2 - M];
+                            int i = idx[j]; float ziel = math.dot((-a + 4f * b + 4f * c - d) / 6f - mitte[i], rechts[i]);
+                            co[j] = math.lerp(co[j], math.clamp(ziel, -lim, lim), 0.45f); p[j] = mitte[i] + rechts[i] * co[j];
+                        }
+                    for (int j = 0; j < M; j++)
+                    {
+                        int i0 = idx[j], span = (idx[(j + 1) % M] - i0 + n) % n; if (span == 0) span = n;
+                        for (int k = 0; k < span; k++) off[(i0 + k) % n] = math.lerp(co[j], co[(j + 1) % M], k / (float)span);
+                    }
+                    idx.Dispose(); co.Dispose(); p.Dispose();
+                }
+            }
+        }
+
         /// <summary>Tempoprofil des Spielerautos uebernehmen (Bremshilfe, Farben der Ideallinie, Soll-Rundenzeit).</summary>
         public void UseProfile(float[] v)
         {
@@ -295,11 +400,13 @@ namespace GT
         {
             const float g = 9.81f;
             var v = new float[N];
+            // Ueberhoehung: co/si der Querneigung (si > 0 hilft der Kurve), zn = zusaetzlicher Anpressdruck je v² aus Steilkurve und Senke (Kuppe: negativ)
+            var co = new float[N]; var si = new float[N]; var zn = new float[N];
             for (int i = 0; i < N; i++)
             {
-                float k = Mathf.Abs(lineK[i]);
-                float den = k - mu * D / m;
-                v[i] = den <= 0 ? vMax : Mathf.Min(vMax, Mathf.Sqrt(mu * g / den));
+                float k = Mathf.Abs(lineK[i]), q = tan[i] * Mathf.Sign(lineK[i]); co[i] = 1 / Mathf.Sqrt(1 + q * q); si[i] = q * co[i]; zn[i] = k * si[i] + kuppe[i];
+                float den = k * co[i] - mu * (D / m + zn[i]);
+                v[i] = den <= 0 ? vMax : Mathf.Min(vMax, Mathf.Sqrt(g * (mu * co[i] + si[i]) / den));
             }
             // zweimal herum, damit der Uebergang Ziel/Start stimmt
             for (int pass = 0; pass < 2; pass++)
@@ -309,9 +416,9 @@ namespace GT
                 {
                     int i = Wrap(c), nx = Wrap(c + 1);
                     float vn = v[nx];
-                    float grip = mu * (g + D * vn * vn / m);
-                    float lat = vn * vn * Mathf.Abs(lineK[i]);
-                    float a = Mathf.Sqrt(Mathf.Max(0, grip * grip - lat * lat)) * 0.72f + drag * vn * vn / m;
+                    float grip = mu * Mathf.Max(1f, g * co[i] + (D / m + zn[i]) * vn * vn);
+                    float lat = Mathf.Max(0, vn * vn * Mathf.Abs(lineK[i]) * co[i] - g * si[i]);
+                    float a = Mathf.Max(0.5f, Mathf.Sqrt(Mathf.Max(0, grip * grip - lat * lat)) * 0.72f + drag * vn * vn / m + g * steig[i]);
                     v[i] = Mathf.Min(v[i], Mathf.Sqrt(vn * vn + 2f * a * spacing));
                 }
                 // vorwaerts: Beschleunigen (Leistung, Traktion hinten, Luftwiderstand)
@@ -319,10 +426,10 @@ namespace GT
                 {
                     int i = Wrap(c), nx = Wrap(c + 1);
                     float vi = Mathf.Max(3f, v[i]);
-                    float grip = mu * (g + D * vi * vi / m) * traction;
-                    float lat = vi * vi * Mathf.Abs(lineK[i]);
+                    float grip = mu * Mathf.Max(1f, g * co[i] + (D / m + zn[i]) * vi * vi) * traction;
+                    float lat = Mathf.Max(0, vi * vi * Mathf.Abs(lineK[i]) * co[i] - g * si[i]);
                     float trac = Mathf.Sqrt(Mathf.Max(0, grip * grip - lat * lat * 0.34f));
-                    float a = Mathf.Min(P / (m * vi), trac) - drag * vi * vi / m;
+                    float a = Mathf.Min(P / (m * vi), trac) - drag * vi * vi / m - g * steig[i];
                     v[nx] = Mathf.Min(v[nx], Mathf.Sqrt(Mathf.Max(0, vi * vi + 2f * a * spacing)));
                 }
             }
