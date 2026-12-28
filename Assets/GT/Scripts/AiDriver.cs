@@ -60,23 +60,29 @@ namespace GT
             // ---- Verkehr: Autos vor uns ----
             float wantLane = lineError * Mathf.Sin(Time.time * 0.07f + wobblePhase);
             float speedCap = float.MaxValue;
-            float myLat = quer, sog = 0, grenzL = -99f, grenzR = 99f; bool eng = false, spielerNah = false, frei = true;
+            float myLat = quer, sog = 0, grenzL = -99f, grenzR = 99f; bool eng = false, spielerNah = false, frei = true, entgegen = false, reise = gegenverkehr && !verkehr; float weit = reise ? 200f : 95f;
             foreach (var o in AllCars)
             {
                 if (!o || (object)o == car || !o.isActiveAndEnabled) continue;
                 var of = o.fahrer; bool kennt = of && of.track == track && of.idx >= 0;
                 Vector3 oOrt = kennt ? of.ort : o.rb.position;
                 float rx = oOrt.x - ort.x, rz = oOrt.z - ort.z, ab2 = rx * rx + rz * rz;
-                if (ab2 > 95f * 95f) continue;
+                if (ab2 > weit * weit) continue;
                 bool ki = kennt && (of.active || of.aus);
                 if (!ki && ab2 < 64f) spielerNah = true; if (ab2 < 33f) frei = false;
                 if (geist && ki) continue;
                 float oSpeed = kennt ? of.tempo : o.rb.linearVelocity.magnitude;
                 float closing = speed - oSpeed;
-                int oi = kennt ? of.idx : track.Nearest(oOrt, idx, 48);
+                int oi = kennt ? of.idx : track.Nearest(oOrt, idx, reise ? 110 : 48);
                 float ahead = track.Delta(idx, oi) * track.spacing;
-                if (ahead < -6f || ahead > Mathf.Max(45f, closing * 3f)) continue;
                 float oLat = kennt ? of.quer : track.Lateral(oOrt, oi);
+                if (reise && ahead > 0)
+                {
+                    // Landstrasse: Gegenverkehr frueh sehen und so bremsen, dass es hinter dem Vordermann reicht
+                    float laengs = Vector3.Dot(o.rb.linearVelocity, track.Forward(oi)); if (laengs < -3f) entgegen = true;
+                    if (Mathf.Abs(oLat - myLat) < 2.4f) { float vo = Mathf.Max(0, laengs), rest = ahead - 8f - speed * 0.25f; speedCap = Mathf.Min(speedCap, rest > 0 ? Mathf.Sqrt(vo * vo + 2 * 5.5f * rest) : vo * 0.9f); }
+                }
+                if (ahead < -6f || ahead > Mathf.Max(45f, closing * 3f)) continue;
                 if (gegenverkehr && !kennt) closing = speed - Vector3.Dot(o.rb.linearVelocity, track.Forward(oi));
                 if (speed > 28f && ahead > 4f && Mathf.Abs(oLat - myLat) < 2f) sog = Mathf.Max(sog, 1f - (ahead - 4f) / 60f);
                 float lineLat = track.lineOffset[oi];
@@ -119,6 +125,7 @@ namespace GT
                 if (!geist && stauTimer > 1f && !spielerNah) Geist(true);
                 else if (geist && frei && speed > 12f || geist && spielerNah && frei) Geist(false);
             }
+            if (reise && entgegen) wantLane = 0;                     // nicht in den Gegenverkehr ueberholen
             if (verkehr) { wantLane = 0; grenzL = -99f; grenzR = 99f; if (speedCap < 5f) festTimer = 0; }      // Alltagsverkehr bleibt auf seiner Spur und wartet hinter Hindernissen
             if (grenzL > grenzR) { eng = true; grenzL = grenzR = (grenzL + grenzR) * 0.5f; }      // dazwischen eingeklemmt: Mitte halten und zurueckfallen
             if (grenzL > -90f || grenzR < 90f) wantLane = Mathf.Clamp(wantLane, grenzL - track.lineOffset[idx], grenzR - track.lineOffset[idx]);

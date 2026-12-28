@@ -98,13 +98,27 @@ namespace GT
             }
         }
 
-        void Ausblenden(CarModel.Zone z)
+        int[][] dreiecke; Vector2[] huelleUv; static int[] puffer;      // Kopien aus dem Originalnetz (GetTriangles ist bei grossen Modellen teuer)
+        int[] Dreiecke(int s) { dreiecke ??= new int[huelle.orig.subMeshCount][]; return dreiecke[s] ??= huelle.orig.GetTriangles(s); }
+        BitArray Weg(int s) { weg ??= new BitArray[huelle.orig.subMeshCount]; return weg[s] ??= new BitArray(Dreiecke(s).Length / 3); }
+
+        /// <summary>Dreiecke der Zone zu Punkten zusammenfallen lassen; nur der betroffene Abschnitt geht an die Grafikkarte.</summary>
+        void Ausblenden(CarModel.Zone z) => Umschalten(z, false);
+        void Umschalten(CarModel.Zone z, bool da)
         {
             if (huelle == null) return;
-            int subs = huelle.orig.subMeshCount;
-            if (weg == null) { weg = new BitArray[subs]; for (int s = 0; s < subs; s++) weg[s] = new BitArray((int)huelle.orig.GetIndexCount(s) / 3); }
-            ulong neu = 0; foreach (int t in z.tris) { int s = t >> CarModel.Bit; weg[s][(t & ((1 << CarModel.Bit) - 1)) / 3] = true; neu |= 1ul << s; }
-            for (int s = 0; s < subs; s++) if ((neu >> s & 1) == 1) CarModel.Ausschneiden(huelle.mesh, huelle.orig, s, weg[s]);
+            if (huelle.mesh.indexFormat != UnityEngine.Rendering.IndexFormat.UInt32) { foreach (int e in z.tris) Weg(e >> CarModel.Bit)[(e & ((1 << CarModel.Bit) - 1)) / 3] = !da; for (int s = 0; s < weg.Length; s++) if (weg[s] != null) CarModel.Ausschneiden(huelle.mesh, huelle.orig, s, weg[s]); return; }
+            const UnityEngine.Rendering.MeshUpdateFlags F = UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds | UnityEngine.Rendering.MeshUpdateFlags.DontValidateIndices;
+            const int M = (1 << CarModel.Bit) - 1; var t = z.tris;
+            for (int i = 0; i < t.Length;)
+            {
+                int s = t[i] >> CarModel.Bit, von = t[i] & M, bis = von, j = i;
+                while (j < t.Length && t[j] >> CarModel.Bit == s && (t[j] & M) >= von && (t[j] & M) - bis < 900) bis = Mathf.Max(bis, (t[j++] & M) + 3);      // nahe Stuecke zusammen uebertragen
+                var orig = Dreiecke(s); var w = Weg(s); int n = bis - von; if (puffer == null || puffer.Length < n) puffer = new int[Mathf.Max(n, 6000)];
+                for (int k = i; k < j; k++) w[(t[k] & M) / 3] = !da;
+                for (int k = 0; k < n; k++) puffer[k] = w[(von + k) / 3] ? 0 : orig[von + k];
+                huelle.mesh.SetIndexBufferData(puffer, 0, huelle.mesh.GetSubMesh(s).indexStart + von, n, F); i = j;
+            }
         }
 
         /// <summary>Netz und Punktliste einer Zone (nur ihre Dreiecke, beidseitig sichtbar).</summary>
@@ -113,13 +127,13 @@ namespace GT
             var o = l.pn.orig; var nr = new Dictionary<int, int>(); var ord = new List<int>(); var teile = new SortedDictionary<int, List<int>>(); var idx = new Dictionary<int, int[]>();
             foreach (int e in l.zone.tris)
             {
-                int s = e >> CarModel.Bit, k = e & ((1 << CarModel.Bit) - 1); if (!idx.TryGetValue(s, out var t)) { idx[s] = t = o.GetTriangles(s); teile[s] = new List<int>(); }
+                int s = e >> CarModel.Bit, k = e & ((1 << CarModel.Bit) - 1); if (!idx.TryGetValue(s, out var t)) { idx[s] = t = Dreiecke(s); teile[s] = new List<int>(); }
                 int P(int i) { if (!nr.TryGetValue(i, out int n)) { nr[i] = n = ord.Count; ord.Add(i); } return n; }
                 int a = P(t[k]), b = P(t[k + 1]), c = P(t[k + 2]); teile[s].AddRange(new[] { a, b, c, a, c, b });
             }
             punkte = ord.ToArray(); int N = punkte.Length; var m = new Mesh { name = "Truemmerteil" }; if (N > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             var v = new Vector3[N]; var no = new Vector3[N]; for (int i = 0; i < N; i++) { v[i] = l.pn.p[punkte[i]]; no[i] = l.pn.n[punkte[i]]; }
-            m.vertices = v; m.normals = no; m.SetUVs(2, no); var uv = o.uv; if (uv.Length > 0) { var u = new Vector2[N]; for (int i = 0; i < N; i++) u[i] = uv[punkte[i]]; m.uv = u; }
+            m.vertices = v; m.normals = no; m.SetUVs(2, no); var uv = huelleUv ??= o.uv; if (uv.Length > 0) { var u = new Vector2[N]; for (int i = 0; i < N; i++) u[i] = uv[punkte[i]]; m.uv = u; }
             m.subMeshCount = teile.Count; mats = new List<Material>(); var alle = l.pn.mf.GetComponent<Renderer>().sharedMaterials; int q = 0; foreach (var kv in teile) { m.SetTriangles(kv.Value, q++); mats.Add(alle[kv.Key]); }
             return m;
         }
@@ -150,7 +164,7 @@ namespace GT
                 var w = car.wheels[i]; if (!w.ab) continue; w.ab = false; if (w.visual) foreach (var r in w.visual.GetComponentsInChildren<Renderer>()) r.enabled = true;
             }
             if (model.rohbau) model.rohbau.enabled = false;
-            if (weg != null && huelle != null) { for (int s = 0; s < weg.Length; s++) { bool da = false; foreach (bool b in weg[s]) if (b) { da = true; break; } if (da) huelle.mesh.SetTriangles(huelle.orig.GetTriangles(s), s, false); } weg = null; }
+            if (weg != null && huelle != null) { foreach (var z in model.zonen) Umschalten(z, true); weg = null; }
         }
 
         /// <summary>Nach dem Totalschaden: erst Flammen, lange dunkler Qualm.</summary>
@@ -158,9 +172,9 @@ namespace GT
         {
             if (!kaputt || Level < 2 || Time.timeScale == 0) return;
             float t = Time.time - kaputtZeit; if (t > 40) return;
-            bool brennt = motor <= 0.15f && t < 9; feuerAcc += Time.deltaTime * (brennt ? 34f : 9f * (1 - t / 40));
+            bool brennt = motor <= 0.15f && t < 9; feuerAcc += Time.deltaTime * (brennt ? 75f : 9f * (1 - t / 40));
             var ort = new Vector3(0, body.min.y + body.size.y * 0.55f, model.motorVorn ? model.wheelCenters[0].z : Mathf.Lerp(model.wheelCenters[2].z, 0, 0.2f));
-            while (feuerAcc > 1) { feuerAcc -= 1; var p = transform.TransformPoint(ort + new Vector3(Random.Range(-0.45f, 0.45f), 0, Random.Range(-0.4f, 0.4f))); if (brennt && Random.value < 0.7f) CrashFx.Flamme(p, car.rb.linearVelocity); else CrashFx.Smoke(p, car.rb.linearVelocity, true); }
+            while (feuerAcc > 1) { feuerAcc -= 1; var p = transform.TransformPoint(ort + new Vector3(Random.Range(-0.45f, 0.45f), 0, Random.Range(-0.4f, 0.4f))); if (brennt && Random.value < 0.85f) CrashFx.Flamme(p, car.rb.linearVelocity); else CrashFx.Smoke(p, car.rb.linearVelocity, true); }
         }
 
         Vector3 vorStoss; float schleifAcc;

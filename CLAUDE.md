@@ -147,7 +147,19 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 ## Abreissbare Teile
 
 - `CarDamage.Parts.cs`: Stoßstangen, Haube, Klappe, Flügel, Spiegel, Türen (Porsche) haben eine Haltekraft (`limit`, m/s Aufprall). Unter 45 % hängen sie
-  schief, bei 0 reißen sie ab und liegen als `Debris` (Layer 2, höchstens 18 auf dem Handy, 45 s) auf der Strecke. RESET setzt alles zurück.
+  schief, bei 0 reißen sie ab und liegen als `Debris` (Layer 2, höchstens 24 auf dem Handy, 45 s) auf der Strecke. RESET setzt alles zurück. Höchstens ein Teil reißt je Physikschritt ab.
+- `Editor/TeileBau.cs`: schneidet beim Autobau Zonen in das Karosserienetz (`CarModel.zonen`: Scheiben, Haube, Motorhaube, Kotflügel, Türen; `+Haube`/`+Klappe`
+  = Blech, das mit einem vorhandenen Teil verschwindet) und baut den `Rohbau` darunter (Motor nach Zylinderzahl, Kühler, Federbeine, Tank, Türrahmen).
+  Autos mit eigenem Motor im Modell stehen in `Eigen`, Frontmotoren in `Vorn`. Der Rohbau ist erst sichtbar, wenn etwas fehlt (`ZeigeRohbau`).
+  Zonen-Dreiecke: Index + Untermesh << `CarModel.Bit`. Ausblenden schreibt nur den betroffenen Indexabschnitt neu (`Umschalten`), nie das ganze Netz.
+- `CarDamage.Total.cs`: Rahmen, Motor und Räder haben Haltekraft; ist eins am Ende, ist das Auto `kaputt` und fährt nicht mehr. `RaceGame.Total.cs`: Folgen im
+  Rennen (KI fällt aus, Spieler RESET, bei „Hart" Rennende) und `Bergen` (Wracks räumen). `LostMask` geht übers Netz (uint) → bei Änderung `Proto` erhöhen.
+- Bilder aller Autos ohne Hauben/Türen: `-part motor` (braucht ein Fenster) → `shots/motor_*.png`.
+
+## Fangzaun
+
+- `TrackBuilder.Zaun.cs` + `Shaders/Zaun.shader`: nur auf Ovalen, Netz, Pfosten und Kollision (Layer 2). Test `-part zaun` (braucht ein Fenster) schleudert
+  12 Autos mit bis zu 200 km/h dagegen → `shots/zaun*.png`.
 - Quelle der Teile: Knoten `TEIL_<Name>` aus `build_cars.py`; Spiegel und Porsche-Flügel löst `CarModels.FindPieces` nach Lage und Größe heraus.
 
 ## Mehrspieler im WLAN

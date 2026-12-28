@@ -39,7 +39,7 @@ namespace GT
             sparks = Sys("Funken", 1f, true, 500);
             chips = Sys("Splitter", 1f, false, 200);
             smoke = Sys("Qualm", -0.05f, false, 300);
-            feuer = Sys("Feuer", -0.1f, false, 120); glas = GlasClip();
+            feuer = Sys("Feuer", -0.1f, false, 200); glas = GlasClip();
             var size = smoke.sizeOverLifetime; size.enabled = true; size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 0.5f, 1, 3f));
             crash = Noise("Aufprall", 0.9f, true); bump = Noise("Rempler", 0.28f, false);
             for (int i = 0; i < shots.Length; i++) shots[i] = Src();
@@ -148,7 +148,7 @@ namespace GT
         public static void Flamme(Vector3 p, Vector3 v)
         {
             I.feuer.Emit(new ParticleSystem.EmitParams { position = p + Random.insideUnitSphere * 0.15f, velocity = v * 0.6f + Vector3.up * Random.Range(1f, 2.4f) + Random.insideUnitSphere * 0.4f,
-                startColor = Color.Lerp(new Color(1f, 0.45f, 0.08f, 0.85f), new Color(1f, 0.78f, 0.25f, 0.9f), Random.value), startSize = Random.Range(0.25f, 0.6f), startLifetime = Random.Range(0.3f, 0.65f) }, 1);
+                startColor = Color.Lerp(new Color(1f, 0.45f, 0.08f, 0.85f), new Color(1f, 0.78f, 0.25f, 0.9f), Random.value), startSize = Random.Range(0.12f, 0.36f), startLifetime = Random.Range(0.25f, 0.6f) }, 1);
         }
 
         static AudioClip GlasClip()

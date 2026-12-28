@@ -94,7 +94,8 @@ namespace GT
 
         void PartsFixed()
         {
-            foreach (var l in loose) if (l.breakAt > 0 && Time.time >= l.breakAt) { double t0 = Time.realtimeSinceStartupAsDouble; TearOff(l); msTear = System.Math.Max(msTear, (Time.realtimeSinceStartupAsDouble - t0) * 1000); }
+            // hoechstens ein Teil je Physikschritt: bei einem schweren Unfall verteilt sich die Arbeit auf mehrere Bilder
+            foreach (var l in loose) if (l.breakAt > 0 && Time.time >= l.breakAt) { double t0 = Time.realtimeSinceStartupAsDouble; TearOff(l); msTear = System.Math.Max(msTear, (Time.realtimeSinceStartupAsDouble - t0) * 1000); break; }
         }
 
         void TearOff(Loose l)

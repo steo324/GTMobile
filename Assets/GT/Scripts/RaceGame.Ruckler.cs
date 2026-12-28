@@ -14,17 +14,21 @@ namespace GT
             if (int.TryParse(Arg(System.Environment.GetCommandLineArgs(), "-track"), out int nt)) trackIdx = nt;
             if (int.TryParse(Arg(System.Environment.GetCommandLineArgs(), "-gegner"), out int ng)) opponents = ng; else opponents = 7;
             mode = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-frei") >= 0 ? 2 : 0; mapMin = mapMax = Vector2.zero; CarDamage.Level = 2;
+            FahrTakt.Aus = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-einzeln") >= 0;
             BuildSession(); menuOpen = false; cam.mode = CarCamera.Mode.Verfolger; cam.enabled = true; cam.Snap();
             autopilot = true; me.ai.active = true;
             var z = new List<float>(); bool ok = true;
+            Unity.Profiling.ProfilerRecorder Zaehler(string n) => Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, n);
+            using var rufe = Zaehler("Draw Calls Count"); using var dreie = Zaehler("Triangles Count"); using var schatten = Zaehler("Shadow Casters Count"); double sRufe = 0, sDrei = 0, sSch = 0;
             IEnumerator Messen(string n, float sek, System.Action jedes = null)
             {
-                z.Clear(); int k0 = umwelt.strahlen ? umwelt.strahlen.kartenNeu : 0, g0 = System.GC.CollectionCount(0); float t0 = Time.realtimeSinceStartup;
-                while (Time.realtimeSinceStartup - t0 < sek) { jedes?.Invoke(); yield return null; z.Add(Time.unscaledDeltaTime * 1000); }
+                z.Clear(); sRufe = sDrei = sSch = 0; Zeiten.Null(); int k0 = umwelt.strahlen ? umwelt.strahlen.kartenNeu : 0, g0 = System.GC.CollectionCount(0); float t0 = Time.realtimeSinceStartup;
+                while (Time.realtimeSinceStartup - t0 < sek) { jedes?.Invoke(); yield return null; z.Add(Time.unscaledDeltaTime * 1000); sRufe += rufe.LastValue; sDrei += dreie.LastValue; sSch += schatten.LastValue; }
                 var s = z.OrderBy(x => x).ToList(); float med = s[s.Count / 2], p99 = s[(int)(s.Count * 0.99f)], mx = s[s.Count - 1];
                 L($"  {n}: Mitte {med:0.0} ms, 99 % {p99:0.0} ms, laengstes {mx:0.0} ms, {s.Count(x => x > med + 4)} von {s.Count} Bildern ueber +4 ms; Sonnenkarte {(umwelt.strahlen ? umwelt.strahlen.kartenNeu - k0 : 0)}x, GC {System.GC.CollectionCount(0) - g0}x");
+                L($"    Zeichenaufrufe {sRufe / z.Count:0}, Dreiecke {sDrei / z.Count / 1e6:0.00} Mio, Schattenwerfer {sSch / z.Count:0}; ms je Sekunde: {Zeiten.Text(sek)}");
             }
-            L($"  Auto {carId}");
+            L($"  Auto {carId}, Grafik {Grafik.Namen[Grafik.Stufe]}");
             float w0 = Time.time; while (state != State.Racing && Time.time - w0 < 20) yield return null; if (frei) yield return new WaitForSeconds(2);
             yield return Messen("Anfahren und Fahren", 8);
             // Kamera dreht sich wie in einer Haarnadel

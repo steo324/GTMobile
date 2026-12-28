@@ -27,6 +27,7 @@ namespace GT
             public float toe, camber;      // verbogenes Fahrwerk (Grad)
             public Vector3 offset;         // verschobenes Rad (nur Optik)
             public bool ab;                // abgerissen: traegt, lenkt und treibt nicht mehr
+            public bool boden; public RaycastHit strahl;      // Federungsstrahl dieses Schritts
         }
 
         // Unfallschaden (setzt CarDamage)
@@ -98,7 +99,7 @@ namespace GT
         public System.Action<float> OnPhysicsStep;   // z. B. Force Feedback (dt)
 
         const int SubSteps = 8;
-        const int RaycastMask = ~(1 << 2);           // Auto liegt auf "Ignore Raycast"
+        public const int RaycastMask = ~(1 << 2);           // Auto liegt auf "Ignore Raycast"
 
         void Awake()
         {
@@ -245,7 +246,7 @@ namespace GT
 
         // Lage und Bewegung zu Beginn des Schritts; alle Kraefte werden gesammelt und in einem Aufruf uebergeben (gleiches Ergebnis, viel weniger Aufrufe)
         Vector3 ort, vor, seit, hoch, com, vel0, dreh0, sumF, sumM; Quaternion rot;
-        void Lage()
+        public void Lage()
         {
             transform.GetPositionAndRotation(out ort, out rot); vor = rot * Vector3.forward; seit = rot * Vector3.right; hoch = rot * Vector3.up;
             com = rb.worldCenterOfMass; vel0 = rb.linearVelocity; dreh0 = rb.angularVelocity; sumF = sumM = Vector3.zero;
@@ -254,12 +255,28 @@ namespace GT
         Vector3 Tempo(Vector3 p) => vel0 + Vector3.Cross(dreh0, p - com);
         void Kraft(Vector3 f, Vector3 p) { sumF += f; sumM += Vector3.Cross(p - com, f); }
 
-        void FixedUpdate() { long t = System.Diagnostics.Stopwatch.GetTimestamp(); Schritt(); Zeiten.auto += System.Diagnostics.Stopwatch.GetTimestamp() - t; }
+        // Teile des Schritts fuer FahrTakt (viele Autos gemeinsam)
+        public RaycastCommand Strahl(int k, QueryParameters art) => new RaycastCommand(Welt(wheels[k].mount), -hoch, art, wheels[k].ab ? 0 : suspLength + wheelRadius + 0.1f);
+        public void Getroffen(int k, RaycastHit h)
+        {
+            var w = wheels[k]; w.strahl = h; var c = h.collider; w.boden = c && !w.ab; if (w.boden) { w.surface = Surfaces.Of(c); w.props = Surfaces.Get(w.surface); }
+        }
+        public void Uebergeben() { rb.AddForce(sumF); rb.AddTorque(sumM); }
+
+        void OnEnable() => FahrTakt.An(this);
+        void OnDisable() => FahrTakt.Ab(this);
+        void FixedUpdate() { if (FahrTakt.Macht(this)) return; long t = System.Diagnostics.Stopwatch.GetTimestamp(); Schritt(); Zeiten.auto += System.Diagnostics.Stopwatch.GetTimestamp() - t; }
         void Schritt()
         {
             float dt = Time.fixedDeltaTime;
             if (remote != null) { RemoteStep(dt); return; }
-            Lage();
+            Lage(); Rechnen(dt, false); Uebergeben();
+            OnPhysicsStep?.Invoke(dt);
+        }
+
+        /// <summary>Ein Physikschritt nur aus gemerkten Werten. gemeinsam: laeuft auf einem Nebenkern, dort keine Unity-Objekte anfassen.</summary>
+        public void Rechnen(float dt, bool gemeinsam)
+        {
             Vector3 up = hoch;
             Vector3 vel = vel0;
             float vLong = Vector3.Dot(vel, vor);
@@ -314,7 +331,7 @@ namespace GT
             }
 
             // ---- Federung ----
-            for (int i = 0; i < 4; i++) Suspension(wheels[i], up, dt);
+            for (int i = 0; i < 4; i++) Suspension(wheels[i], up, dt, gemeinsam);
             AntiRoll(wheels[0], wheels[1], arbFront, up);
             AntiRoll(wheels[2], wheels[3], arbRear, up);
 
@@ -383,9 +400,6 @@ namespace GT
             float dfN = downforce * vF * vF * dmgAero;
             Kraft(-up * dfN * aeroBalance, Welt(new Vector3(0, 0.25f, wheels[0].mount.z)));
             Kraft(-up * dfN * (1f - aeroBalance), Welt(new Vector3(0, 0.25f, wheels[2].mount.z)));
-            rb.AddForce(sumF); rb.AddTorque(sumM);
-
-            OnPhysicsStep?.Invoke(dt);
         }
 
         float DrivenOmega()
@@ -402,15 +416,19 @@ namespace GT
                      + 0.5f * (Mathf.PerlinNoise(pos.x * s * 3.1f, pos.z * s * 3.1f + w.roughPhase) * 2f - 1f));
         }
 
-        void Suspension(Wheel w, Vector3 up, float dt)
+        void Suspension(Wheel w, Vector3 up, float dt, bool gemeinsam = false)
         {
             Vector3 origin = Welt(w.mount);
             float max = suspLength + wheelRadius;
             w.prevCompression = w.compression;
-            if (!w.ab && Physics.Raycast(origin, -up, out RaycastHit hit, max + 0.1f, RaycastMask, QueryTriggerInteraction.Ignore))
+            if (!gemeinsam)
             {
-                w.surface = Surfaces.Of(hit.collider);
-                w.props = Surfaces.Get(w.surface);
+                w.boden = !w.ab && Physics.Raycast(origin, -up, out w.strahl, max + 0.1f, RaycastMask, QueryTriggerInteraction.Ignore);
+                if (w.boden) { w.surface = Surfaces.Of(w.strahl.collider); w.props = Surfaces.Get(w.surface); }
+            }
+            if (w.boden)
+            {
+                var hit = w.strahl;
                 float bump = Roughness(w, hit.point);
                 if (w.surface == SurfaceType.Kerb)
                 {

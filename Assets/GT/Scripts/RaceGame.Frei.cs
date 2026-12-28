@@ -36,7 +36,7 @@ namespace GT
 
         void FreiStart()
         {
-            AiDriver.Place(me.car, spurHin, 2, spurHin.lineOffset[0]); me.idx = 2; me.ai.track = spurHin; me.ai.idx = 2; me.lap = 0;
+            AiDriver.Place(me.car, spurHin, 2, spurHin.lineOffset[0]); me.idx = 2; me.ai.track = spurHin; me.ai.gegenverkehr = true; me.ai.idx = 2; me.lap = 0;
             state = State.Racing; raceStart = Time.time; vMaxHeute = driftPunkte = driftPause = luft = 0; naechsteRunde = 0;
             int z = 0; foreach (var r in racers) { r.car.inputLocked = false; if (r.verkehr) VerkehrSetzen(r, 0.03f + 0.94f * z++ / Mathf.Max(1, verkehrZahl)); }
             Msg("Freie Fahrt – rechts neben der Straße liegt der Stuntpark", 5f);
