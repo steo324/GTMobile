@@ -15,16 +15,16 @@ rm -f selftest_*.txt selftest_*.rc
 run() { n=$1; shift; timeout 900 ./GTRennen.exe -batchmode -nographics -selftest -mobile "$@" -out "selftest_$n.txt" -logFile "selftest_$n.log" >/dev/null 2>&1; echo $? > "selftest_$n.rc"; }
 JOBS="${GT_JOBS:-9}"
 T="$2"   # optional nur ein Teil: rennen | simcade | fahrtest | crash
-ALL="Kompakt Mieze Maunz Knirps Drift Roadster Tuner Mittelmotor Coupe Boxer Keil Muscle MuscleS Phoenix KompaktCup Limousine Rallye Sport Hyper Rosso Klassik Porsche992 Prototyp Formel"
+ALL="Kompakt Mieze Maunz Knirps Drift Roadster Tuner Mittelmotor Coupe Boxer Keil Muscle MuscleS Phoenix KompaktCup Limousine Rallye Sport Hyper Rosso Klassik Porsche992 Prototyp Formel Kometa Halcyon Raijin Nordwind Orca Lynx Titan Zenit Kaiju Falke Nova BoxerGT4 TunerGT4 MuscleGT4 RossoGT4"
 # hoechstens JOBS Prozesse gleichzeitig
 go() { while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 0.3; done; run "$@" & }
 if [ "${T:-rennen}" = rennen ]; then
   for t in 4 3 5 6 0 1 2; do go rennen_Porsche992_$t -track $t -car Porsche992; done
-  for x in Kompakt:4 Prototyp:4 Formel:3 Knirps:3 Formel:5 Kompakt:5 Hyper:5 Muscle:6 Rallye:6; do go rennen_${x%:*}_${x#*:} -track ${x#*:} -car ${x%:*}; done
+  for x in Kompakt:4 Prototyp:4 Formel:3 Knirps:3 Formel:5 Kompakt:5 Hyper:5 Muscle:6 Rallye:6 Kometa:4 Zenit:3 Raijin:5 BoxerGT4:0 Orca:1; do go rennen_${x%:*}_${x#*:} -track ${x#*:} -car ${x%:*}; done
   i=0; for c in Formel Prototyp Hyper Limousine Muscle Kompakt Coupe; do go rennen_${c}_$((i%3)) -track $((i%3)) -car $c; i=$((i+1)); done
 fi
 if [ "${T:-simcade}" = simcade ]; then
-  for x in Porsche992:4 Maunz:4 Hyper:4 Porsche992:3 Muscle:3 Formel:3 Porsche992:5 Hyper:5 Knirps:5 Porsche992:6 Muscle:6 Prototyp:6; do go simcade_${x%:*}_${x#*:} -part simcade -track ${x#*:} -car ${x%:*}; done
+  for x in Porsche992:4 Maunz:4 Hyper:4 Porsche992:3 Muscle:3 Formel:3 Porsche992:5 Hyper:5 Knirps:5 Porsche992:6 Muscle:6 Prototyp:6 Halcyon:4 Kometa:3 Raijin:5 Titan:3; do go simcade_${x%:*}_${x#*:} -part simcade -track ${x#*:} -car ${x%:*}; done
   i=1; for c in $ALL; do go simcade_${c}_$((i%3)) -part simcade -track $((i%3)) -car $c; i=$((i+1)); done; fi
 if [ "${T:-fahrtest}" = fahrtest ]; then for c in $ALL; do go fahrtest_$c -part drive -car $c; done; fi
 if [ -z "$T" ] || [ "$T" = kamera ]; then go kamera -part kamera; fi

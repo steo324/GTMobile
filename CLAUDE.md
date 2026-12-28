@@ -66,6 +66,7 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
   Vorne = −Y, Räder `WHEEL_xx`, Lenkrad `STEER_HR`, Lack-Material `Lack`. Für `Porsche992_KI` muss Porsche992.glb im Ausgabeordner liegen.
 - `Mieze` ist ein eigenes Katzenauto auf Basis des Falke 200 (keine geschützte Figur).
 - `Maunz` (Kater Maunz) ist ein eigener Katerkopf auf Rädern, komplett in `maunz()` gebaut; Innenschale mit Fenster nur von innen sichtbar.
+- Langstrecke: Hypercars und LMP2 entstehen aus `Haut` (Höhenfeld: Breite, Mitte, Kotflügel) + `lmp()`; GT3/GT4 baut `gt()` aus den vorhandenen Straßenautos in `Assets/GT/CarModels` um (Tabellen `GT3`, `GT4`). Radius und Länge aus der Blender-Ausgabe in `CarModels.Cars` eintragen.
 - Achtzehn Autos stammen von Daniel Zhabotinsky (`zhab()` im Skript). Die Originale (.glb, 2k) liegen nicht im Repo: Links in der README, Download nur mit
   Sketchfab-Anmeldung, Ablage als `quellen/zhab/<name>_-_low_poly_model.glb`. Alle teilen sich dieselben Texturen: nur Kompakt, Sport und KompaktCup
   enthalten Bilder, `CarModels.common` verteilt die Materialien (`UCB_*`, `RB1c_*`) nach Namen. Diese drei müssen in `Cars` zuerst stehen.

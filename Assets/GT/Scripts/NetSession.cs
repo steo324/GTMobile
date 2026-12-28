@@ -16,7 +16,7 @@ namespace GT
     public class NetSession : IDisposable
     {
         public const int Port = 47777, MaxHumans = 8, MaxCars = 10;
-        const byte Proto = 4;       // 2: neue Autos und Sponsoren-Lackierungen (0.15), 3: Tageszeit (0.16), 4: neue Strecken (0.18)
+        const byte Proto = 5;       // 2: neue Autos und Sponsoren-Lackierungen (0.15), 3: Tageszeit (0.16), 4: neue Strecken (0.18), 5: Langstrecken-Autos (0.19)
         const uint Magic = 0x4D544721;
         enum Msg : byte { Search = 1, Offer, Client, Host, Deny, State, Leave }
         public enum Phase : byte { Lobby, Loading, Race }

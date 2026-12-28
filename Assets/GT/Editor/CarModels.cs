@@ -67,6 +67,13 @@ namespace GT.EditorTools
             Zhab("Drift", 4.17f, 0.276f, "Tiara GT '83 Tuned", 0.05f), Zhab("Knirps", 3.12f, 0.236f, "Lasley '67", 0.05f),
             Own("Hyper", 4.36f, 0.38f, "\"Car Concept\" © 2024 Darmstadt Graphics Group GmbH, Modell und Texturen Eric Chadwick, CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht und verändert", 0.09f),
             Own("Prototyp", 5.10f, 0.35f, "eigenes Modell"), Own("Formel", 5.24f, 0.345f, "eigenes Modell"), Own("Maunz", 3.37f, 0.33f, "eigenes Modell"),
+            // Le-Mans-Hypercars und LMP2: eigene Entwuerfe
+            Own("Kometa", 5.23f, 0.35f, "eigenes Modell"), Own("Halcyon", 5.24f, 0.35f, "eigenes Modell"), Own("Raijin", 5.18f, 0.35f, "eigenes Modell"), Own("Nordwind", 5.19f, 0.35f, "eigenes Modell"),
+            Own("Orca", 4.96f, 0.345f, "eigenes Modell"), Own("Lynx", 4.95f, 0.345f, "eigenes Modell"),
+            // GT3 und GT4: Rennumbauten (gt() in build_cars.py)
+            Zhab("Titan", 5.13f, 0.342f, "Phoenix '93", 0.05f), Zhab("Zenit", 4.72f, 0.346f, "Saba V12 '95", 0.04f), Zhab("Kaiju", 4.99f, 0.348f, "JDM Sport '99", 0.05f), Zhab("Falke", 4.78f, 0.340f, "NFR '90", 0.05f),
+            Own("Nova", 4.49f, 0.354f, "\"Car Concept\" © 2024 Darmstadt Graphics Group GmbH, Modell und Texturen Eric Chadwick, CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht und zum Rennwagen umgebaut", 0.09f),
+            Zhab("BoxerGT4", 4.39f, 0.323f, "Stinger '96", 0.05f), Zhab("TunerGT4", 4.66f, 0.325f, "Tozzo '98 Tuned", 0.05f), Zhab("MuscleGT4", 4.83f, 0.321f, "Palomino Special '67"), Zhab("RossoGT4", 4.66f, 0.330f, "Cheetah '84", 0.04f),
         };
 
         /// <summary>Farbtoene der Lackierungen (Index 0 = Original).</summary>

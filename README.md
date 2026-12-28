@@ -42,7 +42,9 @@ Gebäude und Bepflanzung sind vereinfacht und nicht nachgebaut. Das Spiel hat ke
 | Stella S | [Stinger '96](https://sketchfab.com/models/a9832fee5393460baf1675fade6f2f25) von Daniel Zhabotinsky, verändert (Embleme und Kennzeichen entfernt) | CC-BY 4.0 |
 | Strega 70 | [APX '70](https://sketchfab.com/models/28ef95f2c0ef41a697b90c071fd4b25c) von Daniel Zhabotinsky, verändert (Embleme und Kennzeichen entfernt) | CC-BY 4.0 |
 | Sponsoren-Lackierungen | eigene Grafiken mit erfundenen Marken (`Tools/sponsoren/bauen.sh`) | – |
-| Aero P2, Monoposto F, Kater Maunz | eigene Modelle (`Tools/blender/build_cars.py`) | – |
+| GT3- und GT4-Umbauten: Titan, Vento, Kaiju, Habicht, Stinger GT4, Tozzo GT4, Palomino GT4, Ghepardo GT4 | umgebaut aus Phoenix '93, Saba V12 '95, JDM Sport '99, NFR '90, Stinger '96, Tozzo '98 Tuned, Palomino Special '67, Cheetah '84 von Daniel Zhabotinsky (Links oben) | CC-BY 4.0 |
+| Nova GT3 | umgebaut aus "Car Concept" (c) 2024 Darmstadt Graphics Group GmbH, Eric Chadwick | CC-BY 4.0 |
+| Aero P2, Orca P2-07, Lynx P2 Evo, Kometa LMH, Halcyon V-GTP, Raijin 9, Nordwind LMDh, Monoposto F, Kater Maunz | eigene Modelle (`Tools/blender/build_cars.py`) | – |
 
 ## Landschaft
 
