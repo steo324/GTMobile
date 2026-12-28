@@ -1,6 +1,6 @@
 # GT Rennen Mobile
 
-Rundstreckenrennen fürs Android-Handy gegen KI-Gegner und Freunde im selben WLAN: 24 Autos in 8 Klassen, 10 Sponsoren-Lackierungen, 7 Strecken, Felder mit bis zu 60 Gegnern, Mehrklassenrennen, freie Fahrt in offener Welt, Rennen bei Tag und Nacht.
+Rundstreckenrennen fürs Android-Handy gegen KI-Gegner und Freunde im selben WLAN: 40 Autos in 10 Klassen, 10 Sponsoren-Lackierungen, 7 Strecken, Felder mit bis zu 60 Gegnern, Mehrklassenrennen, freie Fahrt in offener Welt, Rennen bei Tag und Nacht.
 Steuerung: Handy neigen oder Lenktasten (im Menü umschaltbar), Gas/Bremse als Touch-Felder.
 Unity 6000.0.85f2. Bauen: `sh Tools/build_android.sh` → `Builds/Android/GTMobile.apk`.
 
@@ -21,6 +21,7 @@ Gebäude und Bepflanzung sind vereinfacht und nicht nachgebaut. Das Spiel hat ke
 | Auto | Quelle | Lizenz |
 |---|---|---|
 | Porsche 911 GT3 R (auch die vereinfachte Fassung `Porsche992_KI`) | "porsche_992_gt3_r" von MattDoesBlender (sketchfab.com/MattDoesBlender), verändert | CC-BY-NC-SA-4.0, nur nicht-kommerziell |
+| Porsche 963 (`P963`) | [Porsche 963 LMDh Hypercar](https://sketchfab.com/3d-models/porsche-963-lmdh-hypercar-d786aa263a804254aa92543dda11dba0) von kilianhoffmann13, vereinfacht und verändert (Lackierung, Logos und Schriftzüge entfernt) | CC-BY 4.0 |
 | Concept H | [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), © 2024 Darmstadt Graphics Group GmbH, Modell und Texturen Eric Chadwick, vereinfacht und verändert, Logos entfernt | CC-BY 4.0 |
 | Falke 200 | [Sigil '07](https://sketchfab.com/models/22abe5284d4c4b55920b8462eb24a8c1) von Daniel Zhabotinsky, verändert (Embleme und Kennzeichen entfernt) | CC-BY 4.0 |
 | Mieze | wie Falke 200 (Sigil '07), zum Katzenauto umgebaut (`mieze()`) | CC-BY 4.0 |

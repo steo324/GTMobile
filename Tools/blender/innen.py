@@ -148,7 +148,7 @@ INNEN={'Kompakt':('modern','rund','grau'),'Mieze':('modern','rund','rosa'),'Spor
  'Roadster':('modern','rund','braun'),'Knirps':('klassik','rund','creme'),'Muscle':('klassik','rund','holz'),'MuscleS':('klassik','rund','schwarz'),'Keil':('klassik','rund','braun'),'Klassik':('klassik','rund','schwarz'),'Drift':('klassik','rund','schwarz'),'Rosso':('klassik','rund','tan'),
  'KompaktCup':('renn','rund','rot'),'Limousine':('renn','display','blau'),'Rallye':('renn','display','gelb'),'Hyper':('modern','display','orange'),'Nova':('renn','display','orange'),'Maunz':('modern','rund','orange'),
  'Titan':('renn','display','gelb'),'Zenit':('renn','display','gruen'),'Kaiju':('renn','display','blau'),'Falke':('renn','display','rot'),'BoxerGT4':('renn','display','gelb'),'TunerGT4':('renn','display','blau'),'MuscleGT4':('renn','display','rot'),'RossoGT4':('renn','display','rot'),
- 'Prototyp':('proto','display','blau'),'Orca':('proto','display','blau'),'Lynx':('proto','display','orange'),'Kometa':('proto','display','rot'),'Halcyon':('proto','display','blau'),'Raijin':('proto','display','gruen'),'Nordwind':('proto','display','gelb'),'Formel':('formel','display','rot')}
+ 'Prototyp':('proto','display','blau'),'Orca':('proto','display','blau'),'Lynx':('proto','display','orange'),'Kometa':('proto','display','rot'),'Halcyon':('proto','display','blau'),'Raijin':('proto','display','gruen'),'Nordwind':('proto','display','gelb'),'P963':('proto','display','rot'),'Formel':('formel','display','rot')}
 
 def innenraum(id):
     from mathutils.bvhtree import BVHTree

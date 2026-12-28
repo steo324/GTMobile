@@ -76,6 +76,7 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - Modelle: `Tools/blender/build_cars.py` (Blender 5.2, Quellen in `Tools/blender/quellen`) → `Assets/GT/CarModels/*.glb`:
   `blender -b --factory-startup -P Tools/blender/build_cars.py -- Tools/blender/quellen <Ausgabe> [id ...]`, danach die .glb kopieren.
   Vorne = −Y, Räder `WHEEL_xx`, Lenkrad `STEER_HR`, Lack-Material `Lack`. Für `Porsche992_KI` muss Porsche992.glb im Ausgabeordner liegen.
+- `P963` (Porsche 963): `p963()` in build_cars.py, Original als `quellen/kilian/porsche_963_lmdh_hypercar.glb` (nicht im Repo). Genesis GMR-001, Peugeot 9X8 und Alpine A480 von Sketchfab wurden 2026-12-28 geprüft und nicht übernommen: Daten aus fremden Spielen bzw. Mods, Lizenz des Hochladers nicht belastbar.
 - `Mieze` ist ein eigenes Katzenauto auf Basis des Falke 200 (keine geschützte Figur).
 - `Maunz` (Kater Maunz) ist ein eigener Katerkopf auf Rädern, komplett in `maunz()` gebaut; Innenschale mit Fenster nur von innen sichtbar.
 - Langstrecke: Hypercars und LMP2 entstehen aus `Haut` (Höhenfeld: Breite, Mitte, Kotflügel) + `lmp()`; GT3/GT4 baut `gt()` aus den vorhandenen Straßenautos in `Assets/GT/CarModels` um (Tabellen `GT3`, `GT4`). Radius und Länge aus der Blender-Ausgabe in `CarModels.Cars` eintragen.

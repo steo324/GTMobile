@@ -67,6 +67,8 @@ namespace GT.EditorTools
             Zhab("Drift", 4.17f, 0.276f, "Tiara GT '83 Tuned", 0.05f), Zhab("Knirps", 3.12f, 0.236f, "Lasley '67", 0.05f),
             Own("Hyper", 4.36f, 0.38f, "\"Car Concept\" © 2024 Darmstadt Graphics Group GmbH, Modell und Texturen Eric Chadwick, CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht und verändert", 0.09f),
             Own("Prototyp", 5.10f, 0.35f, "eigenes Modell"), Own("Formel", 5.24f, 0.345f, "eigenes Modell"), Own("Maunz", 3.37f, 0.33f, "eigenes Modell"),
+            // Id nicht mit "Porsche" beginnen lassen: FindPieces behandelt diese Namen gesondert
+            Own("P963", 5.07f, 0.353f, "\"Porsche 963 LMDh Hypercar\" von kilianhoffmann13 (sketchfab.com/kilianhoffmann13), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht und verändert"),
             // Le-Mans-Hypercars und LMP2: eigene Entwuerfe
             Own("Kometa", 5.23f, 0.35f, "eigenes Modell"), Own("Halcyon", 5.24f, 0.35f, "eigenes Modell"), Own("Raijin", 5.18f, 0.35f, "eigenes Modell"), Own("Nordwind", 5.19f, 0.35f, "eigenes Modell"),
             Own("Orca", 4.96f, 0.345f, "eigenes Modell"), Own("Lynx", 4.95f, 0.345f, "eigenes Modell"),
@@ -870,7 +872,7 @@ namespace GT.EditorTools
                 for (int s = 0; s < p.mesh.subMeshCount; s++)
                 {
                     var mat = s < p.mats.Length ? p.mats[s] : p.mats[p.mats.Length - 1];
-                    if (!mat) continue;
+                    if (!mat || p.mesh.GetIndexCount(s) == 0) continue;     // leere Teilnetze laesst CombineMeshes weg, dann verrutschen alle Materialien
                     if (!byMat.TryGetValue(mat, out var l)) { byMat[mat] = l = new List<CombineInstance>(); order.Add(mat); }
                     l.Add(new CombineInstance { mesh = p.mesh, subMeshIndex = s, transform = toLocal * p.m });
                 }

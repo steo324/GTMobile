@@ -18,3 +18,7 @@
 # Texturen und Netze der Landschaft entstehen beim Build (NaturBuild.Run)
 /Assets/GT/Resources/Natur/
 /Assets/GT/Resources/Natur.meta
+
+# Sketchfab-Originale (Links in der README)
+/Tools/blender/quellen/kilian/
+/Tools/blender/quellen/zhab/

@@ -1,6 +1,7 @@
 """Baut die Automodelle fuer GT Rennen Mobile (Blender 5.x, headless).
 blender -b --factory-startup -P build_cars.py -- <Quellen-Ordner> <Ausgabe-Ordner> [id ...]
 Quellen: khronos/CarConcept.glb (CC-BY 4.0) und zhab/<name>_-_low_poly_model.glb (Daniel Zhabotinsky, CC-BY 4.0, nicht im Repo, Links in README). Formel, Prototyp und Maunz entstehen komplett hier.
+          kilian/porsche_963_lmdh_hypercar.glb (kilianhoffmann13, CC-BY 4.0, nicht im Repo).
 Vorne = -Y, oben = Z, Meter, Boden z = 0, links = +X. Raeder heissen WHEEL_xx, Lenkrad STEER_HR."""
 import bpy, bmesh, sys, math, os
 from mathutils import Vector, Matrix
@@ -246,6 +247,56 @@ def porsche_ki():
         t=tris(o)
         if t>150 : decimate(o, .06 if t>4000 else .12 if t>800 else .3)
     return [o for o in bpy.data.objects]
+
+def p963():
+    """Porsche 963 LMDh von kilianhoffmann13 (Sketchfab, CC-BY 4.0; Original nicht im Repo, Link in README).
+    Lackierung, Logos und Schriftzuege des Originals entfallen: alle Aussenflaechen bekommen den Spiel-Lack."""
+    bpy.ops.import_scene.gltf(filepath=SRC+"/kilian/porsche_963_lmdh_hypercar.glb"); bpy.context.view_layer.update()
+    weg={71,72,75,76,77,78,79,86,92,108,206,48,62,44,58,51,52,53,54,55,65,66,67,68,16,20,21,22,24,25,28,29,30,23,47,61,50,64,15,170,171,172,173,174,176,177,178,190,194,198,202}
+    ziel={'Lack':.13,'Schwarz':.10,'Kante':.10,'Innen':.09,'Cockpit':.05,'Reifen':.16,'FelgeDunkel':.7,'Bremse':.12,'Zange':.25,'Licht':.12,'Ruecklicht':.5,'Glas':.4,'Scheibe':1}
+    grp={}
+    for o in [q for q in bpy.data.objects if q.type=='MESH']:
+        n=int(o.name.split('.')[0].split('_')[1]); e=o.parent.name; m0=o.data.materials[0].name
+        if n in weg or e.startswith('Air Jacks'): continue
+        p=[o.matrix_world@v.co for v in o.data.vertices]; c=sum(p,Vector())/len(p); s='L' if c.x>0 else 'R'; tag=('F' if c.y<0 else 'R')+s; g='Koerper'
+        m='Lack' if m0.startswith('Material') else 'Schwarz' if n in(146,168) else 'Glas' if m0=='Glass' else 'Schwarz'
+        if n in(104,152): m='Kante'
+        if n in(17,19,18): m='Cockpit'
+        elif e.startswith('Cockpit') and m!='Glas' or n in(46,60): m='Innen'
+        if m0=='MIRROR': m='Scheibe'
+        if m0=='LCOVER_RED': m='Ruecklicht'
+        if m0=='LightsBlue': m='Licht'
+        if e.startswith('Tyre'): g='WHEEL_'+tag; m='Reifen' if m0=='SCG_TYRE' else 'FelgeDunkel'
+        elif e.startswith('Disk'): g='WHEEL_'+tag if m0=='rotor_render' else 'SUSP_'+tag; m='Bremse' if m0=='rotor_render' else 'Schwarz'
+        elif e.startswith('Brake'): g='SUSP_'+tag; m='Zange'
+        elif e.startswith('Steering'): g='STEER_HR'; m='Cockpit'
+        elif n in(126,104,106): g='TEIL_StossV'
+        elif n in(152,96,138,140,88): g='TEIL_Fluegel'
+        me=o.data.copy(); me.transform(o.matrix_world)
+        # gespiegelte Haelfte: Mesh.transform dreht die Flaechen schon selbst richtig
+        if n in(142,126,128):       # Haube, Nase, Dachhutze: linke und rechte Haelfte sind gegenlaeufig
+            b=bmesh.new(); b.from_mesh(me); bmesh.ops.remove_doubles(b,verts=b.verts,dist=.0004); bmesh.ops.recalc_face_normals(b,faces=b.faces); b.to_mesh(me); b.free()
+            if sum(q.area*q.normal.z for q in me.polygons)<0: me.flip_normals()
+        while me.uv_layers: me.uv_layers.remove(me.uv_layers[0])      # Originaltexturen entfallen
+        while me.color_attributes: me.color_attributes.remove(me.color_attributes[0])
+        me.uv_layers.new(name='UVMap').data.foreach_set('uv',[0.]*(2*len(me.loops))); remat(me,[m]); grp.setdefault((g,m),[]).append(link(bpy.data.objects.new('n',me)))
+    neu={}
+    for (g,m),v in grp.items():
+        q=join(v,'q'); b=bmesh.new(); b.from_mesh(q.data); bmesh.ops.remove_doubles(b,verts=b.verts,dist=.0004); b.to_mesh(q.data); b.free()
+        if q.data.attributes.get('custom_normal'): q.data.attributes.remove(q.data.attributes['custom_normal'])
+        if m=='Glas':       # Scheiben sind doppelt: innere Lage weg, sonst flimmern im Cockpit Splitter
+            b=bmesh.new(); b.from_mesh(q.data); b.normal_update(); cab=Vector((0,-.2,.6)); bmesh.ops.delete(b,geom=[f for f in b.faces if f.normal.dot(f.calc_center_median()-cab)<.25*(f.calc_center_median()-cab).length],context='FACES'); b.to_mesh(q.data); b.free()
+        t=tris(q); r=ziel[m]
+        if t>300 and r<1: decimate(q,r)
+        smooth(q,42); print('  963',g,m,t,'->',tris(q)); neu.setdefault(g,[]).append(q)
+    keep=[q for v in neu.values() for q in v]
+    for o in list(bpy.data.objects):
+        if o not in keep: bpy.data.objects.remove(o)
+    r=[join(v,k) for k,v in neu.items()]; lo=min(v.co.z for o in r if o.name[:5]=='WHEEL' for v in o.data.vertices)
+    for o in r: o.data.transform(Matrix.Translation((0,0,-lo)))
+    for o in r: 
+        if o.name[:5]=='WHEEL': z=[v.co.z for v in o.data.vertices]; print('RAD 963 %.3f'%((max(z)-min(z))/2))
+    return r
 
 def zhab(file, tex=False, rename={}, drop=()):
     """Autos von Daniel Zhabotinsky (CC-BY 4.0, Sketchfab). Alle teilen sich dieselben Texturen: nur Modelle mit tex=True
@@ -769,7 +820,7 @@ GT4={'BoxerGT4':dict(basis='Boxer',gross=1.03,flach=.97,breit=1.02,backe=.03,spe
  'MuscleGT4':dict(basis='Muscle',gross=1.0,flach=.90,breit=1.03,backe=.04,speichen=5,schlitze='gross',auspuff='seite',schwan=False,reifen=1.05),
  'RossoGT4':dict(basis='Rosso',gross=1.0,flach=.98,breit=1.02,backe=.02,speichen=6,schlitze='nase',auspuff='heck',schwan=True,reifen=1.03)}
 
-CARS={'Kometa':kometa,'Halcyon':halcyon,'Raijin':raijin,'Nordwind':nordwind,'Orca':orca,'Lynx':lynx,'Maunz':maunz,'Mieze':mieze,'Formel':formel,'Prototyp':prototyp,'Hyper':hyper,'Porsche992_KI':porsche_ki,
+CARS={'P963':p963,'Kometa':kometa,'Halcyon':halcyon,'Raijin':raijin,'Nordwind':nordwind,'Orca':orca,'Lynx':lynx,'Maunz':maunz,'Mieze':mieze,'Formel':formel,'Prototyp':prototyp,'Hyper':hyper,'Porsche992_KI':porsche_ki,
  'Kompakt':lambda:zhab('sigil_07',True), 'Sport':lambda:zhab('saba_v12_95',True), 'KompaktCup':lambda:zhab('asti_stradale_89',True,{'UCB_BOTTOM':'UCB_BOTTOM_Asti'}),
  'Roadster':lambda:zhab('roadster_00'), 'Muscle':lambda:zhab('palomino_special_67'), 'MuscleS':lambda:zhab('duke_69'), 'Limousine':lambda:zhab('kiri_94_racemod'),
  'Coupe':lambda:zhab('jdm_sport_99'), 'Tuner':lambda:zhab('tozzo_98_tuned',drop=('TrimStock',)), 'Mittelmotor':lambda:zhab('nfr_90'),
