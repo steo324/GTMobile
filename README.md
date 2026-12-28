@@ -1,6 +1,6 @@
 # GT Rennen Mobile
 
-Rundstreckenrennen fürs Android-Handy gegen KI-Gegner und Freunde im selben WLAN: 40 Autos in 10 Klassen, 10 Sponsoren-Lackierungen, 7 Strecken, Felder mit bis zu 60 Gegnern, Mehrklassenrennen, freie Fahrt in offener Welt, Rennen bei Tag und Nacht.
+Rundstreckenrennen fürs Android-Handy gegen KI-Gegner und Freunde im selben WLAN: 44 Autos in 10 Klassen, 10 Sponsoren-Lackierungen, 7 Strecken, Felder mit bis zu 60 Gegnern, Mehrklassenrennen, freie Fahrt in offener Welt, Rennen bei Tag und Nacht.
 Schadensmodell mit Totalschaden: Hauben, Türen, Kotflügel und Räder reißen ab, Scheiben splittern, darunter kommen Motor und Rohbau zum Vorschein. Wer versetzt trifft, wird herumgeschleudert, abgerissene Teile fliegen mit dem Schwung weiter. Fangzäune auf den Ovalen.
 Steuerung: Handy neigen oder Lenktasten (im Menü umschaltbar), Gas/Bremse als Touch-Felder.
 Unity 6000.0.85f2. Bauen: `sh Tools/build_android.sh` → `Builds/Android/GTMobile.apk`.
@@ -46,6 +46,7 @@ Gebäude und Bepflanzung sind vereinfacht und nicht nachgebaut. Das Spiel hat ke
 | Sponsoren-Lackierungen | eigene Grafiken mit erfundenen Marken (`Tools/sponsoren/bauen.sh`) | – |
 | GT3- und GT4-Umbauten: Titan, Vento, Kaiju, Habicht, Stinger GT4, Tozzo GT4, Palomino GT4, Ghepardo GT4 | umgebaut aus Phoenix '93, Saba V12 '95, JDM Sport '99, NFR '90, Stinger '96, Tozzo '98 Tuned, Palomino Special '67, Cheetah '84 von Daniel Zhabotinsky (Links oben) | CC-BY 4.0 |
 | Nova GT3 | umgebaut aus "Car Concept" (c) 2024 Darmstadt Graphics Group GmbH, Eric Chadwick | CC-BY 4.0 |
+| Isar GT3, Cinghiale GT3, Neckar GT3-R, Kea GT3 | eigene Modelle (`Tools/blender/gt3.py`) | – |
 | Aero P2, Orca P2-07, Lynx P2 Evo, Kometa LMH, Halcyon V-GTP, Raijin 9, Nordwind LMDh, Monoposto F, Kater Maunz | eigene Modelle (`Tools/blender/build_cars.py`) | – |
 
 ## Landschaft

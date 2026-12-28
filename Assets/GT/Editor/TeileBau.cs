@@ -14,7 +14,7 @@ namespace GT.EditorTools
     {
         // Autos mit eigenem Motor im Modell
         static readonly HashSet<string> Eigen = new HashSet<string> { "Knirps", "Drift", "Muscle", "MuscleS", "MuscleGT4", "Rallye", "KompaktCup", "Limousine", "Sport", "Zenit" };
-        static readonly HashSet<string> Vorn = new HashSet<string> { "Kompakt", "Mieze", "Phoenix", "Tuner", "Coupe", "Limousine", "Titan", "Kaiju", "TunerGT4", "Knirps", "Drift", "Muscle", "MuscleS", "MuscleGT4", "Rallye", "KompaktCup" };
+        static readonly HashSet<string> Vorn = new HashSet<string> { "Kompakt", "Mieze", "Phoenix", "Tuner", "Coupe", "Limousine", "Titan", "Kaiju", "TunerGT4", "Knirps", "Drift", "Muscle", "MuscleS", "MuscleGT4", "Rallye", "KompaktCup", "Isar" };
         const float R = 0.05f;      // Raster der Aussenhaut
 
         class Netz

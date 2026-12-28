@@ -820,7 +820,8 @@ GT4={'BoxerGT4':dict(basis='Boxer',gross=1.03,flach=.97,breit=1.02,backe=.03,spe
  'MuscleGT4':dict(basis='Muscle',gross=1.0,flach=.90,breit=1.03,backe=.04,speichen=5,schlitze='gross',auspuff='seite',schwan=False,reifen=1.05),
  'RossoGT4':dict(basis='Rosso',gross=1.0,flach=.98,breit=1.02,backe=.02,speichen=6,schlitze='nase',auspuff='heck',schwan=True,reifen=1.03)}
 
-CARS={'P963':p963,'Kometa':kometa,'Halcyon':halcyon,'Raijin':raijin,'Nordwind':nordwind,'Orca':orca,'Lynx':lynx,'Maunz':maunz,'Mieze':mieze,'Formel':formel,'Prototyp':prototyp,'Hyper':hyper,'Porsche992_KI':porsche_ki,
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"gt3.py"),encoding="utf-8").read())
+CARS={'Isar':isar,'Cinghiale':cinghiale,'Neckar':neckar,'Kea':kea,'P963':p963,'Kometa':kometa,'Halcyon':halcyon,'Raijin':raijin,'Nordwind':nordwind,'Orca':orca,'Lynx':lynx,'Maunz':maunz,'Mieze':mieze,'Formel':formel,'Prototyp':prototyp,'Hyper':hyper,'Porsche992_KI':porsche_ki,
  'Kompakt':lambda:zhab('sigil_07',True), 'Sport':lambda:zhab('saba_v12_95',True), 'KompaktCup':lambda:zhab('asti_stradale_89',True,{'UCB_BOTTOM':'UCB_BOTTOM_Asti'}),
  'Roadster':lambda:zhab('roadster_00'), 'Muscle':lambda:zhab('palomino_special_67'), 'MuscleS':lambda:zhab('duke_69'), 'Limousine':lambda:zhab('kiri_94_racemod'),
  'Coupe':lambda:zhab('jdm_sport_99'), 'Tuner':lambda:zhab('tozzo_98_tuned',drop=('TrimStock',)), 'Mittelmotor':lambda:zhab('nfr_90'),

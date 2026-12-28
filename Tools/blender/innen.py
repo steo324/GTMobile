@@ -143,8 +143,9 @@ def schalttafel(p,w=.20,h=.12,ak='rot'):
         for sz in (-1,1): o.append(zyl(.003,.0015,'I_Metall_chrom',8,p=(sx*w*.46,0,sz*h*.42)))
     return setz(o,Matrix.Translation(p)@Matrix.Rotation(math.radians(12),4,'X'))
 
+GT3NEU=('Isar','Cinghiale','Neckar','Kea')
 # id: (Art, Anzeige, Akzentfarbe)
-INNEN={'Kompakt':('modern','rund','grau'),'Mieze':('modern','rund','rosa'),'Sport':('modern','rund','orange'),'Coupe':('modern','rund','blau'),'Tuner':('modern','rund','rot'),'Phoenix':('modern','rund','grau'),'Boxer':('modern','rund','tan'),'Mittelmotor':('modern','rund','rot'),
+INNEN={'Isar':('proto','display','blau'),'Cinghiale':('proto','display','gruen'),'Neckar':('proto','display','rot'),'Kea':('proto','display','orange'),'Kompakt':('modern','rund','grau'),'Mieze':('modern','rund','rosa'),'Sport':('modern','rund','orange'),'Coupe':('modern','rund','blau'),'Tuner':('modern','rund','rot'),'Phoenix':('modern','rund','grau'),'Boxer':('modern','rund','tan'),'Mittelmotor':('modern','rund','rot'),
  'Roadster':('modern','rund','braun'),'Knirps':('klassik','rund','creme'),'Muscle':('klassik','rund','holz'),'MuscleS':('klassik','rund','schwarz'),'Keil':('klassik','rund','braun'),'Klassik':('klassik','rund','schwarz'),'Drift':('klassik','rund','schwarz'),'Rosso':('klassik','rund','tan'),
  'KompaktCup':('renn','rund','rot'),'Limousine':('renn','display','blau'),'Rallye':('renn','display','gelb'),'Hyper':('modern','display','orange'),'Nova':('renn','display','orange'),'Maunz':('modern','rund','orange'),
  'Titan':('renn','display','gelb'),'Zenit':('renn','display','gruen'),'Kaiju':('renn','display','blau'),'Falke':('renn','display','rot'),'BoxerGT4':('renn','display','gelb'),'TunerGT4':('renn','display','blau'),'MuscleGT4':('renn','display','rot'),'RossoGT4':('renn','display','rot'),
@@ -270,11 +271,16 @@ def innenraum(id):
                 g=[box('ra',(-.078,-.006,-.040),(.078,.004,.040),'I_Glanz_schwarz',.004)]; f=flaeche('DISPLAY_MITTE',.142,.068,'A_DISPLAY'); M=Matrix.Translation((0,h+.016,C.z-.092))@Matrix.Rotation(math.radians(10),4,'X'); setz(g,M); o+=g; f.matrix_world=M@Matrix.Translation((0,.0046,0)); knoten.append(f)
                 for i in range(3): g=knopf(.045-.045*i,0,.011,'schwarz',0,'dreh'); h2=nach_vorn(0,C.z-.165); setz(g,Matrix.Translation((0,(h2 if h2 is not None and h2<C.y+.12 else h)+.006,C.z-.165))); o+=g
     elif art=='proto':
-        B=.40; yd=C.y-.10
+        gt=id in GT3NEU; B=.60 if gt else .40; yd=C.y-.10; k0=len(o); n0=len(knoten)      # GT3: breitere, hoehere Kabine
         o.append(loft('ar',[(yd-.30,B*.96,.40,.585),(yd-.10,B,.40,.612),(yd-.02,B,.42,.600),(yd,B*.985,.44,.580)],'I_Alcantara_schwarz',7,n=48,k=3)); o.append(loft('af',[(yd-.004,B*.96,.445,.572),(yd+.004,B*.955,.45,.567)],'I_Carbon_anthrazit',7,n=48,k=1))
-        o+=schalttafel((-.115,yd+.012,.508),.19,.105,ak); f=flaeche('DISPLAY_MITTE',.120,.070,'A_DISPLAY'); f.matrix_world=Matrix.Translation((.030-.0,yd+.013,.52)); knoten.append(f); o.append(box('dr',(.030-.066,yd,.479),(.030+.066,yd+.0125,.561),'I_Kunststoff_schwarz',.004))
+        o+=schalttafel((-.115-(.025 if gt else 0),yd+.012,.508),.19,.105,ak); f=flaeche('DISPLAY_MITTE',.120,.070,'A_DISPLAY'); f.matrix_world=Matrix.Translation((.030-.0,yd+.013,.52)); knoten.append(f); o.append(box('dr',(.030-.066,yd,.479),(.030+.066,yd+.0125,.561),'I_Kunststoff_schwarz',.004))
         o+=sitz(C.x,C.y+.62,.12,.62,'renn',ak); o.append(box('mt',(-.035,C.y-.05,.10),(.0,C.y+.60,.34),'I_Carbon_anthrazit',.012)); o.append(box('bo',(-.42,C.y-.35,.085),(.44,C.y+.75,.10),'I_Carbon_anthrazit',0))
-        for x in (.44,-.42): o.append(box('sw',(x-.012,C.y-.30,.10),(x+.012,C.y+.72,.44),'I_Alcantara_schwarz',.01))
+        for x in ((.60,-.60) if gt else (.44,-.42)): o.append(box('sw',(x-.012,C.y-.30,.10),(x+.012,C.y+.72,.44),'I_Alcantara_schwarz',.01))
         o.append(tube('ts',[(-.26,C.y+.30,.20),(-.26,C.y+.55,.20)],.055,'I_Glanz_rot',20)); 
         for s in (0,1): o.append(tube('kl',[(.34-s*.02,yd,.57),(.40,yd+.05,.50),(.42,C.y+.2,.42-s*.02)],.005,'I_Kunststoff_'+('rot' if s else 'schwarz'),8))
+        if gt:
+            dz=C.z-.66; o.append(box('bo',(-.60,C.y-.35,.12),(.60,C.y+.95,.135),'I_Carbon_anthrazit',0)); o.append(box('bw',(-.60,C.y+.95,.12),(.60,C.y+.97,.80),'I_Carbon_anthrazit',0))
+            for q in o[k0:-2]:
+                if q and q.name.split('.')[0] in('ar','af','dr','ta','sl','kn') or q and min(v.co.z for v in q.data.vertices)>.36: q.data.transform(Matrix.Translation((0,0,dz)))
+            for q in knoten[n0:]: q.matrix_world=Matrix.Translation((0,0,dz))@q.matrix_world
     o=[q for q in o if q]; k=join(o,'INNEN'); print('INNEN',id,'Neigung %.0f R %.3f Mitte %.2f %.2f %.2f'%(math.degrees(neig),R,*C),'Sitze',len(sitze)); return [k]+knoten
