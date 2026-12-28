@@ -6,9 +6,16 @@ namespace GT
     /// <summary>Sonne, Himmel mit volumetrischen Wolken, Dunst, Umgebungslicht am Auto und Spiegelungen.</summary>
     public class Umwelt : MonoBehaviour
     {
-        public static readonly Vector3 ZurSonne = -(Quaternion.Euler(27f, -38f, 0) * Vector3.forward);
+        /// <summary>Tageszeit: nachts ist die "Sonne" der Mond. Umschalten mit Zeit() vor dem Streckenaufbau, weil die Beleuchtung dabei berechnet wird.</summary>
+        public static bool Nacht;
+        static readonly Vector3 zurSonneTag = -(Quaternion.Euler(27f, -38f, 0) * Vector3.forward), zumMond = -(Quaternion.Euler(33f, 128f, 0) * Vector3.forward);
+        public static Vector3 ZurSonne => Nacht ? zumMond : zurSonneTag;
         // lineare Werte
-        public static readonly Color SonneFarbe = new Color(1.42f, 1.27f, 1.02f), Himmel = new Color(0.33f, 0.43f, 0.62f), Rand = new Color(0.46f, 0.52f, 0.58f), Dunst = new Color(0.50f, 0.60f, 0.70f);
+        static readonly Color sonneTag = new Color(1.42f, 1.27f, 1.02f), himmelTag = new Color(0.33f, 0.43f, 0.62f), randTag = new Color(0.46f, 0.52f, 0.58f);
+        public static Color SonneFarbe => Nacht ? new Color(0.085f, 0.110f, 0.160f) : sonneTag;
+        public static Color Himmel => Nacht ? new Color(0.022f, 0.030f, 0.052f) : himmelTag;
+        public static Color Rand => Nacht ? new Color(0.020f, 0.026f, 0.040f) : randTag;
+        public static Color Dunst => Nacht ? new Color(0.0085f, 0.0125f, 0.0230f) : new Color(0.50f, 0.60f, 0.70f);
         public static Unity.Mathematics.float3 V(Color c) => new Unity.Mathematics.float3(c.r, c.g, c.b);
         const float WetterKachel = 10500f, Bedeckung = 0.50f;
         const int Kacheln = 8;
@@ -21,15 +28,15 @@ namespace GT
         public void Init()
         {
             sonne = new GameObject("Sonne").AddComponent<Light>();
-            sonne.type = LightType.Directional; sonne.transform.rotation = Quaternion.LookRotation(-ZurSonne);
-            sonne.color = new Color(Mathf.LinearToGammaSpace(1f), Mathf.LinearToGammaSpace(SonneFarbe.g / SonneFarbe.r), Mathf.LinearToGammaSpace(SonneFarbe.b / SonneFarbe.r)); sonne.intensity = Staerke;
+            sonne.type = LightType.Directional;
             sonne.shadowStrength = 1f; sonne.shadowBias = 0.06f; sonne.shadowNormalBias = 0.35f;
-            RenderSettings.sun = sonne; RenderSettings.ambientMode = AmbientMode.Trilight; RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogDensity = Dichte; RenderSettings.fogColor = Dunst.gamma;
+            RenderSettings.sun = sonne; RenderSettings.ambientMode = AmbientMode.Trilight; RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared;
+            Farben(); sonneStudio = false;
             if (!Landschaft.Moeglich) return;
+            gameObject.AddComponent<Lichtanlage>();
             var wk = Landschaft.Bild("Wolkenkarte");
             Shader.SetGlobalTexture("_GTWetter", wk);
-            Shader.SetGlobalVector("_GTHimmel", Himmel); Shader.SetGlobalVector("_GTRand", Rand); Shader.SetGlobalVector("_GTDunst", new Vector4(Dunst.r, Dunst.g, Dunst.b, Dichte)); Shader.SetGlobalVector("_GTSonne", ZurSonne);
-            Shader.SetGlobalVector("_SonneFarbe", SonneFarbe); Shader.SetGlobalVector("_GTGrund", new Vector4(0.10f, 0.13f, 0.06f, 1)); Shader.SetGlobalVector("_GTWind", new Vector4(0.87f, 0.49f, 1, 0));
+            Shader.SetGlobalVector("_GTWind", new Vector4(0.87f, 0.49f, 1, 0));
             wolken = new Material(Resources.Load<Material>("ShaderRefs/Wolken")); wolken.SetTexture("_Rausch", Resources.Load<Texture3D>("Natur/Rauschen"));
             himmel = new Material(Resources.Load<Material>("ShaderRefs/Himmel")); RenderSettings.skybox = himmel;
             cb = new CommandBuffer { name = "Wolken" };
@@ -39,8 +46,30 @@ namespace GT
             strahlen = gameObject.AddComponent<Strahlen>(); strahlen.Init(this);
             Anwenden();
         }
-        static float Staerke => SonneFarbe.r;
-        const float Dichte = 0.00072f;
+        static float Staerke => SonneFarbe.maxColorComponent;
+        static float Dichte => Nacht ? 0.00125f : 0.00072f;
+        bool sonneStudio;
+
+        /// <summary>Tag oder Nacht einstellen; der Himmel wird neu gezeichnet, wenn sich etwas aendert.</summary>
+        public void Zeit(bool nacht)
+        {
+            if (nacht == Nacht) return;
+            Nacht = nacht; Farben(); sonneStudio = false; zeit = 0; groesse = 0;
+            if (strahlen) strahlen.Neu();
+            if (wolken != null) Anwenden();
+        }
+        void Farben()
+        {
+            SonneStellen(ZurSonne, SonneFarbe);
+            RenderSettings.fogDensity = Dichte; RenderSettings.fogColor = Dunst.gamma; QualitySettings.pixelLightCount = 4;
+            Shader.SetGlobalVector("_GTHimmel", Himmel); Shader.SetGlobalVector("_GTRand", Rand); Shader.SetGlobalVector("_GTDunst", new Vector4(Dunst.r, Dunst.g, Dunst.b, Dichte)); Shader.SetGlobalVector("_GTSonne", ZurSonne);
+            Shader.SetGlobalVector("_SonneFarbe", SonneFarbe); Shader.SetGlobalVector("_GTGrund", Nacht ? new Vector4(0.003f, 0.005f, 0.005f, 1) : new Vector4(0.10f, 0.13f, 0.06f, 1)); Shader.SetGlobalFloat("_GTNacht", Nacht ? 1 : 0);
+        }
+        void SonneStellen(Vector3 zu, Color f)
+        {
+            float m = f.maxColorComponent; sonne.transform.rotation = Quaternion.LookRotation(-zu);
+            sonne.color = new Color(Mathf.LinearToGammaSpace(f.r / m), Mathf.LinearToGammaSpace(f.g / m), Mathf.LinearToGammaSpace(f.b / m)); sonne.intensity = m;
+        }
 
         /// <summary>Nach einem Wechsel der Grafikstufe.</summary>
         public void Anwenden()
@@ -96,10 +125,15 @@ namespace GT
             if (!studio && Time.unscaledTime - spiegelZeit > (stufe >= 2 ? 1.5f : 12f)) { spiegelZeit = Time.unscaledTime; spiegel.RenderProbe(); }
         }
 
+        /// <summary>Tageslicht der Fahrzeugauswahl ohne Ueberblendung einschalten.</summary>
+        public void StudioSofort() { studio = true; zeit = 1; Umgebung(true); }
+
         /// <summary>Autos nutzen Unitys Licht: Himmel, Rueckwurf und Wolkenschatten am Ort des Spielers.</summary>
-        void Umgebung()
+        void Umgebung(bool sofort = false)
         {
-            Color oben = Himmel, seite = Rand * 0.62f, unten = new Color(0.10f, 0.12f, 0.07f); float wolke = 1;
+            // Fahrzeugauswahl immer in Tageslicht, auch wenn draussen Nacht ist
+            if (studio != sonneStudio) { sonneStudio = studio; if (studio) SonneStellen(zurSonneTag, sonneTag); else SonneStellen(ZurSonne, SonneFarbe); }
+            Color oben = studio ? himmelTag : Himmel, seite = (studio ? randTag : Rand) * 0.62f, unten = Nacht && !studio ? new Color(0.004f, 0.005f, 0.005f) : new Color(0.10f, 0.12f, 0.07f); float wolke = 1;
             var l = Landschaft.Aktuell;
             if (l && auto && !studio)
             {
@@ -107,9 +141,11 @@ namespace GT
                 oben = new Color(Himmel.r * a.w + a.x, Himmel.g * a.w + a.y, Himmel.b * a.w + a.z); seite = new Color(Rand.r * 0.55f * a.w + a.x + b.x * 0.5f, Rand.g * 0.55f * a.w + a.y + b.y * 0.5f, Rand.b * 0.55f * a.w + a.z + b.z * 0.5f); unten = new Color(b.x, b.y, b.z);
                 wolke = Wolkenschatten(auto.position);
             }
-            float k = 1 - Mathf.Exp(-Time.unscaledDeltaTime * 8);
+            // nachts im Cockpit: schwaches Licht der Instrumente, sonst sieht man den Innenraum nicht
+            var km = Camera.main; if (Nacht && !studio && km && km.nearClipPlane < 0.1f) { var i = new Color(0.075f, 0.085f, 0.105f); oben += i; seite += i; unten += i * 1.6f; }
+            float k = sofort ? 1 : 1 - Mathf.Exp(-Time.unscaledDeltaTime * 8);
             RenderSettings.ambientSkyColor = Color.Lerp(RenderSettings.ambientSkyColor, oben.gamma, k); RenderSettings.ambientEquatorColor = Color.Lerp(RenderSettings.ambientEquatorColor, seite.gamma, k); RenderSettings.ambientGroundColor = Color.Lerp(RenderSettings.ambientGroundColor, unten.gamma, k);
-            zeit = Mathf.Lerp(zeit <= 0 ? 1 : zeit, wolke, k); sonne.intensity = Staerke * zeit;
+            zeit = Mathf.Lerp(zeit <= 0 ? 1 : zeit, wolke, k); sonne.intensity = (studio ? sonneTag.r : Staerke) * zeit;
             Shader.SetGlobalVector("_GTNah", new Vector4(QualitySettings.shadowDistance, zeit, Landschaft.Aktuell ? 1 : 0, 0));
         }
         /// <summary>Wie GTWolkenschatten im Shader.</summary>

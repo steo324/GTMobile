@@ -21,7 +21,8 @@ namespace GT
         Camera cam;
         CarModel model; RaceCar modelOf;
         Vector3 smoothDir;
-        float speedFov;
+        public Vector3 g; public float wackeln, aktion = 1f;     // Fliehkraft und Erschuetterung aus Gefuehl.cs; aktion 0 = ruhige Kamera, 1 = aggressiv
+        float speedFov, roll;
         Vector3 pos;
 
         void Awake()
@@ -33,6 +34,7 @@ namespace GT
             seatFwd = PlayerPrefs.GetFloat("cam.seatFwd", 0);
             zoom = PlayerPrefs.GetFloat("cam.zoom", 1f);
             autoReturn = PlayerPrefs.GetInt("cam.return", 1) == 1;
+            aktion = PlayerPrefs.GetFloat("cam.aktion", 1f);
         }
 
         public void Save()
@@ -43,11 +45,12 @@ namespace GT
             PlayerPrefs.SetFloat("cam.seatFwd", seatFwd);
             PlayerPrefs.SetFloat("cam.zoom", zoom);
             PlayerPrefs.SetInt("cam.return", autoReturn ? 1 : 0);
+            PlayerPrefs.SetFloat("cam.aktion", aktion);
         }
 
         public void Defaults()
         {
-            fov = 65f; seatUp = seatFwd = 0; zoom = 1f; autoReturn = true; yaw = pitch = 0;
+            fov = 65f; seatUp = seatFwd = 0; zoom = 1f; aktion = 1f; autoReturn = true; yaw = pitch = 0;
             Save();
         }
 
@@ -103,15 +106,17 @@ namespace GT
             Vector3 vel = car.rb.linearVelocity;
             // Tempogefuehl: Sichtfeld waechst mit der Geschwindigkeit
             speedFov = Mathf.Lerp(speedFov, Mathf.Clamp01((vel.magnitude - 15f) / 60f), 1f - Mathf.Exp(-Time.deltaTime * 3f));
-            cam.fieldOfView = mode >= Mode.Motorhaube ? fov + 5f + speedFov * 7f : fov + speedFov * 14f;
+            cam.fieldOfView = Mathf.Min(105f, mode >= Mode.Motorhaube ? fov + 5f + speedFov * Mathf.Lerp(7f, 17f, aktion) : fov + speedFov * Mathf.Lerp(14f, 25f, aktion));
+            float dtg = Time.deltaTime; roll = Mathf.Lerp(roll, Mathf.Clamp(g.x, -2.5f, 2.5f) * aktion, 1 - Mathf.Exp(-dtg * 6));
             var head = Quaternion.Euler(pitch, yaw, 0);
             switch (mode)
             {
                 case Mode.Verfolger:
                 case Mode.Weit:
                 {
-                    float dist = (mode == Mode.Weit ? 8.5f : 5.8f) * zoom;
-                    float height = (mode == Mode.Weit ? 3.6f : 2.7f) * Mathf.Lerp(1f, zoom, 0.8f);
+                    // tief und nah am Heck; beim Beschleunigen zieht das Auto davon, beim Bremsen kommt es naeher
+                    float dist = (mode == Mode.Weit ? 8.5f : Mathf.Lerp(5.8f, 5.1f, aktion)) * zoom * (1 + Mathf.Clamp(g.z, -1.6f, 1.2f) * 0.07f * aktion);
+                    float height = (mode == Mode.Weit ? 3.6f : Mathf.Lerp(2.7f, 1.95f, aktion)) * Mathf.Lerp(1f, zoom, 0.8f);
                     Vector3 want = t.forward;
                     if (vel.magnitude > 3f && Vector3.Dot(vel.normalized, t.forward) > -0.2f) want = Vector3.Lerp(t.forward, vel.normalized, 0.45f);
                     want.y = 0;
@@ -130,7 +135,7 @@ namespace GT
                     transform.position = pos;
                     // gerade nach vorn blickt die Kamera voraus, zur Seite gedreht aufs Auto
                     float ahead = 5f * Mathf.Clamp01(1f - Mathf.Abs(yaw) / 60f) * Mathf.Clamp01(1f - Mathf.Abs(pitch) / 40f);
-                    transform.rotation = Quaternion.LookRotation(t.position + Vector3.up * 0.9f + smoothDir * ahead - pos);
+                    transform.rotation = Quaternion.LookRotation(t.position + Vector3.up * 0.9f + smoothDir * ahead - pos) * Quaternion.Euler(0, 0, -roll * 1.7f);
                     break;
                 }
                 case Mode.Motorhaube:
@@ -141,13 +146,26 @@ namespace GT
                     break;
                 }
                 case Mode.Cockpit:
-                    transform.position = t.TransformPoint(Eye());
-                    transform.rotation = Quaternion.LookRotation(t.forward, Vector3.Lerp(t.up, Vector3.up, 0.3f)) * Quaternion.Euler(2f + pitch, yaw, 0);
+                {
+                    // der Kopf wird in Kurven nach aussen, beim Bremsen nach vorn gedrueckt
+                    var kopf = new Vector3(-roll * 0.022f, -Mathf.Abs(roll) * 0.004f, -Mathf.Clamp(g.z, -2.5f, 1.5f) * 0.024f * aktion);
+                    transform.position = t.TransformPoint(Eye() + kopf);
+                    transform.rotation = Quaternion.LookRotation(t.forward, Vector3.Lerp(t.up, Vector3.up, 0.3f)) * Quaternion.Euler(2f + pitch - Mathf.Clamp(g.z, -2.5f, 1.5f) * 1.1f * aktion, yaw + roll * 1.3f, -roll * 1.5f);
                     break;
+                }
                 case Mode.Stoßstange:
                     transform.position = t.TransformPoint(new Vector3(0, 0.55f, Model() ? model.body.max.z - 0.05f : 2.15f));
                     transform.rotation = t.rotation * head;
                     break;
+            }
+            // Erschuetterung: Curbs, Stoesse, hohes Tempo
+            float s = wackeln * aktion;
+            if (s > 0.002f && Time.timeScale > 0)
+            {
+                float z = Time.time * 23f; float N(float o) => (Mathf.PerlinNoise(z, o) - 0.5f) * 2;
+                bool innen = mode >= Mode.Motorhaube; float weg = innen ? 0.013f : 0.075f, dreh = innen ? 1.25f : 0.95f;
+                transform.position += t.TransformVector(new Vector3(N(1.3f) * 0.6f, N(7.7f), 0)) * (weg * s);
+                transform.rotation *= Quaternion.Euler(N(3.1f) * dreh * s, N(11.9f) * dreh * 0.5f * s, N(17.3f) * dreh * 1.2f * s);
             }
             cam.nearClipPlane = mode == Mode.Cockpit ? 0.05f : 0.2f;
         }

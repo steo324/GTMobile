@@ -27,6 +27,7 @@ namespace GT
             BuildStartFinish(t);
             BuildPitsAndStands(t);
             BuildBoards(t);
+            BuildMasten(t);
             Landschaft.Build(t, terrain);
             Surfaces.ClearCache();
             return t;
@@ -205,7 +206,7 @@ namespace GT
                             int s1 = Mathf.Min(i + 1, t.N);
                             int baseV = v.Count;
                             float[] lat = { 0f, 0.25f, KerbW - 0.3f, KerbW };
-                            float[] dy = { 0.0f, 0.035f, 0.035f, 0f };
+                            float[] dy = { 0.0f, 0.045f, 0.050f, 0f };
                             for (int r = s0; r <= s1; r++)
                             {
                                 // Enden flach auslaufen lassen
@@ -499,6 +500,35 @@ namespace GT
                 batch.Box(P(t, a, osg * (d0 + 10.6f), edgeY + 4.5f), new Vector3(0.4f, 9.5f, 10.05f), q, seat, Vector2.one);
             }
             batch.Flush(t.root.transform, "Gebaeude", true);
+        }
+
+        // ---------------- Flutlichtmasten: Start/Ziel und Bremszonen, dazwischen bleibt es nachts dunkel ----------------
+        static void BuildMasten(Track t)
+        {
+            var batch = new MeshBatch(); var stahl = Mats.BauFarbe(new Color(0.42f, 0.44f, 0.46f), 0.4f, 0.6f); var kasten = Mats.BauFarbe(new Color(0.10f, 0.10f, 0.11f), 0.4f);
+            var liste = new List<Lichtanlage.Mast>(); float edgeY = Crown(t, t.halfWidth);
+            void Setzen(int i, int seite)
+            {
+                int a = t.Wrap(i); float sg = seite == 0 ? -1 : 1, d = t.wall[seite][a] + 1.3f; Vector3 fuss = P(t, a, sg * d, edgeY - 0.3f);
+                // nicht neben einen anderen Streckenteil stellen
+                for (int k = 0; k < t.N; k += 3) if (Mathf.Abs(t.Delta(a, k)) > 30 && (t.center[k] - fuss).sqrMagnitude < (t.halfWidth + 6) * (t.halfWidth + 6)) return;
+                const float H = 13f; Vector3 innen = -t.right[a] * sg, kopf = fuss + Vector3.up * H + innen * 1.1f, ziel = P(t, a, sg * Mathf.Min(2f, d * 0.3f), 0);
+                var q = Quaternion.LookRotation(t.Forward(a));
+                batch.Box(fuss + Vector3.up * H * 0.5f, new Vector3(0.28f, H, 0.28f), q, stahl, Vector2.one);
+                batch.Box(fuss + Vector3.up * (H + 0.1f) + innen * 0.5f, new Vector3(1.4f, 0.14f, 0.14f), q, stahl, Vector2.one);
+                batch.Box(kopf + Vector3.up * 0.2f, new Vector3(0.5f, 0.35f, 1.7f), Quaternion.LookRotation(t.Forward(a), (kopf - ziel).normalized), kasten, Vector2.one);
+                liste.Add(new Lichtanlage.Mast { kopf = kopf - (kopf - ziel).normalized * 0.05f, ziel = ziel });
+            }
+            int n = 0; for (int i = -66; i <= 48; i += 19) Setzen(i, n++ % 2);
+            int last = -1000;
+            for (int i = 0; i < t.N; i++)
+            {
+                float v0 = t.lineSpeed[i], v1 = t.lineSpeed[t.Wrap(i + 60)]; if (v0 < 45f || v0 - v1 < 14f || i - last < 110) continue;
+                int m = i; for (int s = 0; s < 150; s++) if (t.lineSpeed[t.Wrap(i + s)] < t.lineSpeed[t.Wrap(m)]) m = i + s;
+                last = m; if (Mathf.Abs(t.Delta(0, t.Wrap(m))) < 75) continue;
+                foreach (int o in new[] { -26, -4, 18 }) { int a = t.Wrap(m + o); Setzen(a, t.wall[0][a] < t.wall[1][a] ? 0 : 1); }
+            }
+            Lichtanlage.Masten = liste; batch.Flush(t.root.transform, "Flutlicht", false);
         }
 
         // ---------------- Bremsmarken 150/100/50 m ----------------

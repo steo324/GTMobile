@@ -12,6 +12,7 @@ namespace GT
         public bool spatial;              // Gegner: 3D-Ton, leiser
         volatile float rpm = 1000, load, speed, slip, surfaceNoise, cut;
         volatile float fire = 3f;         // Zuendungen je Umdrehung (halbe Zylinderzahl)
+        [System.NonSerialized] public volatile float curb, knall; float cph;     // aus Gefuehl.cs, nur eigenes Auto
         double phase;
         volatile bool mul;
         float lp1, lp2, brown, rate;
@@ -84,7 +85,11 @@ namespace GT
                 lp2 += (n - lp2) * 0.6f;
                 float crackle = (n > 0.985f ? 1f : 0f) * Mathf.Clamp01(sp / 20f) * sn * 0.4f;
                 float squeal = Mathf.Sin(ph * 7.3f) * Mathf.Clamp01((sl - 1.2f) * 0.5f) * 0.05f * (1f - sn);
-                float s = (e * 0.55f + intake + grav + crackle + squeal) * vol;
+                // Curb: tiefes Rattern im Takt der Rippen; Fehlzuendung: kurzer trockener Knall
+                float ku = curb, kn = knall, ratter = 0;
+                if (ku > 0.01f) { cph += Mathf.Clamp(sp / 1.1f, 12f, 62f) / rate; if (cph > 1) cph -= 1; ratter = ((float)System.Math.Tanh(Mathf.Sin(cph * 6.2832f) * 3f) * 0.42f + lp1 * 1.1f * (cph < 0.35f ? 1f : 0.2f)) * ku; }
+                float s = (e * 0.55f + intake + grav + crackle + squeal + ratter + (lp2 * 0.9f + brown * 0.8f) * kn * kn) * vol;
+                if (s > 0.98f) s = 0.98f; else if (s < -0.98f) s = -0.98f;
                 for (int c = 0; c < channels; c++) data[i + c] = mul ? s * data[i + c] : s;
             }
         }

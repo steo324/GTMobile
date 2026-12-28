@@ -94,6 +94,7 @@ namespace GT
             Grafik.Init(mobile, Arg(System.Environment.GetCommandLineArgs(), "-grafik"));
 
             trackIdx = Mathf.Clamp(PlayerPrefs.GetInt("gt.track", 0), 0, Tracks.All.Length - 1);
+            nacht = PlayerPrefs.GetInt("gt.nacht", 0) == 1 || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-nacht") >= 0;
             mode = PlayerPrefs.GetInt("gt.mode", 0);
             opponents = PlayerPrefs.GetInt("gt.opp", 5);
             laps = PlayerPrefs.GetInt("gt.laps", 3);
@@ -114,6 +115,8 @@ namespace GT
             camGo.AddComponent<AudioListener>();
             cam = camGo.AddComponent<CarCamera>();
             camGo.tag = "MainCamera";
+            if (Landschaft.Moeglich) { nachbild = camGo.AddComponent<Nachbild>(); nachbild.cam = cam; }
+            Gefuehl.Vibration = Mathf.Clamp(PlayerPrefs.GetInt("gt.vibration", 3), 0, 3); gefuehl = gameObject.AddComponent<Gefuehl>(); gefuehl.cam = cam;
         }
 
         void Start()
@@ -126,8 +129,10 @@ namespace GT
         string BestKey => BestKeyFor(Tracks.All[trackIdx].id);
 
         // ======================= Aufbau =======================
+        bool nacht; Gefuehl gefuehl; Nachbild nachbild;
         void BuildSession()
         {
+            umwelt.Zeit(nacht);
             foreach (var r in racers) if (r.car) Destroy(r.car.gameObject);
             racers.Clear(); order.Clear();
             AiDriver.AllCars.Clear();
@@ -185,7 +190,7 @@ namespace GT
                 if (r.car.damage && Landschaft.Moeglich) r.car.damage.Warm();
             }
             WarmUpDamage();
-            cam.car = me.car; umwelt.auto = me.car.transform;
+            cam.car = me.car; umwelt.auto = me.car.transform; gefuehl.Auto(me.car, audioCar);
             bestEver = PlayerPrefs.GetFloat(BestKey, -1);
             PlaceGrid();
         }
@@ -257,7 +262,7 @@ namespace GT
             UpdateStudio();
             if (input.MenuTap) { menuOpen = !menuOpen; Go(Page.Main); }
             UpdateNet();
-            umwelt.studio = menuOpen && page == Page.Cars;
+            umwelt.studio = menuOpen && page == Page.Cars; gefuehl.pause = menuOpen; if (nachbild && me != null) nachbild.Stellen(me.car.rb.linearVelocity.magnitude, menuOpen);
             if (!menuOpen && state == State.Racing) Grafik.Messen(Time.unscaledDeltaTime);
             Time.timeScale = menuOpen && !selfTest && !netRace ? 0 : 1;
             if (messageTimer > 0) messageTimer -= Time.unscaledDeltaTime;
@@ -737,7 +742,7 @@ namespace GT
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(mode == 0 ? "▶  Rennen starten" : "▶  Zeitfahren starten", btn))
             {
-                PlayerPrefs.SetInt("gt.track", trackIdx); PlayerPrefs.SetInt("gt.mode", mode); PlayerPrefs.SetInt("gt.opp", opponents);
+                PlayerPrefs.SetInt("gt.track", trackIdx); PlayerPrefs.SetInt("gt.mode", mode); PlayerPrefs.SetInt("gt.nacht", nacht ? 1 : 0); PlayerPrefs.SetInt("gt.opp", opponents);
                 PlayerPrefs.SetInt("gt.laps", laps); PlayerPrefs.SetInt("gt.grid", gridChoice); PlayerPrefs.SetFloat("gt.ai", aiPace);
                 SaveCar();
                 mapMin = mapMax = Vector2.zero;
@@ -760,6 +765,7 @@ namespace GT
             for (int i = 0; i < Tracks.All.Length; i++) if (GUILayout.Toggle(trackIdx == i, Tracks.All[i].name, btn)) trackIdx = i;
             GUILayout.EndHorizontal();
             GUILayout.Label(Tracks.All[trackIdx].info + (PlayerPrefs.GetFloat(BestKey, -1) > 0 ? $"   ·   Rekord {Fmt(PlayerPrefs.GetFloat(BestKey))}" : ""), small);
+            nacht = TagNacht(nacht);
             GUILayout.Label("Modus", label);
             GUILayout.BeginHorizontal();
             if (GUILayout.Toggle(mode == 0, "Rennen gegen KI", btn)) mode = 0;
@@ -777,6 +783,16 @@ namespace GT
             }
 
             GUILayout.Space(20);
+        }
+
+        bool TagNacht(bool n)
+        {
+            GUILayout.Label("Tageszeit", label);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Toggle(!n, "Tag", btn)) n = false;
+            if (GUILayout.Toggle(n, "Nacht (mit Scheinwerfern)", btn)) n = true;
+            GUILayout.EndHorizontal();
+            return n;
         }
 
         /// <summary>Zahl mit grossen −/+ Tasten (auf dem Handy besser als ein Schieberegler).</summary>
@@ -867,6 +883,10 @@ namespace GT
             }
             if (me != null && !me.ai.active) ApplyCarSettings();
             GUILayout.Space(8);
+            GUILayout.Label("Vibration (Curbs, Stöße, Schalten)", label);
+            GUILayout.BeginHorizontal();
+            for (int i = 0; i < 4; i++) if (GUILayout.Toggle(Gefuehl.Vibration == i, Gefuehl.Namen[i], btn) && Gefuehl.Vibration != i) { Gefuehl.Vibration = i; PlayerPrefs.SetInt("gt.vibration", i); gefuehl.Probe(); }
+            GUILayout.EndHorizontal();
             GUILayout.Label("Grafik", label);
             GUILayout.BeginHorizontal();
             for (int i = 0; i < Grafik.Namen.Length; i++) if (GUILayout.Toggle(Grafik.Stufe == i, Grafik.Namen[i], btn) && Grafik.Stufe != i) Grafik.Setzen(i, true);
@@ -896,7 +916,7 @@ namespace GT
                 "Steuerung: Neigen – das Handy wie ein Lenkrad kippen. Oder Lenktasten ◀ ▶ links unten. Umschalten unter \"Steuerung\".\n" +
                 "GAS rechts unten, BREMSE links unten (bei Lenktasten neben dem Gas). Oben rechts: RESET zurücksetzen, CAM Kamera, II Pause.\n\n" +
                 "Kamera: Wische neben den Tasten über den Bildschirm, um dich umzusehen, mit zwei Fingern zoomst du. Beim Fahren schwenkt sie von selbst zurück. " +
-                "Sitzhöhe und Sichtfeld stellst du unter Optionen → Kamera und Sitzposition ein.\n\n" +
+                "Sitzhöhe, Sichtfeld und Kamerawackeln stellst du unter Optionen → Kamera und Sitzposition ein, die Vibration unter Optionen.\n\n" +
                 "Track Limits: Sind alle vier Räder neben der Strecke (hinter der weißen Linie), wird die Runde ungültig (Zeit rot).\n\n" +
                 "Simcade: Dein Auto hat mehr Grip und fängt Dreher ab. Folge der Ideallinie: grün Gas, gelb lupfen, rot bremsen. " +
                 "Dicht hinter einem anderen Auto bist du im Windschatten schneller. Bremshilfe, automatisches Gas und das Fahrmodell \"Simulation\" findest du unter Optionen.\n\n" +
@@ -950,6 +970,7 @@ namespace GT
             if (part == "lack") yield return LackBilder(carId, r => fail |= !r);
             if (part == "ruckler") yield return RucklerTest(r => fail |= !r);
             if (part == "grafik") yield return GrafikTest(args, r => fail |= !r);
+            if (part == "nacht") yield return NachtTest(args, r => fail |= !r);
             if (part == "netz") yield return NetTest(args, r => fail |= !r);
             if (part == "update") yield return UpdateTest(r => fail |= !r);
             if (part == "crash") yield return CrashTest(null, r => fail |= !r);
@@ -1218,7 +1239,7 @@ namespace GT
                 }
                 ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"{id}_grid.png")); yield return null;
                 cam.enabled = true;
-                foreach (var mode2 in new[] { CarCamera.Mode.Verfolger, CarCamera.Mode.Cockpit })
+                L($"  Unschaerfe im Stand {me.car.rb.linearVelocity.magnitude:0.0} m/s, Tempo {(nachbild ? nachbild.tempo : -1):0.00}"); foreach (var mode2 in new[] { CarCamera.Mode.Verfolger, CarCamera.Mode.Cockpit })
                 {
                     cam.mode = mode2;
                     for (int f = 0; f < 20; f++) yield return null;

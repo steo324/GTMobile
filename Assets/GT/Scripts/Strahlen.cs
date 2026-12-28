@@ -22,6 +22,8 @@ namespace GT
         }
         void OnDestroy() { Camera.onPreCull -= Vor; if (karte) { karte.Release(); karteNeu.Release(); } if (raster) raster.Release(); if (zellen) zellen.Release(); }
 
+        public void Neu() { stufe = -1; }
+
         void Vor(Camera c)
         {
             if (c != Camera.main) return;
@@ -32,8 +34,9 @@ namespace GT
                 stufe = st; zx = st == 1 ? 72 : st == 2 ? 112 : 160; zy = st == 1 ? 40 : st == 2 ? 63 : 90; scheiben = st == 1 ? 24 : st == 2 ? 32 : 48;
                 if (karte) { karte.Release(); Destroy(karte); karteNeu.Release(); Destroy(karteNeu); raster.Release(); Destroy(raster); zellen.Release(); Destroy(zellen); }
                 int n = st == 1 ? 512 : 1024; var f = SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.RHalf) ? RenderTextureFormat.RHalf : RenderTextureFormat.ARGBHalf;
+                var fr = Umwelt.Nacht ? RenderTextureFormat.ARGBHalf : f;       // nachts farbig: Mond, Scheinwerfer, Masten
                 karte = new RenderTexture(n, n, 16, f, RenderTextureReadWrite.Linear) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-                raster = new RenderTexture(zx * 8, zy * (scheiben / 8), 0, f, RenderTextureReadWrite.Linear) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+                raster = new RenderTexture(zx * 8, zy * (scheiben / 8), 0, fr, RenderTextureReadWrite.Linear) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
                 zellen = new RenderTexture(raster.descriptor) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
                 karteNeu = new RenderTexture(karte.descriptor) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
                 karte.Create(); karteNeu.Create(); raster.Create(); zellen.Create(); fuer = null;
@@ -64,7 +67,7 @@ namespace GT
             Shader.SetGlobalVector("_GTStrahlX", t.right / tx); Shader.SetGlobalVector("_GTStrahlY", t.up / ty); Shader.SetGlobalVector("_GTStrahlZ", t.forward);
             Shader.SetGlobalVector("_GTStrahlFarbe", new Vector4(fa.r, fa.g, fa.b, Dichte));
             mat.SetTexture("_SonnenKarte", karte); mat.SetVector("_Pixel", new Vector4(zx, zy, 0, 0));
-            mat.SetTexture("_Zellen", zellen);
+            mat.SetTexture("_Zellen", zellen); mat.SetFloat("_LampDunst", 0.0062f);
             cb.SetRenderTarget(zellen); cb.DrawProcedural(Matrix4x4.identity, mat, 1, MeshTopology.Triangles, 3);
             cb.SetRenderTarget(raster); cb.DrawProcedural(Matrix4x4.identity, mat, 2, MeshTopology.Triangles, 3);
             Graphics.ExecuteCommandBuffer(cb); Shader.SetGlobalTexture("_GTStrahl", raster);

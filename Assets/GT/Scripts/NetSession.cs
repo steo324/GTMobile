@@ -16,7 +16,7 @@ namespace GT
     public class NetSession : IDisposable
     {
         public const int Port = 47777, MaxHumans = 8, MaxCars = 10;
-        const byte Proto = 2;       // 2: neue Autos und Sponsoren-Lackierungen (0.15)
+        const byte Proto = 3;       // 2: neue Autos und Sponsoren-Lackierungen (0.15), 3: Tageszeit (0.16)
         const uint Magic = 0x4D544721;
         enum Msg : byte { Search = 1, Offer, Client, Host, Deny, State, Leave }
         public enum Phase : byte { Lobby, Loading, Race }
@@ -37,7 +37,7 @@ namespace GT
         public class Offer { public IPEndPoint ep; public string name; public int players, track; public bool racing, wrongVersion; public float seen; }
 
         public bool host, connected; public byte myId; public string error = "", info = "";
-        public Phase phase = Phase.Lobby; public byte seq; public int track, laps = 3, ai = 2;
+        public Phase phase = Phase.Lobby; public byte seq; public int track, laps = 3, ai = 2; public bool nacht;
         public float timer, goTime;                      // Zeit seit Beginn der Ampel, Zeitpunkt "alle Lichter aus"
         public bool counting;                            // Gastgeber: Ampel laeuft
         public readonly List<Entry> entries = new List<Entry>();   // in der Reihenfolge der Startaufstellung
@@ -269,7 +269,7 @@ namespace GT
         Packet HostInfo(byte to)
         {
             var p = Begin(Msg.Host); var w = p.w;
-            w.Write(to); w.Write((byte)phase); w.Write(seq); w.Write((byte)track); w.Write((byte)laps); w.Write((byte)ai); w.Write(counting); w.Write(timer); w.Write(goTime); w.Write((byte)entries.Count);
+            w.Write(to); w.Write((byte)phase); w.Write(seq); w.Write((byte)track); w.Write((byte)laps); w.Write((byte)ai); w.Write(counting); w.Write(timer); w.Write(goTime); w.Write(nacht); w.Write((byte)entries.Count);
             foreach (var e in entries) { w.Write(e.id); w.Write(e.ai); w.Write(e.livery); w.Write(e.loaded); WriteName(w, e.name); WriteName(w, e.car); }
             return p;
         }
@@ -357,7 +357,7 @@ namespace GT
                 {
                     byte id = r.ReadByte(); var ph = (Phase)Mathf.Min(2, r.ReadByte()); byte sq = r.ReadByte();
                     int tr = Mathf.Clamp(r.ReadByte(), 0, Tracks.All.Length - 1), lp = Mathf.Clamp(r.ReadByte(), 1, 50), a = r.ReadByte();
-                    bool cnt = r.ReadBoolean(); float tm = F(r, 36000), go = F(r, 60); int n = r.ReadByte(); if (n > MaxCars + 2) return;
+                    bool cnt = r.ReadBoolean(); float tm = F(r, 36000), go = F(r, 60); bool na = r.ReadBoolean(); int n = r.ReadByte(); if (n > MaxCars + 2) return;
                     var l = new List<Entry>();
                     for (int i = 0; i < n; i++)
                     {
@@ -365,7 +365,7 @@ namespace GT
                         e.name = Clean(ReadName(r)); e.car = CarSpecs.Get(ReadName(r)).id; l.Add(e);
                     }
                     myId = id; if (sq != seq) cars.Clear();
-                    phase = ph; seq = sq; track = tr; laps = lp; ai = a; counting = cnt; timer = tm; goTime = go;
+                    phase = ph; seq = sq; track = tr; laps = lp; ai = a; counting = cnt; timer = tm; goTime = go; nacht = na;
                     if (connected) foreach (var old in entries) if (!l.Exists(x => x.id == old.id)) OnGone?.Invoke(old.id);
                     entries.Clear(); entries.AddRange(l); connected = true; info = "";
                     break;

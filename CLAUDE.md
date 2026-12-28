@@ -68,7 +68,7 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
   `Resources/Sponsoren` (gezeichnet von `Tools/sponsoren/bauen.sh` mit Edge). Nur erfundene Marken. Pruefbilder: `GTRennen.exe -selftest -mobile -part lack -car <id>`
   → `shots/lack_<id>.png`, `lack_autos.png`. Gegner in Rennklassen fahren immer mit Sponsoren (`CarSpawner.KiLivery`).
 - `Porsche992_KI` = Gegner-Fassung mit 36k statt 488k Dreiecken, teilt sich Materialien mit dem Original (`matsFrom`).
-- Neues Auto: Modell + Eintrag in `CarModels.Cars` + Eintrag in `CarSpecs.All`.
+- Neues Auto: Modell + Eintrag in `CarModels.Cars` + Eintrag in `CarSpecs.All` + Lampenplätze in `Lichter.Orte`.
 - `RaceGame.Cars.cs`: Fahrzeugauswahl (Filter, Kacheln, drehbare Vorschau). Vorschau rendert eine eigene Kamera 1500 m über der Strecke;
   solange die Seite offen ist, zeichnet die Hauptkamera nichts.
 
@@ -102,6 +102,18 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - Jedes Release braucht deshalb: Tag `v<bundleVersion>`, genau eine `.apk`, kein Entwurf/Prerelease, verständliche Notizen (stehen im Spiel unter "Das ist neu").
 - Signaturschlüssel ist `~/.android/debug.keystore` auf dem Bau-PC. Geht er verloren, müssen alle neu installieren. Nicht einchecken. `build_android.sh` prüft die Signatur.
 - Test (lädt die echte APK, nicht Teil der Standardläufe): `GTRennen.exe -batchmode -nographics -selftest -mobile -part update -out u.txt`.
+
+## Nacht und Lichter
+- `Umwelt.Zeit(bool)` schaltet Tag/Nacht (Menü „Tageszeit“, `-nacht`); die Fahrzeugauswahl bleibt immer im Tageslicht (`StudioSofort`).
+- `Lichter.cs`: `Lichter` je Auto (Tabelle `Orte`, Scheinwerfer gehen bei Treffern kaputt), `Lichtanlage` gibt höchstens 8 Lampen und 6 Masten
+  als globale Shaderwerte weiter (`GTLampen` in `GTLicht.cginc`, `GTKegel` in `GTStrahl.cginc`). Lampen werfen keine Schatten.
+- Lichtkegel: `Strahlen.shader`, ab Stufe Mittel. Flutlicht der Masten ist in `Landschaft.Flutlicht` eingebacken.
+- Test: `GTRennen.exe -selftest -part nacht -mobile -track 0 -grafik 2` (braucht Grafik, nicht `-nographics`); `-lampen` macht Bilder der Lampen aller Autos.
+
+## Fahrgefühl
+- `Gefuehl.cs`: liest Curbs, Wiese, Stöße, Schalten vom eigenen Auto und speist Kamerawackeln (`CarCamera`), Ton (`CarAudio`) und Vibration (`Ruettler`, nur Android).
+  Die Rippen der Curbs selbst sind Physik (`RaceCar.Suspension`). Berechtigung VIBRATE kommt durch den Verweis auf `Handheld.Vibrate`.
+- `Nachbild`: Kontrast, dunkle Ecken, Tempounschärfe ab Stufe Mittel. Im Cockpit fast ohne Unschärfe.
 
 ## Kamera
 

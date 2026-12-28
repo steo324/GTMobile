@@ -18,7 +18,7 @@ namespace GT
         public static double msSolve, msSkin, msTex, msPrep, msTear;     // groesste Rechenzeit (Selbsttest)
         public int Verts => verts;
 
-        public RaceCar car;
+        public RaceCar car; public Lichter lichter;
         public bool player;
         CarModel model;
         BoxCollider lower, roof;
@@ -189,7 +189,7 @@ namespace GT
         {
             if (Level == 0) return;
             Prepare();
-            maxHit = Mathf.Max(maxHit, dv);
+            maxHit = Mathf.Max(maxHit, dv); if (lichter) lichter.Treffer(lp, dv);
             lattice.Hit(lp, ln, (dv - 1f) * 0.028f * (Level == 3 ? 1.25f : 1f), wide ? 6f : 0.45f);
             if (!remote)
             {
@@ -457,7 +457,7 @@ namespace GT
         public void Repair()
         {
             front = rear = left = right = top = total = maxHit = 0;
-            repairs++;
+            repairs++; if (lichter) lichter.Heil();
             if (car)
             {
                 car.dmgPower = car.dmgAero = 1f;

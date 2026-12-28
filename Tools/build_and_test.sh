@@ -6,6 +6,8 @@ if [ "$1" != "nur-test" ]; then
   rc=$?
   grep -E "error CS|BUILD|\[Auto\]" "$L" | sort -u
   [ $rc -ne 0 ] && exit $rc
+  # Unity baut trotz Shaderfehlern weiter, der Effekt fehlt dann im Spiel
+  if grep -q "Shader error" "$L"; then grep "Shader error" "$L" | sort -u; echo "SHADERFEHLER"; exit 1; fi
 fi
 [ "$1" = "nur-build" ] && exit 0
 cd "Builds/${GT_OUT:-GT}" || exit 1

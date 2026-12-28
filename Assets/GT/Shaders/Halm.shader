@@ -45,7 +45,7 @@ Shader "GT/Halm"
                 c *= lerp(half3(0.75, 0.86, 0.75), half3(1.35, 1.12, 0.80), saturate(n1 * 0.9 + n2 * 0.9 - 0.62));
                 half himmel, fern; half3 amb = GTUmgebung(p, n, 0, himmel, fern);
                 float3 L = _GTSonne.xyz, V = normalize(_WorldSpaceCameraPos - p);
-                o.col = c * amb * lerp(0.8, 1, t);
+                o.col = c * (amb + GTLampen(p, n) * 1.4) * lerp(0.8, 1, t);
                 o.sonne = c * _LightColor0.rgb * (saturate(dot(n, L)) + 0.5 * t * pow(saturate(dot(V, -L)), 2)) * GTWolkenschatten(p) / max(0.3, _GTNah.y);
                 schein v; v.vertex = float4(p, 1);
                 #if defined(SHADOWS_SCREEN) || defined(SHADOWS_DEPTH)

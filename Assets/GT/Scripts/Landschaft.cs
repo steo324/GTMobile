@@ -251,11 +251,28 @@ namespace GT
                 new SammelJob { res = res, zelle = zelle, karte = karte, boden = strahl, oben = strahlOben, sonne = sonne, aus0 = a, aus1 = gi1 }.Schedule(res, 4).Complete();
                 gi0.CopyFrom(a); a.Dispose();
             }
+            if (Umwelt.Nacht) Flutlicht();
             sonne.Dispose(); strahl.Dispose(); strahlOben.Dispose();
             karteT = Tex(karte); gi0T = Tex(gi0); gi1T = Tex(gi1);
             Shader.SetGlobalTexture("_GTKarte", karteT); Shader.SetGlobalTexture("_GTGI0", gi0T); Shader.SetGlobalTexture("_GTGI1", gi1T);
             Shader.SetGlobalVector("_GTMap", new Vector4(ecke.x, ecke.y, 1 / groesse, 1 / groesse));
             giZeit = Time.realtimeSinceStartup - t0;
+        }
+        /// <summary>Lichtteppich der Masten in die Karte rechnen: kostet beim Fahren nichts, Autos lesen ihn ueber Hier().</summary>
+        void Flutlicht()
+        {
+            const float Rad = 34f;
+            foreach (var m in Lichtanlage.Masten)
+            {
+                int r = Mathf.CeilToInt(Rad / zelle), cx = (int)((m.ziel.x - ecke.x) / zelle), cz = (int)((m.ziel.z - ecke.y) / zelle);
+                for (int j = -r; j <= r; j++) for (int i = -r; i <= r; i++)
+                    {
+                        int a = cx + i, b = cz + j; if (a < 0 || b < 0 || a >= res || b >= res) continue;
+                        float d = math.distance(ecke + (new float2(a, b) + 0.5f) * zelle, new float2(m.ziel.x, m.ziel.z)) / Rad; if (d >= 1) continue;
+                        float e = (1 - d * d); e *= e * 0.62f; var g = gi0[b * res + a]; g.xyz += new float3(1f, 0.93f, 0.78f) * e; g.xyz = math.min(g.xyz, 1.3f); gi0[b * res + a] = g;
+                        var u = gi1[b * res + a]; u.xyz += new float3(0.07f, 0.068f, 0.055f) * e; gi1[b * res + a] = u;
+                    }
+            }
         }
         Texture2D Tex(NativeArray<float4> a)
         {

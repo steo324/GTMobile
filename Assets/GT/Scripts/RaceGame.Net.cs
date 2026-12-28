@@ -13,7 +13,7 @@ namespace GT
         ushort tickNo;
         float loadStart;
         string playerName, netIp = "", netMsg = "";
-        (int track, int mode, int laps, int opp) single;      // Einstellungen fuers Einzelspiel
+        (int track, int mode, int laps, int opp, bool nacht) single;      // Einstellungen fuers Einzelspiel
         readonly List<NetSession.CarState> mine = new List<NetSession.CarState>();
         GUIStyle field;
 
@@ -28,8 +28,8 @@ namespace GT
 
         void OpenNet()
         {
-            single = (trackIdx, mode, laps, opponents);
-            net = new NetSession { track = trackIdx, laps = laps, ai = 2 };
+            single = (trackIdx, mode, laps, opponents, nacht);
+            net = new NetSession { track = trackIdx, laps = laps, ai = 2, nacht = nacht };
             net.OnGone = NetGone;
             netMsg = ""; netIp = PlayerPrefs.GetString("net.ip", "");
             if (!net.StartSearch()) netMsg = net.error;
@@ -40,7 +40,7 @@ namespace GT
         {
             bool was = netRace || racers.Exists(r => r.remote);
             net?.Dispose(); net = null; netRace = false; builtSeq = 0;
-            (trackIdx, mode, laps, opponents) = single;
+            (trackIdx, mode, laps, opponents, nacht) = single;
             if (was) { mapMin = mapMax = Vector2.zero; BuildSession(); }
             menuOpen = true; Go(Page.Main);
             if (msg != "") { OpenNet(); netMsg = msg; }
@@ -83,7 +83,7 @@ namespace GT
             if (net.phase != NetSession.Phase.Lobby && builtSeq != net.seq && net.entries.Exists(e => e.id == net.myId))
             {
                 netRace = true; builtSeq = net.seq; netClock = 0;
-                trackIdx = net.track; mode = 0; laps = net.laps;
+                trackIdx = net.track; mode = 0; laps = net.laps; nacht = net.nacht;
                 mapMin = mapMax = Vector2.zero;
                 BuildSession();
                 goTime = net.goTime; net.me.loaded = net.seq; loadStart = Time.realtimeSinceStartup;
@@ -209,13 +209,14 @@ namespace GT
                 GUILayout.BeginHorizontal();
                 for (int i = 0; i < Tracks.All.Length; i++) if (GUILayout.Toggle(net.track == i, Tracks.All[i].name, btn)) net.track = i;
                 GUILayout.EndHorizontal();
+                net.nacht = TagNacht(net.nacht);
                 net.laps = Stepper("Runden", net.laps, 1, 15);
                 net.ai = Stepper("KI-Gegner", net.ai, 0, 6);
                 if (GUILayout.Button(net.entries.Count < 2 ? "Noch niemand da – trotzdem starten" : $"▶  Rennen mit {net.entries.Count} Spielern starten", btn)) { SaveCar(); net.HostStart(CarSpecs.Get(carId).cls, AiNames); }
                 string ips = string.Join("  oder  ", net.Local);
                 GUILayout.Label(ips == "" ? "Kein WLAN gefunden." : "Deine Adresse, falls die anderen dich nicht finden: " + ips, small);
             }
-            else GUILayout.Label($"{Tracks.All[net.track].name}, {net.laps} Runden, {net.ai} KI-Gegner. Der Gastgeber startet das Rennen.", label);
+            else GUILayout.Label($"{Tracks.All[net.track].name}{(net.nacht ? " bei Nacht" : "")}, {net.laps} Runden, {net.ai} KI-Gegner. Der Gastgeber startet das Rennen.", label);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Steuerung", btn)) Go(Page.Controls);
             if (GUILayout.Button("Optionen", btn)) Go(Page.Options);
@@ -236,7 +237,7 @@ namespace GT
         IEnumerator NetTest(string[] args, System.Action<bool> done)
         {
             bool ok = true;
-            void T(string n, bool good, string info = "") { L($"  Netz {n}: {(good ? "OK" : "FEHLER")} {info}"); ok &= good; }
+            void T(string n, bool good, string info = "") { L($"  Netz {n}: {(good ? "OK" : "FEHLER")} {info} [{System.DateTime.Now:HH:mm:ss}]"); ok &= good; }
             bool host = Arg(args, "-role") == "host"; int people = int.Parse(Arg(args, "-n") ?? "3"), port = int.Parse(Arg(args, "-port") ?? "47790");
             Time.captureDeltaTime = 0; Application.targetFrameRate = 60; QualitySettings.vSyncCount = 0;
             CarDamage.Level = 2;
@@ -245,9 +246,9 @@ namespace GT
             {
                 T("Namen", NetSession.Clean("<size=99>Ab\nc</size> langer Name") == "size99Abcsize " .Trim() && NetSession.Clean("\u0000<>") == "Fahrer", NetSession.Clean("<size=99>Ab\nc</size>"));
             }
-            single = (trackIdx, mode, laps, opponents);
+            single = (trackIdx, mode, laps, opponents, nacht);
             playerName = Arg(args, "-name") ?? "Test";
-            net = new NetSession { ai = 2, laps = 1, track = 0, loss = 0.08f }; net.OnGone = NetGone;
+            net = new NetSession { ai = 2, laps = 1, track = 0, loss = 0.08f, nacht = host }; net.OnGone = NetGone;      // Gaeste muessen die Nacht vom Gastgeber uebernehmen
             if (host) T("eroeffnen", net.StartHost(true, port), net.error);
             else { net.StartSearch(true); net.Join(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, port)); }
             IEnumerator Until(System.Func<bool> c, float s) { float t = Time.realtimeSinceStartup; while (!c() && Time.realtimeSinceStartup - t < s && net != null) yield return null; }
@@ -266,7 +267,7 @@ namespace GT
                         if (i % 40 == 0) yield return null;
                     }
                 }
-                yield return Until(() => net.entries.FindAll(e => e.name.StartsWith("Gast")).Count >= people - 1, 40);
+                yield return Until(() => net.entries.FindAll(e => e.id != 0 && e.name.StartsWith("Gast")).Count >= people - 1, 40);
                 net.entries.RemoveAll(e => e.id != 0 && !e.name.StartsWith("Gast"));       // aus zufaelligen Paketen entstandene Gaeste
                 T("Lobby", net.entries.Count == people, $"{net.entries.Count} Spieler");
                 page = Page.Netz; menuOpen = true; yield return NetShot(args, "lobby", 0.5f); menuOpen = false;
@@ -276,7 +277,7 @@ namespace GT
             yield return Until(() => netRace && state == State.Racing, 90);
             T("gemeinsamer Start", netRace && state == State.Racing, $"{racers.Count} Autos, Uhr {netClock - goTime:0.00} s nach Gruen");
             if (!netRace) { done(false); yield break; }
-            T("Aufstellung", racers.Count == people + 2);
+            T("Aufstellung", racers.Count == people + 2); T("Nacht vom Gastgeber", nacht && Umwelt.Nacht);
             yield return Until(() => finishCount >= racers.Count, track.idealLap * 1.7f + 40);
             T("alle im Ziel", finishCount >= racers.Count, $"{finishCount}/{racers.Count}");
             UpdateOrder();
@@ -310,7 +311,7 @@ namespace GT
                 T("Schaden am eigenen Auto", me.car.damage.total > 0.1f && me.car.damage.Lost > 0, $"{me.car.damage.total * 100:0} %, ab: {me.car.damage.LostNames}");
                 me.car.damage.Repair();
                 yield return Until(() => racers.Count == people + 1, 25);
-                T("Gast verlaesst das Rennen", racers.Count == people + 1 && net != null);
+                T("Gast verlaesst das Rennen", racers.Count == people + 1 && net != null, $"{racers.Count} Autos: {string.Join(", ", racers.ConvertAll(r => r.name + " " + r.netId))}");
                 yield return new WaitForSecondsRealtime(1f);
                 L($"  Pakete gesendet {net.sent}, empfangen {net.received}");
                 CloseNet();

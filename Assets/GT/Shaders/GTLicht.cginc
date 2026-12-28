@@ -27,6 +27,18 @@ half3 GTUmgebung(float3 p, float3 n, float hoch, out half himmel, out half sonne
     half3 sky = lerp(_GTRand.rgb * 0.75, _GTHimmel.rgb, up) * (0.35 + 0.65 * up);
     return sky * himmel + a.rgb * (1 - 0.4 * abs(n.y)) + b.rgb * (1 - up);
 }
+// Scheinwerfer der naechsten Autos (Lichter.cs): Lichtfarbe am Punkt p mit Normale n. Reichweite und Kegel in GTKegel (GTStrahl.cginc)
+half3 GTLampen(float3 p, float3 n)
+{
+    half3 s = 0;
+    UNITY_LOOP for (int i = 0; i < (int)_GTLampN.x; i++)
+    {
+        float3 v = p - _GTLampP[i].xyz; float d2 = dot(v, v); float e = GTKegel(i, v, 430, 75, 420) / (d2 + 5);
+        // rauer Asphalt wirft streifendes Licht zurueck: weicher als reines Lambert
+        s += lerp(half3(1.0, 0.95, 0.86), half3(1.0, 0.05, 0.03), _GTLampR[i].w) * e * (0.35 + 0.65 * saturate(-dot(v, n) / sqrt(d2 + 0.01)));
+    }
+    return min(s, 2.2);
+}
 half3 GTDunst(half3 c, float3 p)
 {
     float3 d = p - _WorldSpaceCameraPos; float l = length(d) * _GTDunst.a;
@@ -55,7 +67,7 @@ inline void LightingGT_GI(SurfaceOutputGT s, UnityGIInput data, inout UnityGI gi
     Unity_GlossyEnvironmentData g = UnityGlossyEnvironmentSetup(s.Smoothness, data.worldViewDir, s.Normal, lerp(unity_ColorSpaceDielectricSpec.rgb, s.Albedo, s.Metallic));
     gi = UnityGlobalIllumination(data, s.Occlusion, s.Normal, g);
     gi.light.color *= GTWolkenschatten(s.Ort) / max(0.3, _GTNah.y);
-    gi.indirect.diffuse = amb * s.Occlusion;
+    gi.indirect.diffuse = (amb + GTLampen(s.Ort, normalize(s.Normal)) * (1 + s.Durch * 0.5)) * s.Occlusion;
     gi.indirect.specular *= himmel;
 }
 #endif

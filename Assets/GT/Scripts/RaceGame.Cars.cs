@@ -118,6 +118,7 @@ namespace GT
 
         IEnumerator MakeThumbs()
         {
+            umwelt.StudioSofort();   // sonst entsteht die erste Kachel noch im Licht der Strecke (nachts dunkel)
             foreach (var s in CarSpecs.All)
                 if (!thumbs.ContainsKey(s.id)) { MakeThumb(s.id, LiveryOf(s.id)); yield return null; }
             thumbJob = null;

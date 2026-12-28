@@ -68,7 +68,7 @@ Shader "GT/Strasse"
                 half ab = saturate((g2 - 0.42) * 1.8 + (0.5 - n.a) * 0.5);
                 c = lerp(lack, c * 0.8, ab * 0.75) * (0.78 + 0.35 * g1); r = lerp(0.48, 0.85, ab);
                 c = lerp(c, 0.02, saturate(tex2D(_GTWetter, float2(m.x * 0.9, m.y / 60)).r * 1.6 - 0.75) * 0.6);
-                xy += float2(0, 0.35) * cos(m.y * 14) * nah * saturate(m.x * 2);      // Rippen
+                { float rp = cos(m.y * 11.4); xy += float2(0, 0.75) * rp * nah * saturate(m.x * 2); c *= lerp(1, 0.80 + 0.26 * sin(m.y * 11.4), nah); }      // Rippen
             }
             else
             {

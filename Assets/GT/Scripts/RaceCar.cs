@@ -20,7 +20,7 @@ namespace GT
             public float fz, fx, fy, sx, sy, sNorm, vx;
             public SurfaceType surface;
             public SurfaceProps props;
-            public float drive, brake;
+            public float drive, brake, rippe;
             public Transform visual;
             public Transform knuckle;      // lenkt mit, dreht nicht (Bremssattel)
             public float roughPhase;
@@ -385,6 +385,12 @@ namespace GT
                 w.surface = Surfaces.Of(hit.collider);
                 w.props = Surfaces.Get(w.surface);
                 float bump = Roughness(w, hit.point);
+                if (w.surface == SurfaceType.Kerb)
+                {
+                    // Rippen: feste Folge in Fahrtrichtung, bei hohem Tempo gestreckt, damit der Physiktakt sie noch aufloest
+                    float v = rb.linearVelocity.magnitude; w.rippe += v * dt / Mathf.Max(1f, v * dt * 5f); if (w.rippe > 1) w.rippe -= 1;
+                    bump += 0.006f * Mathf.Sin(w.rippe * 6.2832f) * Mathf.Clamp01(v / 8f);
+                }
                 float comp = max - hit.distance + bump;
                 w.grounded = comp > 0;
                 w.compression = Mathf.Clamp(comp, 0, suspLength);

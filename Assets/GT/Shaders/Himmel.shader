@@ -21,10 +21,19 @@ Shader "GT/Himmel"
             {
                 float3 d = normalize(i.d); float y = max(d.y, 0), cs = dot(d, _GTSonne.xyz);
                 half3 zenit = half3(0.075, 0.190, 0.46), mitte = half3(0.24, 0.44, 0.74);
+                UNITY_BRANCH if (_GTNacht > 0.5) { zenit = half3(0.0035, 0.0060, 0.0170); mitte = half3(0.012, 0.019, 0.040); }
                 half3 c = lerp(mitte, zenit, saturate(pow(y, 0.55) * 1.1));
                 c = lerp(_GTDunst.rgb, c, saturate(1 - pow(1 - y, 7)));
                 c += _SonneFarbe.rgb * (0.10 * pow(saturate(cs), 24) + 0.05 * pow(saturate(cs), 4));
                 half3 scheibe = _SonneFarbe.rgb * 6 * smoothstep(0.99985, 0.99995, cs) + _SonneFarbe.rgb * 0.5 * pow(saturate(cs), 700);
+                UNITY_BRANCH if (_GTNacht > 0.5)
+                {
+                    // Mond und Sterne (Zufall je Zelle eines Wuerfelrasters auf der Himmelskugel)
+                    scheibe = half3(1.0, 0.97, 0.88) * 1.15 * smoothstep(0.99972, 0.99978, cs) + half3(0.10, 0.12, 0.16) * pow(saturate(cs), 900) + half3(0.02, 0.025, 0.035) * pow(saturate(cs), 40);
+                    float3 q = d * 150, z = floor(q), h = frac(sin(float3(dot(z, float3(127.1, 311.7, 74.7)), dot(z, float3(269.5, 183.3, 246.1)), dot(z, float3(113.5, 271.9, 124.6)))) * 43758.5453);
+                    float r = length(q - z - 0.3 - 0.4 * h.yzx);
+                    scheibe += lerp(half3(1.0, 0.82, 0.65), half3(0.75, 0.86, 1.0), h.y) * step(0.982, h.x) * smoothstep(0.30, 0.05, r) * (0.25 + 1.1 * h.z * h.z) * saturate(y * 5);
+                }
                 float2 e = d.xz / (abs(d.x) + y + abs(d.z)); e = float2(e.x + e.y, e.x - e.y) * 0.5 + 0.5;
                 half4 w = lerp(tex2Dlod(_WolkeA, float4(e, 0, 0)), tex2Dlod(_WolkeB, float4(e, 0, 0)), _Misch);
                 w = lerp(half4(0, 0, 0, 1), w, _MitWolken * step(0.0, d.y));

@@ -94,6 +94,7 @@ namespace GT
             col.sharedMaterial = pm; roof.sharedMaterial = pm;
             car.damage = root.AddComponent<CarDamage>();
             car.damage.Init(car, model, col, roof);
+            car.damage.lichter = Lichter.An(car, id);
 
             for (int i = 0; i < 4; i++)
             {
