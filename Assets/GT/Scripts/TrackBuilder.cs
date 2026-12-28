@@ -117,8 +117,9 @@ namespace GT
 
         static void BuildRoad(Track t)
         {
-            var mat = Landschaft.Strasse(0, t.halfWidth);
-            const int cols = 8;
+            int ws = t.Wandseite; float mauer = t.halfWidth + Apron + 1f;      // wie in Classify: auf dem Oval reicht die Fahrbahn aussen bis unter die Mauer
+            var mat = Landschaft.Strasse(0, t.halfWidth, ws < 0 ? 0 : ws == 0 ? -mauer : mauer);
+            int cols = ws < 0 ? 8 : 9;
             const int chunk = 150;
             float hw = t.halfWidth;
             // Bremszonen: wo das Zieltempo stark faellt, geglaettet
@@ -134,8 +135,8 @@ namespace GT
                     int w = t.Wrap(i);
                     for (int c = 0; c <= cols; c++)
                     {
-                        float lat = -hw + 2f * hw * c / cols;
-                        v.Add(P(t, i, lat, Crown(t, lat)));
+                        float lat = ws < 0 ? -hw + 2f * hw * c / cols : ws == 1 ? (c == 9 ? mauer + 0.1f : -hw + hw * c / 4f) : c == 0 ? -mauer - 0.1f : -hw + hw * (c - 1) / 4f;
+                        v.Add(P(t, i, lat, Crown(t, Mathf.Clamp(lat, -hw, hw))));
                         uv.Add(new Vector2(lat, i * t.spacing)); uv2.Add(new Vector2(lat - t.lineOffset[w], brems[w]));
                     }
                 }
@@ -192,7 +193,8 @@ namespace GT
                 for (int start = 0; start < t.N; start += chunk)
                 {
                     int end = Mathf.Min(t.N, start + chunk);
-                    // Asphaltstreifen (immer) unter den Curbs
+                    // Asphaltstreifen unter den Curbs (Oval aussen: dort liegt schon die Fahrbahn)
+                    if (side != t.Wandseite)
                     {
                         var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
                         for (int i = start; i <= end; i++)
@@ -246,7 +248,7 @@ namespace GT
                             for (int r = 0; r < 2; r++)
                             {
                                 int idx = r == 0 ? a : b;
-                                float w0 = hw + Apron - 0.05f, w1 = t.wall[side][idx] + 1.5f;
+                                float w0 = side == t.Wandseite ? t.wall[side][idx] + 0.05f : hw + Apron - 0.05f, w1 = t.wall[side][idx] + 1.5f;
                                 for (int c = 0; c <= cols; c++)
                                 {
                                     float f = c / (float)cols;
@@ -317,6 +319,7 @@ namespace GT
                     {
                         var pm = new PhysicsMaterial("Mauer") { dynamicFriction = 0.3f, staticFriction = 0.3f, bounciness = type == 1 ? 0.25f : 0.05f,
                             frictionCombine = PhysicsMaterialCombine.Minimum, bounceCombine = PhysicsMaterialCombine.Maximum };
+                        if (side == t.Wandseite) { pm.dynamicFriction = pm.staticFriction = 0.06f; pm.bounciness = 0; }      // an der Ovalmauer entlangrutschen statt haengen bleiben
                         go.GetComponent<MeshCollider>().sharedMaterial = pm;
                     }
                 }
@@ -579,7 +582,7 @@ namespace GT
                 int b = m - 75;
                 last = m;
                 float k = 0; for (int s = 0; s < 80; s++) k += t.curvature[t.Wrap(b + s)];
-                int side = k > 0 ? 0 : 1;   // aussen
+                int side = k > 0 ? 0 : 1; if (side == t.Wandseite) side = 1 - side;   // aussen; auf dem Oval innen, aussen ist bis zur Mauer Fahrbahn
                 float sg = side == 0 ? -1 : 1;
                 for (int n = 3; n >= 1; n--)
                 {

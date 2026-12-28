@@ -162,6 +162,8 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 
 ## Fangzaun
 
+- Ovale: außen reicht die Fahrbahn bis unter die Mauer, die weiße Linie liegt am Mauerfuß, kein Rasen, kein Track Limit (Wunsch des Users, 2026-12). Streckenbreite je Seite
+  über `Track.Rand` abfragen, nicht über `halfWidth`; die KI fährt weiter innerhalb von `halfWidth`. `-part zaun` prüft auch 10 s Wandfahrt (`shots/zaun*d.png`).
 - `TrackBuilder.Zaun.cs` + `Shaders/Zaun.shader`: nur auf Ovalen, Netz, Pfosten und Kollision (Layer 2). Test `-part zaun` (braucht ein Fenster) schleudert
   12 Autos mit bis zu 200 km/h dagegen → `shots/zaun*.png`.
 - Quelle der Teile: Knoten `TEIL_<Name>` aus `build_cars.py`; Spiegel und Porsche-Flügel löst `CarModels.FindPieces` nach Lage und Größe heraus.

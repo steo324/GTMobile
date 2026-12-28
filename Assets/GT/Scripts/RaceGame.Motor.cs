@@ -18,6 +18,20 @@ namespace GT
                 ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, $"zaun{tr}a.png")); yield return null; cam.enabled = false; var ct = cam.transform; int side = track.def.oval < 0 ? 1 : 0, i = track.N / 5; float sg = side == 0 ? -1 : 1;
                 Vector3 mauer = track.center[i] + track.right[i] * sg * track.wall[side][i]; ct.position = mauer - track.right[i] * sg * 7 + Vector3.up * 2.2f; ct.LookAt(mauer + Vor(i) * 14 + Vector3.up * 2.2f); for (int f = 0; f < 10; f++) yield return null;
                 ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, $"zaun{tr}b.png")); yield return null;
+                // an der Mauer entlang: Vollgas, leicht gegen die Wand gelenkt
+                {
+                    i = track.N / 12; CarDamage.Level = 2; if (c.damage) c.damage.Repair(); c.ResetState(); var p = track.Punkt(i, sg * (track.wall[side][i] - 1.25f)) + Vector3.up * 0.4f; var q = Quaternion.LookRotation(Vor(i), track.Up(i));
+                    c.rb.position = p; c.rb.rotation = q; c.transform.SetPositionAndRotation(p, q); c.automatic = true; c.gear = 4; c.Anrollen(Vor(i) * 50); me.lapInvalid = false; cam.enabled = true; cam.Snap();
+                    float t0 = Time.time, nah = 0, alle = 0, fern = 0, vEnde = 0, vMin = 999; int n = i, rasen = 0; bool foto = false;
+                    while (Time.time - t0 < 10)
+                    {
+                        c.throttleIn = 1; c.brakeIn = 0; c.steerIn = sg * 0.06f; yield return null; n = track.Nearest(c.transform.position, n); float ab = track.wall[side][n] - track.Lateral(c.transform.position, n) * sg;
+                        alle++; if (ab < 1.6f) nah++; fern = Mathf.Max(fern, ab); vEnde = c.speedKmh; vMin = Mathf.Min(vMin, vEnde); foreach (var w in c.wheels) if (w.grounded && w.surface != SurfaceType.Tarmac) rasen++;
+                        if (!foto && Time.time - t0 > 4) { foto = true; ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, $"zaun{tr}d.png")); }
+                    }
+                    bool gut = nah / alle > 0.8f && rasen == 0 && vMin > 100 && !c.kaputt && !me.lapInvalid; ok &= gut;
+                    L($"  Wandfahrt {track.def.id}: {nah / alle * 100:0} % der Zeit an der Mauer, weitester Abstand {fern:0.0} m, langsamstes Tempo {vMin:0}, am Ende {vEnde:0} km/h, Raeder neben Asphalt {rasen}, Schaden {(c.damage ? c.damage.total * 100 : 0):0} %, ungueltig {me.lapInvalid} {(gut ? "ok" : "FEHLER")}"); cam.enabled = false; c.throttleIn = c.steerIn = 0;
+                }
                 // fliegendes Auto: Netz muss es auffangen
                 for (int k = 0; k < 6; k++)
                 {

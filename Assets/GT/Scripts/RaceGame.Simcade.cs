@@ -67,7 +67,7 @@ namespace GT
                 float r = BrakeNeed(brakeHelp == 2 ? 0.93f : 1.03f);
                 float from = brakeHelp == 2 ? 0.62f : 0.85f;
                 // starke Hilfe: neben der Strecke vom Gas und anbremsen, sonst schiebt das Auto ueber die Vorderraeder immer weiter hinaus
-                if (brakeHelp == 2 && c.rb.linearVelocity.magnitude > 22f && Mathf.Abs(track.Lateral(c.transform.position, me.idx)) > track.halfWidth + 0.3f) { gas = 0; brake = Mathf.Max(brake, 0.3f); brakeHelpActive = true; }
+                if (brakeHelp == 2 && c.rb.linearVelocity.magnitude > 22f && Mathf.Abs(track.Lateral(c.transform.position, me.idx)) > track.Rand(me.idx, track.Lateral(c.transform.position, me.idx)) + 0.3f) { gas = 0; brake = Mathf.Max(brake, 0.3f); brakeHelpActive = true; }
                 if (r > from) { gas = 0; brake = Mathf.Max(brake, Mathf.Clamp01(r / (from + 0.15f))); brakeHelpActive = true; }
                 else if (brakeHelp == 2 && c.rb.linearVelocity.magnitude > track.lineSpeed[me.idx] * 0.95f) { gas = Mathf.Min(gas, 0.15f); }
             }
@@ -83,7 +83,7 @@ namespace GT
             Vector3 vel = c.rb.linearVelocity;
             float v = vel.magnitude;
             if (v < 8f || Vector3.Dot(vel, track.Forward(me.idx)) < 0.5f * v) return 0;
-            if (Mathf.Abs(track.Lateral(c.transform.position, me.idx)) > track.halfWidth + 2f) return 0;
+            if (Mathf.Abs(track.Lateral(c.transform.position, me.idx)) > track.Rand(me.idx, track.Lateral(c.transform.position, me.idx)) + 2f) return 0;
             float cap = BrakeCap(v), need = 0, reach = v * v / (2f * cap * 0.6f) + v * 0.3f + 10f;
             for (float d = 6f; d < reach; d += 6f)
             {

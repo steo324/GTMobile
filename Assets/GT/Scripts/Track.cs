@@ -177,6 +177,10 @@ namespace GT
         public float[] tan;              // Querneigung (+ = rechts tiefer), Tangens
         float[] kuppe, steig;            // senkrechte Kruemmung (+ = Senke) und Steigung, nur bei echten Hoehen
         /// <summary>Hoehe gegenueber der Mitte durch die Ueberhoehung; ausserhalb der Fahrbahn geht es eben weiter.</summary>
+        /// <summary>Oval: Seite der Aussenbahn (0 links, 1 rechts), sonst -1. Dort reicht der Asphalt bis an die Mauer.</summary>
+        public int Wandseite => def.oval == 0 ? -1 : def.oval < 0 ? 1 : 0;
+        /// <summary>Bis zu welchem Abstand von der Mitte die Strecke auf dieser Seite reicht.</summary>
+        public float Rand(int i, float lat) => Wandseite == (lat < 0 ? 0 : 1) ? wall[Wandseite][i] : halfWidth;
         public float Quer(int i, float lat) { float b = halfWidth + 2.5f; return -tan[i] * Mathf.Clamp(lat, -b, b); }
         /// <summary>Punkt auf der Fahrbahn, seitlich lat neben der Mitte.</summary>
         public Vector3 Punkt(int i, float lat) { i = Wrap(i); var p = center[i] + right[i] * lat; p.y += Quer(i, lat); return p; }

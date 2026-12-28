@@ -49,9 +49,10 @@ namespace GT
             m.SetFloat("_Kies", kies ? 1 : 0); m.SetColor("_Ton", ton);
             return m;
         }
-        public static Material Strasse(int art, float halb)
+        /// <summary>aussen: Lage der Mauer auf dem Oval (mit Vorzeichen); dort liegt die weisse Linie am Mauerfuss. 0 = Linie am Fahrbahnrand.</summary>
+        public static Material Strasse(int art, float halb, float aussen = 0)
         {
-            var m = Mat("Strasse", "Strasse" + art + "_" + halb); string t = art < 2 ? "Asphalt" : "Beton";
+            var m = Mat("Strasse", "Strasse" + art + "_" + halb + "_" + aussen); m.SetFloat("_Aussen", aussen); string t = art < 2 ? "Asphalt" : "Beton";
             m.SetTexture("_A", Bild(t + "_a")); m.SetTexture("_N", Bild(t + "_n")); m.SetFloat("_Art", art); m.SetFloat("_Halb", halb);
             return m;
         }
@@ -89,7 +90,7 @@ namespace GT
                 var c = t.center[i]; mn = math.min(mn, new float2(c.x, c.z)); mx = math.max(mx, new float2(c.x, c.z));
                 bool haus = !t.def.frei && Mathf.Abs(t.Delta(0, i)) < 72;
                 pkt[i] = new float4(c.x, c.y, c.z, haus ? 1 : 0); recht[i] = new float3(t.right[i].x, t.right[i].z, t.tan[i]);
-                wand[i] = new float4(t.wall[0][i], t.wall[1][i], t.gravel[0][i] ? 1 : 0, t.gravel[1][i] ? 1 : 0);
+                wand[i] = new float4(t.wall[0][i], t.wall[1][i], t.gravel[0][i] || t.Wandseite == 0 ? 1 : 0, t.gravel[1][i] || t.Wandseite == 1 ? 1 : 0);      // z, w: dort waechst nichts
             }
             groesse = math.cmax(mx - mn) + 560; ecke = (mn + mx) * 0.5f - groesse * 0.5f;
             lang = t.N > 4000; res = lang ? 1024 : Grafik.Stufe >= 2 ? 512 : 384; zelle = groesse / res;

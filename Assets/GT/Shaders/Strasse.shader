@@ -7,6 +7,7 @@ Shader "GT/Strasse"
         _A ("Farbe + Rauheit", 2D) = "grey" {} _N ("Normale + AO + Hoehe", 2D) = "grey" {}
         _Art ("Art", Float) = 0
         _Halb ("halbe Breite", Float) = 6
+        _Aussen ("Mauer am Oval", Float) = 0
     }
     SubShader
     {
@@ -15,7 +16,7 @@ Shader "GT/Strasse"
         #pragma surface surf GT vertex:vert finalcolor:dunst nofog noforwardadd nolightmap nodynlightmap nometa nolppv
         #pragma target 3.5
         #include "GTLicht.cginc"
-        sampler2D _A, _N; half _Art; float _Halb;
+        sampler2D _A, _N; half _Art; float _Halb, _Aussen;
         struct Input { float3 worldPos; float2 m; float2 l; };
         void vert(inout appdata_full v, out Input o) { UNITY_INITIALIZE_OUTPUT(Input, o); o.m = v.texcoord.xy; o.l = v.texcoord1.xy; }
         void dunst(Input IN, SurfaceOutputGT o, inout fixed4 c) { c.rgb = GTDunst(c.rgb, IN.worldPos); }
@@ -54,7 +55,7 @@ Shader "GT/Strasse"
                     c = lerp(c, half3(0.013, 0.013, 0.014), gummi * 0.82); r = lerp(r, 0.60, gummi); xy *= 1 - 0.45 * gummi;
                     c = lerp(c, half3(0.010, 0.010, 0.011), naht * 0.55); r = lerp(r, 0.55, naht);
                     // Randlinien, an den Splittspitzen abgefahren
-                    float d = abs(x - (_Halb - 0.20)) - 0.075;
+                    float d = abs(x - ((m.x * _Aussen > 0 ? abs(_Aussen) : _Halb) - 0.20)) - 0.075;
                     half farbe = (1 - smoothstep(-fw.x * 0.5, fw.x * 0.5 + 0.004, d)) * lerp(1, saturate(1.25 - n.a * 0.55 - g2 * 0.35), nah);
                     c = lerp(c, half3(0.74, 0.74, 0.70), farbe); r = lerp(r, 0.52, farbe); xy *= 1 - 0.5 * farbe;
                 }
