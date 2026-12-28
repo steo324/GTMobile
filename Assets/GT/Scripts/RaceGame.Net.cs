@@ -124,7 +124,8 @@ namespace GT
             var s = r.car.remote.st;
             if (s == null) return;
             r.idx = Mathf.Min(s.idx, n - 1); r.lap = s.lap; r.lastLap = s.last; r.bestLap = s.best;
-            if (s.finished && !r.finished) { r.finished = true; r.finishTime = s.finishTime; finishCount++; if (r.human) Msg(r.name + " ist im Ziel", 2.5f); }
+            if (s.finished && !r.finished) { r.finished = true; r.finishTime = s.finishTime; r.zielRunden = laps; finishCount++; if (r.human) Msg(r.name + " ist im Ziel", 2.5f); }
+            if (!s.finished && s.finishTime < 0) r.finishTime = -1;      // KI-Auto ausgefallen
             int bucket = Mathf.FloorToInt(r.Progress(n) / 50f);
             if (!r.cp.ContainsKey(bucket)) r.cp[bucket] = Time.time;
         }
@@ -276,8 +277,8 @@ namespace GT
             T("gemeinsamer Start", netRace && state == State.Racing, $"{racers.Count} Autos, Uhr {netClock - goTime:0.00} s nach Gruen");
             if (!netRace) { done(false); yield break; }
             T("Aufstellung", racers.Count == people + 2); T("Nacht vom Gastgeber", nacht && Umwelt.Nacht);
-            yield return Until(() => finishCount >= racers.Count, track.idealLap * 1.7f + 40);
-            T("alle im Ziel", finishCount >= racers.Count, $"{finishCount}/{racers.Count}");
+            yield return Until(() => finishCount + racers.FindAll(r => r.Aus).Count >= racers.Count, track.idealLap * 1.7f + 40);
+            T("alle im Ziel", finishCount + racers.FindAll(r => r.Aus).Count >= racers.Count, $"{finishCount}/{racers.Count}");
             UpdateOrder();
             foreach (var r in order) L($"  NETZERGEBNIS {(r.player ? net.me.name : r.name)} {r.car.spec.id} {r.finishTime:0.0}");
             float worst = 0, mean = 0; int cnt = 0;

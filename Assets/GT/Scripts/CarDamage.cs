@@ -68,6 +68,15 @@ namespace GT
         /// <summary>Beim Laden statt beim ersten Treffer: Netzkopien, Schadenskarte, Reserveteile, Effekte.</summary>
         public void Warm() { if (Level > 0) { Prepare(); CrashFx.Warm(transform.position); } }
 
+        static float naechstes;
+        /// <summary>Darf das Blech dieses Autos jetzt rechnen? In grossen Feldern nur sichtbare Autos und hoechstens eins je 0,4 s neu (das Anlegen kostet Zeit).</summary>
+        bool Bereit()
+        {
+            if (lattice != null || player || remote || AiDriver.AllCars.Count <= 12) return true;
+            if (car.fern || car.einfach || Time.time < naechstes && naechstes - Time.time < 1) return false;
+            naechstes = Time.time + 0.4f; return true;
+        }
+
         void Prepare()
         {
             if (lattice != null) return;
@@ -170,7 +179,7 @@ namespace GT
                 slipAcc += slip.magnitude * 0.12f * Mathf.Clamp01(dv / 3f) * 1.5f;   // ein Anprall mit Fahrt reisst sofort lange Striche
             }
             float sp = slip.magnitude;
-            if (sp > 1.5f && dv > 0.002f)
+            if (sp > 1.5f && dv > 0.002f && Bereit())
             {
                 Prepare();
                 Scrape(lo, hi, ln, slip, sp * dt, Mathf.Clamp01(0.35f + dv * 2f));
@@ -188,6 +197,7 @@ namespace GT
         public void Impact(Vector3 lp, Vector3 ln, float dv, bool wide)
         {
             if (Level == 0) return;
+            if (!Bereit()) { maxHit = Mathf.Max(maxHit, dv); return; }
             Prepare();
             maxHit = Mathf.Max(maxHit, dv); if (lichter) lichter.Treffer(lp, dv);
             lattice.Hit(lp, ln, (dv - 1f) * 0.028f * (Level == 3 ? 1.25f : 1f), wide ? 6f : 0.45f);
@@ -320,9 +330,9 @@ namespace GT
         }
 
         // ---------------- Rechnen ----------------
-        void FixedUpdate()
+        void FixedUpdate() { if (lattice == null) return; long t = System.Diagnostics.Stopwatch.GetTimestamp(); Schritt(); Zeiten.schaden += System.Diagnostics.Stopwatch.GetTimestamp() - t; }
+        void Schritt()
         {
-            if (lattice == null) return;
             PartsFixed();
             double t0 = Time.realtimeSinceStartupAsDouble;
             bool was = lattice.awake > 0;

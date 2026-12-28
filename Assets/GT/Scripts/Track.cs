@@ -396,7 +396,7 @@ namespace GT
         }
 
         /// <summary>Tempoprofil fuer einen Reibwert mu (mit Abtrieb), Masse 1300 kg, ~400 kW.</summary>
-        public float[] SpeedProfile(float mu, float m = 1300f, float D = 1.8f, float drag = 0.54f, float P = 390000f, float vMax = 84f, float traction = 0.58f)
+        public float[] SpeedProfile(float mu, float m = 1300f, float D = 1.8f, float drag = 0.54f, float P = 390000f, float vMax = 84f, float traction = 0.58f, float bremse = 0.72f)
         {
             const float g = 9.81f;
             var v = new float[N];
@@ -418,7 +418,7 @@ namespace GT
                     float vn = v[nx];
                     float grip = mu * Mathf.Max(1f, g * co[i] + (D / m + zn[i]) * vn * vn);
                     float lat = Mathf.Max(0, vn * vn * Mathf.Abs(lineK[i]) * co[i] - g * si[i]);
-                    float a = Mathf.Max(0.5f, Mathf.Sqrt(Mathf.Max(0, grip * grip - lat * lat)) * 0.72f + drag * vn * vn / m + g * steig[i]);
+                    float a = Mathf.Max(0.5f, Mathf.Sqrt(Mathf.Max(0, grip * grip - lat * lat)) * bremse + drag * vn * vn / m + g * steig[i]);
                     v[i] = Mathf.Min(v[i], Mathf.Sqrt(vn * vn + 2f * a * spacing));
                 }
                 // vorwaerts: Beschleunigen (Leistung, Traktion hinten, Luftwiderstand)

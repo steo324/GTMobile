@@ -23,7 +23,13 @@ namespace GT
     /// <summary>Untergruende auf der Rennstrecke. Slicks: viel Grip auf Asphalt, wenig im Gras, Kiesbett bremst stark.</summary>
     public static class Surfaces
     {
-        public static SurfaceProps Get(SurfaceType t)
+        static SurfaceProps[] tabelle;
+        public static ref readonly SurfaceProps Get(SurfaceType t)
+        {
+            if (tabelle == null) { tabelle = new SurfaceProps[5]; for (int i = 0; i < 5; i++) tabelle[i] = Neu((SurfaceType)i); }
+            return ref tabelle[(int)t];
+        }
+        static SurfaceProps Neu(SurfaceType t)
         {
             switch (t)
             {

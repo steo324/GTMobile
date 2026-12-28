@@ -27,8 +27,9 @@ namespace GT
             public int idx, lap;
             public float lapStart, lastLap = -1, bestLap = -1;
             public bool finished, lapInvalid;
-            public float finishTime;
-            public int pos;
+            public float finishTime; public int zielRunden;      // finishTime -1 = ausgefallen (geht so auch uebers Netz)
+            public bool Aus => !finished && finishTime < 0;
+            public int pos, klassePos; public string klasse; public bool verkehr;
             public byte netId; public bool remote, human;
             public readonly Dictionary<int, float> cp = new Dictionary<int, float>();
             public float[] split, bestSplit;      // Zeit seit Rundenstart je Streckenpunkt (Spieler: Live-Delta)
@@ -52,8 +53,6 @@ namespace GT
         int trackIdx, mode, opponents = 5, laps = 3, gridChoice = 1, livery;
         float aiPace = 0.95f;
         static readonly string[] GridNames = { "Letzter", "Mitte", "Pole", "Zufall" };
-        static readonly string[] AiNames = { "A. Berger", "L. Moretti", "J. Lindqvist", "T. Novak", "K. Sato", "R. Dubois", "M. Kowalski",
-            "E. Fischer", "P. Almeida", "D. Kerr", "S. Vogel", "H. Jansen" };
 
         // Ablauf
         float lightsTimer, goTime, raceStart;
@@ -99,7 +98,7 @@ namespace GT
             opponents = PlayerPrefs.GetInt("gt.opp", 5);
             laps = PlayerPrefs.GetInt("gt.laps", 3);
             gridChoice = PlayerPrefs.GetInt("gt.grid", 1);
-            aiPace = PlayerPrefs.GetFloat("gt.ai", 0.95f);
+            aiPace = PlayerPrefs.GetFloat("gt.ai", 0.9f); LadeFeld();
             LoadCar();
             LoadSimcade();
 
@@ -140,27 +139,29 @@ namespace GT
 
             var def = Tracks.All[trackIdx];
             float t0 = Time.realtimeSinceStartup;
+            if (!feld) feld = gameObject.AddComponent<Feld>(); feld.Leeren();
+            int total = netRace ? net.entries.Count : mode == 0 ? 1 + Mathf.Clamp(opponents, 0, MaxGegner) : 1; TrackBuilder.StartPlaetze = total;
             track = TrackBuilder.Build(def);
             var mySpec = CarSpecs.Get(carId);
             track.UseProfile(mySpec.Profile(track));
             if (selfTest) L($"{def.name}: {track.length:0} m, {mySpec.name}, Ideallinie {Fmt(track.idealLap)}, Aufbau {Time.realtimeSinceStartup - t0:0.0} s");
 
-            // Gegner fahren Autos derselben Klasse; jedes Modell bekommt sein eigenes Tempoprofil
-            var field = CarSpecs.InClass(mySpec.cls);
-            var profiles = new Dictionary<string, float[]> { [carId] = track.lineSpeed };
-            float[] Profile(string id) { if (!profiles.TryGetValue(id, out var p)) profiles[id] = p = CarSpecs.Get(id).Profile(track); return p; }
-            int total = netRace ? net.entries.Count : mode == 0 ? 1 + Mathf.Clamp(opponents, 0, 9) : 1;
-            int mySlot = mode != 0 ? 0 : gridChoice switch { 0 => total - 1, 1 => total / 2, 2 => 0, _ => Random.Range(0, total) };
+            // jedes Modell bekommt sein eigenes Tempoprofil, passend zur KI-Staerke
+            var stark = KiStaerke(aiPace, simcade || netRace);
+            var profiles = new Dictionary<string, float[]>();
+            float[] Profile(string id) { if (!profiles.TryGetValue(id, out var p)) profiles[id] = p = CarSpecs.Get(id).Profile(track, stark.mu, stark.bremse); return p; }
+            var plaetze = netRace ? null : Aufstellung(total, Profile);
 
             var rnd = new System.Random(1234 + trackIdx);
             int ai = 0;
             for (int g = 0; g < total; g++)
             {
                 var ne = netRace ? net.entries[g] : null;
-                bool isMe = netRace ? ne.id == net.myId : g == mySlot;
-                string id = isMe ? carId : netRace ? ne.car : field[(ai + 1) % field.Count].id;
+                bool isMe = netRace ? ne.id == net.myId : plaetze[g].ich;
+                string id = isMe ? carId : netRace ? ne.car : plaetze[g].auto;
                 int liv = isMe ? livery : netRace ? ne.livery : CarSpawner.KiLivery(id, livery, ai);
                 var r = new Racer { player = isMe, livery = liv, color = CarSpawner.LiveryColor(id, liv), name = isMe ? "Du" : netRace ? ne.name : AiNames[ai % AiNames.Length] };
+                r.klasse = CarSpecs.Get(id).cls;
                 if (netRace) { r.netId = ne.id; r.human = !ne.ai; r.remote = !isMe && (r.human || !net.host); }
                 r.car = CarSpawner.Build(id, liv, r.name, !isMe);
                 if (r.remote) { r.car.remote = new RemoteDrive(); if (r.car.damage) r.car.damage.remote = true; }
@@ -171,7 +172,8 @@ namespace GT
                 r.car.gameObject.AddComponent<CarDust>().car = r.car;
                 if (r.car.damage) r.car.damage.player = isMe;
                 r.ai = r.car.gameObject.AddComponent<AiDriver>();
-                r.ai.car = r.car; r.ai.track = track; r.ai.profile = r.remote ? null : Profile(id);
+                r.ai.car = r.car; r.car.fahrer = r.ai; r.ai.track = track; r.ai.profile = r.remote || isMe ? null : Profile(id);
+                r.ai.rettung = isMe; { var rn = r; r.ai.OnAus = a => { rn.finishTime = -1; if (selfTest) L($"      Ausfall {rn.name}: {a.lastReason}"); }; }
                 if (selfTest) { var rn = r; r.ai.OnReset = a => L($"      Reset {rn.name}: {a.lastReason}"); }
                 if (isMe)
                 {
@@ -181,21 +183,25 @@ namespace GT
                 else
                 {
                     r.car.automatic = true; r.car.steerAssist = false; r.car.abs = 1; r.car.tc = 2;
-                    r.ai.basePace = aiPace * r.car.spec.ai * (0.97f + 0.03f * (float)rnd.NextDouble());
-                    r.ai.lineError = 0.2f + 0.8f * (float)rnd.NextDouble();
+                    r.car.kiGrip = stark.grip; r.ai.kraft = stark.kraft; r.ai.haerte = Mathf.InverseLerp(0.7f, 1f, aiPace);
+                    r.ai.basePace = stark.pace * (1f - stark.streuung * (float)rnd.NextDouble());
+                    r.ai.lineError = (0.2f + 0.8f * (float)rnd.NextDouble()) * Mathf.Lerp(1f, 0.4f, r.ai.haerte);
                     ai++;
                 }
                 racers.Add(r);
-                AiDriver.AllCars.Add(r.car);
-                if (r.car.damage && Landschaft.Moeglich) r.car.damage.Warm();
+                AiDriver.AllCars.Add(r.car); feld.Dazu(r.car, isMe);
             }
+            // Blech nur fuer die Autos rund um den Spieler vorbereiten, die anderen bei Bedarf (CarDamage.Bereit)
+            int meiner = racers.IndexOf(me);
+            for (int g = 0; g < racers.Count; g++) if (racers[g].car.damage && Landschaft.Moeglich && Mathf.Abs(g - meiner) <= 7) racers[g].car.damage.Warm();
             WarmUpDamage();
             cam.car = me.car; umwelt.auto = me.car.transform; gefuehl.Auto(me.car, audioCar);
             bestEver = PlayerPrefs.GetFloat(BestKey, -1);
             PlaceGrid();
         }
 
-        int GridIndex(int g) => track.Wrap(-(6 + g * 4));
+        Feld feld;
+        int GridIndex(int g) => track.Wrap(-(6 + g * TrackBuilder.StartRaster));
         float GridLat(int g) => (g % 2 == 0 ? 1 : -1) * 2.8f;
 
         void PlaceGrid()
@@ -208,12 +214,12 @@ namespace GT
                 r.idx = gi; r.ai.idx = gi;
                 r.lap = 0; r.finished = false; r.lapInvalid = false; r.lastLap = r.bestLap = -1; r.split = r.bestSplit = null;
                 r.cp.Clear();
-                r.ai.active = false; r.ai.resets = 0; r.ai.pace = r.ai.basePace;
+                r.ai.active = false; r.ai.Bereit(); r.finishTime = 0; r.ai.resets = 0; r.ai.pace = r.ai.basePace;
                 r.car.inputLocked = true;
             }
             ApplyCarSettings();
             cam.Snap();
-            finishCount = 0;
+            finishCount = 0; ergebnisSeite = -1;
             lightsOn = 0;
             SetLights(0);
             if (mode == 0)
@@ -349,16 +355,17 @@ namespace GT
                         else Msg($"Runde {r.lap - 1}: {Fmt(lt)}", 4f);
                     }
                     r.lapInvalid = false;
-                    if (mode == 0 && r.lap > laps && !r.finished)
+                    // wie im echten Rennen: ist der Sieger im Ziel, endet das Rennen fuer jeden an der Ziellinie, auch mit Rundenrueckstand
+                    if (mode == 0 && !r.finished && !r.Aus && (r.lap > laps || !netRace && finishCount > 0))
                     {
                         r.finished = true;
-                        r.finishTime = now - raceStart;
+                        r.finishTime = now - raceStart; r.zielRunden = Mathf.Min(laps, r.lap - 1);
                         finishCount++;
                         if (r.player)
                         {
                             state = State.Finished;
-                            resultsTimer = 0;
-                            Msg(r.pos == 1 ? "SIEG!" : $"Ziel – Platz {r.pos}", 5f);
+                            resultsTimer = 0; UpdateOrder(); bool kl = multi && !netRace;
+                            Msg(r.pos == 1 ? "SIEG!" : kl && r.klassePos == 1 ? $"KLASSENSIEG in {CarSpecs.Class(r.klasse).name}!" : $"Ziel – Platz {r.pos}" + (kl ? $", in der Klasse {r.klassePos}" : ""), 5f);
                             AiTakesPlayerCar();
                             r.ai.pace = 0.7f;
                             r.ai.active = true;   // Auslaufrunde
@@ -402,16 +409,23 @@ namespace GT
             order.Sort((a, b) =>
             {
                 if (a.finished != b.finished) return a.finished ? -1 : 1;
-                if (a.finished) return a.finishTime.CompareTo(b.finishTime);
+                if (a.finished) return a.zielRunden != b.zielRunden ? b.zielRunden.CompareTo(a.zielRunden) : a.finishTime.CompareTo(b.finishTime);
+                if (a.Aus != b.Aus) return a.Aus ? 1 : -1;
                 return b.Progress(n).CompareTo(a.Progress(n));
             });
-            for (int i = 0; i < order.Count; i++) order[i].pos = i + 1;
+            for (int i = 0; i < order.Count; i++)
+            {
+                order[i].pos = i + 1; int k = 1; for (int j = 0; j < i; j++) if (order[j].klasse == order[i].klasse) k++;
+                order[i].klassePos = k;
+            }
         }
 
         string Gap(Racer r)
         {
+            if (r.Aus) return "Ausfall";
             var lead = order[0];
             if (r == lead) return r.finished ? Fmt(r.finishTime) : $"Runde {Mathf.Clamp(r.lap, 1, laps)}";
+            if (r.finished && lead.finished && r.zielRunden < lead.zielRunden) return $"+{lead.zielRunden - r.zielRunden} Rd.";
             if (r.finished && lead.finished) return "+" + (r.finishTime - lead.finishTime).ToString("0.000");
             int n = track.N;
             int behind = lead.Progress(n) - r.Progress(n);
@@ -550,15 +564,17 @@ namespace GT
                 Fill(new Rect(18, 14, 330, 74), new Color(0, 0, 0, 0.35f));
                 Shadow(new Rect(24, 14, 300, 70), $"P{me.pos}/{racers.Count}", Stil(big, TextAnchor.MiddleLeft, 56));
                 float ty = 92;
-                int rows = Mathf.Min(order.Count, 12);
+                bool klassen = multi && !netRace;
+                if (klassen) { Shadow(new Rect(200, 22, 140, 56), $"{CarSpecs.Class(me.klasse).name}\nP{me.klassePos}", Stil(small, TextAnchor.MiddleRight, 22, FontStyle.Bold)); }
+                int rows = Mathf.Min(order.Count, 12), ab = order.Count > 12 ? Mathf.Clamp(me.pos - 1 - 5, 3, order.Count - 9) : 3;      // grosse Felder: Spitze und die Autos um den Spieler
                 Fill(new Rect(18, ty - 4, 330, rows * 28 + 8), new Color(0, 0, 0, 0.4f));
-                for (int i = 0; i < rows; i++)
+                for (int z = 0; z < rows; z++)
                 {
-                    var r = order[i];
-                    float ry = ty + i * 28;
+                    int i = z < 3 ? z : ab + z - 3; var r = order[i];
+                    float ry = ty + z * 28; if (z == 3 && ab > 3) Fill(new Rect(18, ry - 3, 330, 2), new Color(1, 1, 1, 0.35f));
                     if (r.player) Fill(new Rect(18, ry - 2, 330, 28), new Color(1f, 1f, 1f, 0.18f));
                     Shadow(new Rect(26, ry, 40, 26), (i + 1).ToString(), small);
-                    Fill(new Rect(62, ry + 5, 6, 16), r.color);
+                    Fill(new Rect(62, ry + 5, 6, 16), klassen ? CarSpecs.Class(r.klasse).color : r.color);
                     Shadow(new Rect(76, ry, 160, 26), r.name + (r.finished ? " ⚑" : ""), small);
                     Shadow(new Rect(200, ry, 140, 26), Gap(r), right);
                 }
@@ -656,27 +672,40 @@ namespace GT
             foreach (var rc in racers)
             {
                 if (rc.player) continue;
-                var m = Map(rc.car.transform.position);
-                Fill(new Rect(m.x - 5, m.y - 5, 10, 10), Color.black);
-                Fill(new Rect(m.x - 4, m.y - 4, 8, 8), rc.color);
+                var m = Map(rc.car.transform.position); bool viele = racers.Count > 20;
+                if (!viele) Fill(new Rect(m.x - 5, m.y - 5, 10, 10), Color.black);
+                Fill(viele ? new Rect(m.x - 3, m.y - 3, 6, 6) : new Rect(m.x - 4, m.y - 4, 8, 8), multi && !netRace ? CarSpecs.Class(rc.klasse).color : rc.color);
             }
             var p = Map(me.car.transform.position);
             Fill(new Rect(p.x - 7, p.y - 7, 14, 14), Color.black);
             Fill(new Rect(p.x - 5, p.y - 5, 10, 10), new Color(1f, 0.85f, 0.1f));
         }
 
+        int ergebnisSeite = -1;
         void Results(float W, float H)
         {
-            float w = 640, h = 110 + order.Count * 32;
-            GUILayout.BeginArea(new Rect(W / 2 - w / 2, H / 2 - h / 2 + 40, w, h + 60), box);
-            GUILayout.Label("ERGEBNIS – " + Tracks.All[trackIdx].name, mid);
-            foreach (var r in order)
+            const int Zeilen = 18; bool klassen = multi && !netRace; int seiten = (order.Count + Zeilen - 1) / Zeilen; if (ergebnisSeite < 0) ergebnisSeite = (me.pos - 1) / Zeilen; ergebnisSeite = Mathf.Clamp(ergebnisSeite, 0, seiten - 1);
+            float w = klassen ? 800 : 640, h = 110 + Mathf.Min(Zeilen, order.Count) * 36 + (seiten > 1 ? 84 : 0);
+            GUILayout.BeginArea(new Rect(W / 2 - w / 2, H / 2 - h / 2, w, h + 80), box);
+            GUILayout.Label("ERGEBNIS – " + Tracks.All[trackIdx].name + (klassen ? $" · {CarSpecs.Class(me.klasse).name}: Platz {me.klassePos}" : ""), mid);
+            for (int i = ergebnisSeite * Zeilen; i < Mathf.Min(order.Count, (ergebnisSeite + 1) * Zeilen); i++)
+            {
+                var r = order[i];
+                GUILayout.BeginHorizontal();
+                var ze = Stil(label, TextAnchor.MiddleLeft, 24, r.player ? FontStyle.Bold : FontStyle.Normal); ze.normal.textColor = r.player ? new Color(1f, 0.85f, 0.25f) : Color.white; var H1 = GUILayout.Height(32);
+                GUILayout.Label($"{r.pos}.", ze, GUILayout.Width(50), H1);
+                GUILayout.Label(r.name, ze, GUILayout.Width(200), H1);
+                if (klassen) GUILayout.Label($"{CarSpecs.Class(r.klasse).name} P{r.klassePos}", ze, GUILayout.Width(170), H1);
+                GUILayout.Label(r.finished ? (r == order[0] ? Fmt(r.finishTime) : Gap(r)) : r.Aus ? "Ausfall" : "fährt noch", ze, GUILayout.Width(150), H1);
+                GUILayout.Label("Beste " + Fmt(r.bestLap), ze, H1);
+                GUILayout.EndHorizontal();
+            }
+            if (seiten > 1)
             {
                 GUILayout.BeginHorizontal();
-                GUILayout.Label($"{r.pos}.", label, GUILayout.Width(40));
-                GUILayout.Label(r.name, label, GUILayout.Width(200));
-                GUILayout.Label(r.finished ? (r == order[0] ? Fmt(r.finishTime) : Gap(r)) : "fährt noch", label, GUILayout.Width(170));
-                GUILayout.Label("Beste " + Fmt(r.bestLap), label);
+                if (GUILayout.Button("◀", btn, GUILayout.Width(160))) ergebnisSeite--;
+                GUILayout.Label($"Seite {ergebnisSeite + 1} / {seiten}", Stil(label, TextAnchor.MiddleCenter), GUILayout.Height(76));
+                if (GUILayout.Button("▶", btn, GUILayout.Width(160))) ergebnisSeite++;
                 GUILayout.EndHorizontal();
             }
             GUILayout.BeginHorizontal();
@@ -746,7 +775,7 @@ namespace GT
             if (GUILayout.Button(mode == 0 ? "▶  Rennen starten" : "▶  Zeitfahren starten", btn))
             {
                 PlayerPrefs.SetInt("gt.track", trackIdx); PlayerPrefs.SetInt("gt.mode", mode); PlayerPrefs.SetInt("gt.nacht", nacht ? 1 : 0); PlayerPrefs.SetInt("gt.opp", opponents);
-                PlayerPrefs.SetInt("gt.laps", laps); PlayerPrefs.SetInt("gt.grid", gridChoice); PlayerPrefs.SetFloat("gt.ai", aiPace);
+                SichereFeld(); PlayerPrefs.SetInt("gt.laps", laps); PlayerPrefs.SetInt("gt.grid", gridChoice); PlayerPrefs.SetFloat("gt.ai", aiPace);
                 SaveCar();
                 mapMin = mapMax = Vector2.zero;
                 BuildSession();
@@ -774,9 +803,9 @@ namespace GT
             GUILayout.EndHorizontal();
             if (mode == 0)
             {
-                opponents = Stepper("Gegner", opponents, 1, 9);
+                FeldWahl();
                 laps = Stepper("Runden", laps, 1, 15);
-                aiPace = Stepper("KI-Stärke %", Mathf.RoundToInt(aiPace * 100f), 80, 103) / 100f;
+                aiPace = Stepper("KI-Stärke %", Mathf.RoundToInt(aiPace * 100f), 70, 110) / 100f;
                 GUILayout.Label("Startplatz", label);
                 GUILayout.BeginHorizontal();
                 for (int i = 0; i < GridNames.Length; i++) if (GUILayout.Toggle(gridChoice == i, GridNames[i], btn)) gridChoice = i;
@@ -810,12 +839,14 @@ namespace GT
         }
 
         /// <summary>Zahl mit grossen −/+ Tasten (auf dem Handy besser als ein Schieberegler).</summary>
-        int Stepper(string name, int v, int min, int max, bool wrap = false)
+        int Stepper(string name, int v, int min, int max, bool wrap = false, int gross = 0)
         {
             GUILayout.BeginHorizontal();
             GUILayout.Label($"{name}: {v}", label, GUILayout.Height(76));
+            if (gross > 0 && GUILayout.Button("−" + gross, btn, GUILayout.Width(110))) v -= gross;
             if (GUILayout.Button("−", btn, GUILayout.Width(110))) v = v <= min && wrap ? max : v - 1;
             if (GUILayout.Button("+", btn, GUILayout.Width(110))) v = v >= max && wrap ? min : v + 1;
+            if (gross > 0 && GUILayout.Button("+" + gross, btn, GUILayout.Width(110))) v += gross;
             GUILayout.EndHorizontal();
             return Mathf.Clamp(v, min, max);
         }
@@ -980,6 +1011,7 @@ namespace GT
             string part = Arg(args, "-part") ?? "";
             string outFile = Arg(args, "-out") ?? "selftest.txt";
             if (part != "") runs = new int[0][];
+            if (part == "ki") yield return KiTest(args, r => fail |= !r);
             if (part == "kamera") yield return CameraTest(r => fail |= !r);
             if (part == "lack") yield return LackBilder(carId, r => fail |= !r);
             if (part == "ruckler") yield return RucklerTest(r => fail |= !r);
@@ -992,7 +1024,10 @@ namespace GT
             if (part == "simcade") yield return SimcadeTest(Mathf.Max(0, onlyTrack), r => fail |= !r);
             foreach (var run in runs)
             {
-                trackIdx = run[0]; mode = 0; opponents = run[1]; laps = run[2]; gridChoice = 1; aiPace = 0.95f;
+                trackIdx = run[0]; mode = 0; opponents = run[1]; laps = run[2]; gridChoice = 1; aiPace = 1f;
+                if (int.TryParse(Arg(args, "-gegner"), out int gn)) opponents = gn;
+                if (int.TryParse(Arg(args, "-runden"), out int rn)) laps = rn;
+                multi = System.Array.IndexOf(args, "-multi") >= 0;
                 mapMin = mapMax = Vector2.zero;
                 BuildSession();
                 yield return new WaitForSeconds(1f);
@@ -1000,10 +1035,12 @@ namespace GT
                 L($"  Startaufstellung: {racers.Count} Autos, Spieler P{me.pos}, Raeder am Boden {grounded}/4, aufrecht {me.car.transform.up.y:0.00}, Einfederung {me.car.wheels[0].compression:0.000}/{me.car.wheels[2].compression:0.000} m");
                 if (grounded < 4) fail = true;
                 while (state == State.Countdown) yield return null;
+                float echt = Time.realtimeSinceStartup; Zeiten.Null();
                 float start = Time.time, lastLog = Time.time, lastStuckLog = 0;
                 float limit = laps * track.idealLap * 1.8f + 60f;
                 float maxSpeed = 0;
-                while (Time.time - start < limit && finishCount < racers.Count)
+                int Ausgefallen() { int k = 0; foreach (var r in racers) if (r.Aus) k++; return k; }
+                while (Time.time - start < limit && finishCount + Ausgefallen() < racers.Count)
                 {
                     maxSpeed = Mathf.Max(maxSpeed, me.car.speedKmh);
                     if (traceOn && me.lap >= 1 && me.idx >= traceA && me.idx <= traceB && me.idx / 3 != lastTrace)
@@ -1026,13 +1063,14 @@ namespace GT
                     }
                     yield return null;
                 }
-                L($"  Rennen {Tracks.All[trackIdx].name}, {laps} Runden: {finishCount}/{racers.Count} im Ziel, Spieler max {maxSpeed:0} km/h");
+                float simZeit = Time.time - start, rechen = Time.realtimeSinceStartup - echt; int alleResets = 0; foreach (var r in racers) alleResets += r.ai.resets;
+                L($"  Rennen {Tracks.All[trackIdx].name}, {laps} Runden: {finishCount}/{racers.Count} im Ziel, Spieler max {maxSpeed:0} km/h, Ausfaelle {Ausgefallen()}, Resets {alleResets}, Rechenzeit {rechen / simZeit * 1000:0} ms je Sekunde ({Zeiten.Text(simZeit)})");
                 foreach (var r in order)
                 {
-                    L($"    {r.pos}. {r.name,-14} {r.car.spec.id,-11} {(r.finished ? Fmt(r.finishTime) : "nicht im Ziel")}  beste Runde {Fmt(r.bestLap)}  Zuruecksetzen {r.ai.resets}x");
-                    if (!r.finished || r.ai.resets > 2) fail = true;
+                    L($"    {r.pos}. {r.name,-14} {r.car.spec.id,-11} {(r.finished ? Fmt(r.finishTime) : r.Aus ? "Ausfall" : "nicht im Ziel")}  beste Runde {Fmt(r.bestLap)}  Zuruecksetzen {r.ai.resets}x");
+                    if (!r.finished && !r.Aus || r.ai.resets > (r.player ? racers.Count > 12 ? 4 : 2 : 0)) fail = true;
                 }
-                if (me.lastLap < 0 || me.lastLap > track.idealLap * 1.45f) fail = true;
+                if (racers.Count <= 12 && (me.lastLap < 0 || me.lastLap > track.idealLap * 1.45f)) fail = true;
             }
             autopilot = false;
             if (part == "drive" || part == "" && !quick && onlyTrack < 0) { BuildSession(); simcade = false; ApplyCarSettings(); yield return DriveTests(); yield return AbuseTest(r => fail |= !r); }

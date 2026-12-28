@@ -13,6 +13,8 @@ namespace GT
     {
         const float Apron = 1.5f;      // Asphalt neben der weissen Linie
         const float KerbW = 1.4f;
+        public static int StartPlaetze = 20;                                   // so viele Startplaetze werden aufgemalt
+        public static int StartRaster => StartPlaetze > 26 ? 3 : 4;            // Abstand der Reihen in Streckenpunkten (2 m)
 
         public static Track Build(TrackDef def)
         {
@@ -434,9 +436,9 @@ namespace GT
                 batch.Box(c, new Vector3(t.def.width, 0.01f, 1.6f), q, chk, new Vector2(1, 1));
             }
             // Startaufstellung: je Platz eine weisse Querlinie, versetzt links/rechts
-            for (int g = 0; g < 20; g++)
+            for (int g = 0; g < Mathf.Max(20, StartPlaetze); g++)
             {
-                int i = t.Wrap(-(6 + g * 4));
+                int i = t.Wrap(-(6 + g * StartRaster));
                 float lat = (g % 2 == 0 ? 1 : -1) * 2.8f;
                 Vector3 c = P(t, i, lat, Crown(t, lat) + y);
                 Quaternion q = Quaternion.LookRotation(t.Forward(i), t.Up(i));

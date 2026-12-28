@@ -51,8 +51,8 @@ namespace GT
         public float LatG => 1.5f * grip * (1f + downforce * 1736f / (mass * 9.81f));
 
         /// <summary>Tempoprofil dieses Autos auf der Ideallinie der Strecke.</summary>
-        public float[] Profile(Track t) =>
-            id == "Porsche992" ? t.SpeedProfile(1.38f) : t.SpeedProfile(1.38f * grip, mass, downforce, drag, PowerW * 0.95f, VMax, Traction);
+        public float[] Profile(Track t, float mu = 1.38f, float bremse = 0.72f) =>
+            id == "Porsche992" ? t.SpeedProfile(mu, bremse: bremse) : t.SpeedProfile(mu * grip, mass, downforce, drag, PowerW * 0.95f, VMax, Traction, bremse);
     }
 
     public static class CarSpecs

@@ -90,7 +90,7 @@ namespace GT
             float vl = Vector3.Dot(v, transform.forward), vq = Mathf.Abs(Vector3.Dot(v, transform.right));
             speedKmh = v.magnitude * 3.6f; avgSlip = Mathf.Clamp(vq / 4f, 0, 2);
             if (s != null) { rpm = s.rpm; gear = s.gear; throttleIn = s.throttle; brakeIn = s.brake; steerAngle = s.steer; }
-            for (int i = 0; i < 4; i++) { Suspension(wheels[i], transform.up, dt); wheels[i].omega = vl / wheelRadius; wheels[i].sNorm = avgSlip; }
+            Lage(); for (int i = 0; i < 4; i++) { Suspension(wheels[i], hoch, dt); wheels[i].omega = vl / wheelRadius; wheels[i].sNorm = avgSlip; }
         }
 
         public System.Action<float> OnPhysicsStep;   // z. B. Force Feedback (dt)
@@ -194,6 +194,14 @@ namespace GT
             rb.angularVelocity = Vector3.zero;
         }
 
+        /// <summary>Sofort mit diesem Tempo rollen, Raeder und Gang passend.</summary>
+        public void Anrollen(Vector3 v)
+        {
+            rb.linearVelocity = v; float w = v.magnitude / wheelRadius; foreach (var r in wheels) r.omega = w;
+            gear = 1; while (gear < gears.Length && w * Ratio(gear) * 9.549f > limiterRpm * 0.8f) gear++;
+            rpm = Mathf.Clamp(w * Ratio(gear) * 9.549f, idleRpm, limiterRpm);
+        }
+
         float Ratio(int g)
         {
             if (g > 0) return gears[g - 1] * finalDrive;
@@ -201,7 +209,7 @@ namespace GT
             return 0;
         }
 
-        public float EngineTorque(float rpm) => dmgPower * RawTorque(rpm);
+        public float EngineTorque(float rpm) => dmgPower * (fahrer && fahrer.active ? fahrer.kraft : 1f) * RawTorque(rpm);
 
         float RawTorque(float rpm)
         {
@@ -214,10 +222,12 @@ namespace GT
             return 0;
         }
 
+        float mfC = -1, mfB;
         float MF(float s, float C)
         {
             // normierte Magic Formula: Maximum 1 bei s = 1
-            float B = Mathf.Tan(Mathf.PI / (2f * C));
+            if (C != mfC) { mfC = C; mfB = Mathf.Tan(Mathf.PI / (2f * C)); }
+            float B = mfB;
             float f = Mathf.Sin(C * Mathf.Atan(B * s));
             // Gleitreibung: auch voll blockiert/rutschend bleibt ein Grossteil der Haftung
             return s > 1f ? Mathf.Max(f, simcade ? 0.94f : 0.8f) : f;
@@ -231,13 +241,26 @@ namespace GT
             shiftTimer = 0.12f;
         }
 
-        void FixedUpdate()
+        // Lage und Bewegung zu Beginn des Schritts; alle Kraefte werden gesammelt und in einem Aufruf uebergeben (gleiches Ergebnis, viel weniger Aufrufe)
+        Vector3 ort, vor, seit, hoch, com, vel0, dreh0, sumF, sumM; Quaternion rot;
+        void Lage()
+        {
+            transform.GetPositionAndRotation(out ort, out rot); vor = rot * Vector3.forward; seit = rot * Vector3.right; hoch = rot * Vector3.up;
+            com = rb.worldCenterOfMass; vel0 = rb.linearVelocity; dreh0 = rb.angularVelocity; sumF = sumM = Vector3.zero;
+        }
+        Vector3 Welt(Vector3 l) => ort + rot * l;
+        Vector3 Tempo(Vector3 p) => vel0 + Vector3.Cross(dreh0, p - com);
+        void Kraft(Vector3 f, Vector3 p) { sumF += f; sumM += Vector3.Cross(p - com, f); }
+
+        void FixedUpdate() { long t = System.Diagnostics.Stopwatch.GetTimestamp(); Schritt(); Zeiten.auto += System.Diagnostics.Stopwatch.GetTimestamp() - t; }
+        void Schritt()
         {
             float dt = Time.fixedDeltaTime;
             if (remote != null) { RemoteStep(dt); return; }
-            Vector3 up = transform.up;
-            Vector3 vel = rb.linearVelocity;
-            float vLong = Vector3.Dot(vel, transform.forward);
+            Lage();
+            Vector3 up = hoch;
+            Vector3 vel = vel0;
+            float vLong = Vector3.Dot(vel, vor);
             speedKmh = vel.magnitude * 3.6f;
             distanceDriven += vel.magnitude * dt;
 
@@ -272,8 +295,8 @@ namespace GT
             {
                 // Lenkhilfe: Raeder hoechstens so weit einschlagen, wie die Vorderreifen noch Seitenkraft aufbauen.
                 // Fenster um die tatsaechliche Fahrtrichtung der Vorderachse -> Gegenlenken im Drift bleibt frei.
-                Vector3 vFront = rb.GetPointVelocity(transform.TransformPoint(new Vector3(0, 0, wheels[0].mount.z)));
-                float fx = Vector3.Dot(vFront, transform.forward), fy = Vector3.Dot(vFront, transform.right);
+                Vector3 vFront = Tempo(Welt(new Vector3(0, 0, wheels[0].mount.z)));
+                float fx = Vector3.Dot(vFront, vor), fy = Vector3.Dot(vFront, seit);
                 float sp = vFront.magnitude;
                 if (sp > 4f && fx > 0)
                 {
@@ -350,13 +373,13 @@ namespace GT
             frontRoadKick = (wheels[0].compVel - wheels[1].compVel);
 
             // ---- Luftwiderstand / Abtrieb ----
-            rb.AddForce(-vel * vel.magnitude * dragCoef * (1f - 0.35f * slipstream));
+            sumF -= vel * vel.magnitude * dragCoef * (1f - 0.35f * slipstream);
             Stabilize(vel);
-            float vF = Mathf.Max(0, Vector3.Dot(vel, transform.forward));
+            float vF = Mathf.Max(0, Vector3.Dot(vel, vor));
             float dfN = downforce * vF * vF * dmgAero;
-            rb.AddForceAtPosition(-up * dfN * aeroBalance, transform.TransformPoint(new Vector3(0, 0.25f, wheels[0].mount.z)));
-            rb.AddForceAtPosition(-up * dfN * (1f - aeroBalance), transform.TransformPoint(new Vector3(0, 0.25f, wheels[2].mount.z)));
-
+            Kraft(-up * dfN * aeroBalance, Welt(new Vector3(0, 0.25f, wheels[0].mount.z)));
+            Kraft(-up * dfN * (1f - aeroBalance), Welt(new Vector3(0, 0.25f, wheels[2].mount.z)));
+            rb.AddForce(sumF); rb.AddTorque(sumM);
 
             OnPhysicsStep?.Invoke(dt);
         }
@@ -369,7 +392,7 @@ namespace GT
         float Roughness(Wheel w, Vector3 pos)
         {
             float a = w.props.roughness;
-            if (a <= 0) return 0;
+            if (a <= 0 || einfach && w.props.track) return 0;
             float s = 1f / w.props.roughScale;
             return a * (Mathf.PerlinNoise(pos.x * s + w.roughPhase, pos.z * s) * 2f - 1f
                      + 0.5f * (Mathf.PerlinNoise(pos.x * s * 3.1f, pos.z * s * 3.1f + w.roughPhase) * 2f - 1f));
@@ -377,7 +400,7 @@ namespace GT
 
         void Suspension(Wheel w, Vector3 up, float dt)
         {
-            Vector3 origin = transform.TransformPoint(w.mount);
+            Vector3 origin = Welt(w.mount);
             float max = suspLength + wheelRadius;
             w.prevCompression = w.compression;
             if (Physics.Raycast(origin, -up, out RaycastHit hit, max + 0.1f, RaycastMask, QueryTriggerInteraction.Ignore))
@@ -388,7 +411,7 @@ namespace GT
                 if (w.surface == SurfaceType.Kerb)
                 {
                     // Rippen: feste Folge in Fahrtrichtung, bei hohem Tempo gestreckt, damit der Physiktakt sie noch aufloest
-                    float v = rb.linearVelocity.magnitude; w.rippe += v * dt / Mathf.Max(1f, v * dt * 5f); if (w.rippe > 1) w.rippe -= 1;
+                    float v = vel0.magnitude; w.rippe += v * dt / Mathf.Max(1f, v * dt * 5f); if (w.rippe > 1) w.rippe -= 1;
                     bump += 0.006f * Mathf.Sin(w.rippe * 6.2832f) * Mathf.Clamp01(v / 8f);
                 }
                 float comp = max - hit.distance + bump;
@@ -411,20 +434,21 @@ namespace GT
                 w.compVel = (w.compression - w.prevCompression) / dt;
                 w.fz = 0;
             }
-            if (w.grounded && remote == null) rb.AddForceAtPosition(up * w.fz, w.contact);
+            if (w.grounded && remote == null) Kraft(up * w.fz, w.contact);
         }
 
         void AntiRoll(Wheel l, Wheel r, float k, Vector3 up)
         {
             float d = (l.compression - r.compression) * k;
-            if (l.grounded) rb.AddForceAtPosition(up * d, l.contact);
-            if (r.grounded) rb.AddForceAtPosition(-up * d, r.contact);
+            if (l.grounded) Kraft(up * d, l.contact);
+            if (r.grounded) Kraft(-up * d, r.contact);
             l.fz = Mathf.Max(0, l.fz + d);
             r.fz = Mathf.Max(0, r.fz - d);
         }
 
         void Tire(Wheel w, float dt)
         {
+            int SubSteps = einfach && speedKmh > 60f ? 3 : RaceCar.SubSteps;     // schnell rollende Raeder bleiben auch grob gerechnet stabil
             float h = dt / SubSteps;
             float r = wheelRadius;
             if (!w.grounded)
@@ -438,11 +462,11 @@ namespace GT
                 return;
             }
 
-            Quaternion steer = w.front || w.toe != 0 ? Quaternion.AngleAxis((w.front ? steerAngle : 0) + w.toe, transform.up) : Quaternion.identity;
-            Vector3 fwd = Vector3.ProjectOnPlane(steer * transform.forward, w.normal).normalized;
+            Quaternion steer = w.front || w.toe != 0 ? Quaternion.AngleAxis((w.front ? steerAngle : 0) + w.toe, hoch) : Quaternion.identity;
+            Vector3 fwd = Vector3.ProjectOnPlane(steer * vor, w.normal).normalized;
             Vector3 right = Vector3.Cross(w.normal, fwd);
             w.fwd = fwd; w.right = right;
-            Vector3 v = rb.GetPointVelocity(w.contact);
+            Vector3 v = Tempo(w.contact);
             float vx = Vector3.Dot(v, fwd);
             float vy = Vector3.Dot(v, right);
             w.vx = vx;
@@ -487,7 +511,7 @@ namespace GT
             float Fx = sumFx / SubSteps, Fy = sumFy / SubSteps;
             float roll = -p.rolling * RollFactor(w) * w.fz * Mathf.Clamp(vx / 0.5f, -1f, 1f);
             w.fx = Fx; w.fy = Fy;
-            rb.AddForceAtPosition(fwd * (Fx + roll) + right * Fy, w.contact);
+            Kraft(fwd * (Fx + roll) + right * Fy, w.contact);
 
             avgSlip += w.sNorm;
             if (w.front)
@@ -510,6 +534,7 @@ namespace GT
 
         void LateUpdate()
         {
+            if (fern) return;
             for (int i = 0; i < 4; i++)
             {
                 var w = wheels[i];

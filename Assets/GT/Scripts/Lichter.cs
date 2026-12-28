@@ -190,7 +190,7 @@ namespace GT
                     if (nacht && !(s < 0 ? l.kaputtL : l.kaputtR)) Punkt(t.TransformPoint(s * l.vorn.x, l.vorn.y, l.vorn.z), vor, l.massV, new Color(1f, 0.95f, 0.85f), 1.9f, 1.5f, d);
                     float rot = nacht ? 0.55f + 1.1f * l.brems : 0.95f * l.brems;
                     // nah leuchtet nur das Glas selbst; erst in der Ferne, wo es kaum noch Bildpunkte hat, hilft ein kleiner Lichtpunkt
-                    rot *= l.GlasDreiecke > 0 ? Mathf.InverseLerp(30, 110, d) : 1;
+                    rot *= l.GlasDreiecke > 0 && !l.car.fern ? Mathf.InverseLerp(30, 110, d) : 1;
                     if (rot > 0.02f) Punkt(t.TransformPoint(s * l.hinten.x, l.hinten.y, l.hinten.z), -vor, l.massH * 0.6f, new Color(1f, 0.035f, 0.02f), rot, 0.3f, d);
                 }
             }

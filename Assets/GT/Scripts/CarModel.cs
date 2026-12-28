@@ -38,6 +38,8 @@ namespace GT
 
         public Vector3 innenOrt; public Quaternion innenDreh = Quaternion.identity; public float innenMass = 1;   // Lage des neuen Innenraums (Cockpit.cs)
 
+        public Mesh[] fern = new Mesh[0];                 // grobe Netze fuer entfernte Autos (Editor/FernBau.cs)
+
         public string paintMaterial;                      // Material mit der Lackierung
         public Texture skin;                              // Original-Lackiertextur
         public string skinProperty;

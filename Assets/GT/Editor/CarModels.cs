@@ -304,6 +304,7 @@ namespace GT.EditorTools
             Debug.Log($"[Auto] {d.id}: Radius {radius:0.000} m, Radstand {centers[0].z - centers[2].z:0.00} m, Spur {centers[1].x - centers[0].x:0.00} m, " +
                       $"{counted} Teile an Raedern/Lenkrad, Karosserie {bb.size.x:0.00} x {bb.size.y:0.00} x {bb.size.z:0.00}");
 
+            FernBau.Baue(root, model, meshDir, d.id);
             PrefabUtility.SaveAsPrefabAsset(root, $"{OutDir}/{d.id}.prefab");
             Object.DestroyImmediate(root);
             Object.DestroyImmediate(holder);

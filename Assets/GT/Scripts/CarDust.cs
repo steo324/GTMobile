@@ -33,7 +33,7 @@ namespace GT
             size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 0.6f, 1, 2.6f));
             var r = go.GetComponent<ParticleSystemRenderer>();
             var sh = Shader.Find("Particles/Standard Unlit") ?? Shader.Find("Legacy Shaders/Particles/Alpha Blended");
-            var m = new Material(sh);
+            if (!staubMat) { var m = staubMat = new Material(sh);
             m.mainTexture = SoftDot();
             m.SetFloat("_Mode", 2);
             m.SetColor("_Color", Color.white);
@@ -41,12 +41,13 @@ namespace GT
             m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
             m.SetInt("_ZWrite", 0);
             m.EnableKeyword("_ALPHABLEND_ON");
-            m.renderQueue = 3000;
-            r.sharedMaterial = m;
+            m.renderQueue = 3000; }
+            r.sharedMaterial = staubMat;
             ps.Play();
             if (car) ps.Emit(new ParticleSystem.EmitParams { position = car.transform.position + Vector3.up, startColor = new Color(1, 1, 1, 0.004f), startSize = 0.02f, startLifetime = 1f }, 1);   // Shader schon am Start laden
         }
 
+        static Material staubMat;
         static Texture2D dot;
         internal static Texture2D SoftDot()
         {
