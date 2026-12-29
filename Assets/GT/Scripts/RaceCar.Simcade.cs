@@ -23,6 +23,44 @@ namespace GT
             return w.front ? 1.08f : 1.14f;      // hinten mehr: Heck bleibt ruhig
         }
 
+        // ---------- Drift-Taste: Heck loesen, Winkel mit der Lenkung waehlen, beim Loslassen faengt sich das Auto ----------
+        [System.NonSerialized] public float driftIn;             // 0..1, Taste
+        float drift, driftZeit, driftSeite;                      // geglaettet, Dauer, letzte Richtung
+        public const float DriftWinkel = 42f;                    // groesster Winkel, den die Taste haelt
+        public float Schwimmwinkel { get; private set; }         // Grad, + = Nase links der Fahrtrichtung
+        public bool Driftet => drift > 0.5f && Mathf.Abs(Schwimmwinkel) > 10f;
+
+        void DriftTakt(Vector3 vel, float dt)
+        {
+            float vx = Vector3.Dot(vel, vor), vy = Vector3.Dot(vel, seit), v = vel.magnitude;
+            Schwimmwinkel = v > 2f ? Mathf.Atan2(vy, vx) * Mathf.Rad2Deg : 0;
+            bool an = driftIn > 0.5f && gear > 0 && schleuder <= 0 && v > 5f;
+            drift = Mathf.MoveTowards(drift, an ? 1 : 0, dt * (an ? 6f : 1.6f)); driftZeit = an ? driftZeit + dt : 0;
+        }
+
+        /// <summary>Hinterreifen im Drift: am Anfang deutlich weniger Grip, damit das Heck kommt, danach weniger stark.</summary>
+        float DriftGrip(Wheel w) => w.front || drift <= 0 ? 1f : Mathf.Lerp(1f, driftZeit < 0.45f ? 0.55f : 0.78f, drift);
+
+        /// <summary>Haelt den Winkel, den die Lenkung vorgibt. Rueckgabe: true = uebernimmt anstelle der Stabilisierung.</summary>
+        bool DriftHalten(Vector3 vel)
+        {
+            if (drift <= 0.01f || schleuder > 0 || vel.magnitude < 5f || Mathf.Abs(Schwimmwinkel) > 130f) return false;
+            int g = 0; foreach (var w in wheels) if (w.grounded) g++;
+            if (g < 2) return true;
+            // Lenkung waehlt den Winkel; ohne Lenkung bleibt ein laufender Drift flach stehen. Losgelassen: zurueck auf null
+            if (Mathf.Abs(steerIn) > 0.12f) driftSeite = Mathf.Sign(steerIn); else if (Mathf.Abs(Schwimmwinkel) < 6f) driftSeite = 0;
+            float ziel = driftIn > 0.5f ? -(Mathf.Abs(steerIn) > 0.12f ? Mathf.Sign(steerIn) * Mathf.Lerp(16f, DriftWinkel, Mathf.Abs(steerIn)) : driftSeite * 14f) : 0;
+            float gier = Vector3.Dot(dreh0, hoch), v = vel.magnitude;
+            // Drehrate der Bahn (Querbeschleunigung durch Tempo) ist erlaubt, nur was darueber hinausgeht, wird gedaempft
+            Vector3 a = (vel - velVor) / Mathf.Max(1e-4f, Time.fixedDeltaTime); Vector3 fahrt = vel / v; bahn = Mathf.Lerp(bahn, Vector3.Dot(Vector3.Cross(fahrt, a), hoch) / v, 0.08f);
+            float soll = Mathf.Clamp((Schwimmwinkel - ziel) * Mathf.Deg2Rad * 3.2f, -1.9f, 1.9f) + Mathf.Clamp(bahn, -1.2f, 1.2f);
+            rb.AddTorque(hoch * Mathf.Clamp((soll - gier) * 7f, -11f, 11f) * drift, ForceMode.Acceleration);
+            // seitlich rutschende Reifen bremsen stark: mit Gas bleibt das Tempo im Drift erhalten
+            if (throttleIn > 0.3f && wheels[2].surface != SurfaceType.Grass && wheels[2].surface != SurfaceType.Gravel) rb.AddForce(fahrt * (Mathf.Clamp01(Mathf.Abs(Schwimmwinkel) / 30f) * throttleIn * drift * 3.2f * Mathf.InverseLerp(75f, 30f, v)), ForceMode.Acceleration);
+            return true;
+        }
+        Vector3 velVor; float bahn;
+
         float RollFactor(Wheel w) => simcade && !w.props.track ? 0.6f : 1f;
 
         /// <summary>Groesster sinnvoller Einschlag: Kurvenradius am Griplimit plus Schraeglauf der Reifen.</summary>
@@ -35,6 +73,7 @@ namespace GT
 
         void Stabilize(Vector3 vel)
         {
+            bool halten = DriftHalten(vel); velVor = vel; if (halten) return;
             if (!simcade || gear < 0 || schleuder > 0 || vel.magnitude < 6f) return;      // nach einem Aufprall darf das Auto schleudern
             int g = 0; foreach (var w in wheels) if (w.grounded) g++;
             if (g < 2) return;

@@ -135,7 +135,7 @@ namespace GT
         {
             umwelt.Zeit(nacht);
             foreach (var r in racers) if (r.car) Destroy(r.car.gameObject);
-            racers.Clear(); order.Clear();
+            racers.Clear(); order.Clear(); Teilchen.Leer();
             AiDriver.AllCars.Clear();
             if (track != null && track.root) Destroy(track.root);
 
@@ -271,7 +271,7 @@ namespace GT
         void Update()
         {
             UpdateStudio();
-            if (input.MenuTap) { menuOpen = !menuOpen; Go(Page.Main); }
+            if (input.MenuTap) { if (menuOpen) Verlassen(); menuOpen = !menuOpen; Go(Page.Main); }
             UpdateNet();
             umwelt.studio = menuOpen && page == Page.Cars; gefuehl.pause = menuOpen; if (nachbild && me != null) nachbild.Stellen(me.car.rb.linearVelocity.magnitude, menuOpen);
             if (!menuOpen && state == State.Racing) Grafik.Messen(Time.unscaledDeltaTime);
@@ -470,8 +470,10 @@ namespace GT
             var sel = MakeTex(new Color(1f, 0.78f, 0.2f));
             btn.onNormal.background = btn.onHover.background = btn.onActive.background = btn.onFocused.background = sel;
             btn.onNormal.textColor = btn.onHover.textColor = btn.onActive.textColor = btn.onFocused.textColor = Color.black;
+            TastenStil();
             padStyle = new GUIStyle(GUI.skin.label) { fontSize = 34, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-            tog = new GUIStyle(btn) { alignment = TextAnchor.MiddleLeft, wordWrap = true, fontSize = 26, fixedHeight = 0, padding = new RectOffset(20, 20, 14, 14) };
+            tog = new GUIStyle(btn) { alignment = TextAnchor.MiddleLeft, wordWrap = true, fontSize = 26, fixedHeight = 0, padding = new RectOffset(22, 130, 18, 18) };
+            tog.onNormal = tog.normal; tog.onHover = tog.hover; tog.onActive = tog.active; tog.onFocused = tog.focused;
             foreach (var s in new[] { big, mid, small, label, right, padStyle }) s.normal.textColor = Color.white;
             mid.fontSize = 34;
         }
@@ -506,7 +508,7 @@ namespace GT
             var sa = Screen.safeArea;
             safeL = sa.xMin / scale; safeR = (Screen.width - sa.xMax) / scale;
             if (menuOpen && !selfTest && page == Page.Cars) { CarsPage(W, H); return; }
-            if (track != null && me != null) { NameTags(scale); Hud(W, H); }
+            if (track != null && me != null && (!menuOpen || selfTest)) { NameTags(scale); Hud(W, H); }
             if (menuOpen && !selfTest) Menu(W, H);
         }
 
@@ -526,21 +528,10 @@ namespace GT
             var car = me.car;
             if (!menuOpen && !selfTest) Controls(W, H);
             // Tacho (unten Mitte, zwischen den Touch-Feldern)
-            float x = W / 2 - 150, y = H - 190; bool instr = InstrumenteSichtbar; CockpitDaten();
-            if (!instr)
-            {
-            Fill(new Rect(x - 15, y - 15, 335, 185), new Color(0, 0, 0, 0.35f));
-            Shadow(new Rect(x, y, 300, 70), $"{car.speedKmh:0} km/h", mid);
-            string g = car.gear < 0 ? "R" : car.gear == 0 ? "N" : car.gear.ToString();
-            Shadow(new Rect(x + 210, y - 10, 90, 80), g, big);
-            float rpmN = car.rpm / car.limiterRpm;
-            Bar(new Rect(x, y + 70, 290, 18), rpmN, rpmN > 0.94f ? new Color(1f, 0.2f, 0.15f) : rpmN > 0.85f ? new Color(0.3f, 0.6f, 1f) : new Color(1f, 0.75f, 0.2f));
-            Shadow(new Rect(x, y + 92, 300, 30), (car.automatic ? "Automatik" : "Sequenziell") + $"   {car.rpm:0} U/min", small);
-            Lamp(new Rect(x, y + 126, 80, 28), "ABS", car.abs > 0, car.absActive);
-            Lamp(new Rect(x + 90, y + 126, 80, 28), car.tc > 0 ? $"TC {car.tc}" : "TC", car.tc > 0, car.tcActive);
-            }
-            if (brakeHelp > 0 && !frei && (!instr || brakeHelpActive)) Lamp(instr ? new Rect(W / 2 - 55, 226, 110, 28) : new Rect(x + 180, y + 126, 110, 28), "BREMSH.", true, brakeHelpActive);
-            if (car.slipstream > 0.3f) Shadow(new Rect(W / 2 - 200, instr ? 188 : H - 290, 400, 34), "WINDSCHATTEN", Stil(small, TextAnchor.MiddleCenter, 0, FontStyle.Bold));
+            bool instr = InstrumenteSichtbar; CockpitDaten();
+            if (!instr) Tacho(W, H, car);
+            if (brakeHelp > 0 && !frei && (!instr || brakeHelpActive)) Lamp(instr ? new Rect(W / 2 - 55, 226, 110, 28) : new Rect(W / 2 - TachoB / 2 + 184, H - 58, 100, 28), "BREMSH.", true, brakeHelpActive);
+            if (car.slipstream > 0.3f) Shadow(new Rect(W / 2 - 200, instr ? 188 : H - 282, 400, 34), "WINDSCHATTEN", Stil(small, TextAnchor.MiddleCenter, 0, FontStyle.Bold));
 
             // Runde / Zeiten
             float now = Time.time;
@@ -548,7 +539,7 @@ namespace GT
             float cur = racing ? now - me.lapStart : 0;
             if (frei) FreiHud(W); else {
             string lapTxt = mode == 0 ? $"Runde {Mathf.Clamp(me.lap, 1, laps)}/{laps}" : (me.lap >= 1 ? $"Runde {me.lap}" : "Aufwärmrunde");
-            Fill(new Rect(W / 2 - 230, 12, 460, 128), new Color(0, 0, 0, 0.35f));
+            Feld(new Rect(W / 2 - 230, 12, 460, 128));
             Shadow(new Rect(W / 2 - 220, 14, 440, 34), lapTxt, Stil(mid, TextAnchor.MiddleCenter, 24));
             var curStyle = Stil(big, big.alignment, 44);
             curStyle.normal.textColor = me.lapInvalid ? new Color(1f, 0.45f, 0.4f) : big.normal.textColor;
@@ -562,7 +553,7 @@ namespace GT
                 float dl = me.split[me.idx] - me.bestSplit[me.idx];
                 var ds = Stil(mid, TextAnchor.MiddleCenter, 26);
                 ds.normal.textColor = dl <= 0 ? new Color(0.35f, 1f, 0.45f) : new Color(1f, 0.4f, 0.35f);
-                Fill(new Rect(W / 2 - 80, 144, 160, 40), new Color(0, 0, 0, 0.35f));
+                Feld(new Rect(W / 2 - 80, 144, 160, 40));
                 Shadow(new Rect(W / 2 - 80, 144, 160, 40), (dl <= 0 ? "−" : "+") + Mathf.Abs(dl).ToString("0.00"), ds);
             }
 
@@ -571,13 +562,13 @@ namespace GT
             // Position + Tabelle
             if (mode == 0 && !frei)
             {
-                Fill(new Rect(18, 14, 330, 74), new Color(0, 0, 0, 0.35f));
+                Feld(new Rect(18, 14, 330, 74));
                 Shadow(new Rect(24, 14, 300, 70), $"P{me.pos}/{racers.Count}", Stil(big, TextAnchor.MiddleLeft, 56));
                 float ty = 92;
                 bool klassen = multi && !netRace;
                 if (klassen) { Shadow(new Rect(200, 22, 140, 56), $"{CarSpecs.Class(me.klasse).name}\nP{me.klassePos}", Stil(small, TextAnchor.MiddleRight, 22, FontStyle.Bold)); }
                 int rows = Mathf.Min(order.Count, 12), ab = order.Count > 12 ? Mathf.Clamp(me.pos - 1 - 5, 3, order.Count - 9) : 3;      // grosse Felder: Spitze und die Autos um den Spieler
-                Fill(new Rect(18, ty - 4, 330, rows * 28 + 8), new Color(0, 0, 0, 0.4f));
+                Feld(new Rect(18, ty - 4, 330, rows * 28 + 8), 12);
                 for (int z = 0; z < rows; z++)
                 {
                     int i = z < 3 ? z : ab + z - 3; var r = order[i];
@@ -597,53 +588,14 @@ namespace GT
             if (state == State.Countdown)
             {
                 float lx = W / 2 - 5 * 70 / 2f;
-                Fill(new Rect(lx - 12, 170, 5 * 70 + 14, 82), new Color(0.05f, 0.05f, 0.05f, 0.85f));
-                for (int k = 0; k < 5; k++) Fill(new Rect(lx + k * 70, 180, 60, 60), k < lightsOn ? new Color(1f, 0.1f, 0.05f) : new Color(0.2f, 0.05f, 0.05f));
+                Rund(new Rect(lx - 12, 170, 5 * 70 + 14, 82), new Color(0.05f, 0.05f, 0.05f, 0.88f), 20);
+                for (int k = 0; k < 5; k++) Rund(new Rect(lx + k * 70, 180, 60, 60), k < lightsOn ? new Color(1f, 0.1f, 0.05f) : new Color(0.2f, 0.05f, 0.05f), 30);
             }
             if (messageTimer > 0) Shadow(new Rect(W / 2 - 600, H / 2 - 240, 1200, 60), message, Stil(big, big.alignment, 38));
 
             if (state == State.Finished && resultsTimer > 3f && !menuOpen) Results(W, H);
         }
 
-        /// <summary>Touch-Felder zeichnen (die Erkennung macht RaceInput mit denselben Rechtecken).</summary>
-        void Controls(float W, float H)
-        {
-            void Pad(RaceInput.Zone z, string text, Color c)
-            {
-                var r = input.ZoneRect(z);
-                if (r.width <= 0) return;
-                bool on = input.held[(int)z];
-                if (c.r < 0.35f && c.g < 0.35f) Fill(r, new Color(0, 0, 0, 0.35f));      // kleine Tasten liegen oft vor hellen Wolken
-                Fill(r, new Color(c.r, c.g, c.b, on ? 0.55f : 0.22f));
-                Fill(new Rect(r.x, r.y, r.width, 4), new Color(1, 1, 1, on ? 0.9f : 0.4f));
-                Fill(new Rect(r.x, r.yMax - 4, r.width, 4), new Color(1, 1, 1, on ? 0.9f : 0.4f));
-                Shadow(r, text, padStyle);
-            }
-            Pad(RaceInput.Zone.Gas, "GAS", new Color(0.2f, 0.8f, 0.3f));
-            Pad(RaceInput.Zone.Brake, "BREMSE", new Color(0.9f, 0.2f, 0.15f));
-            Pad(RaceInput.Zone.Left, "◀", new Color(0.6f, 0.6f, 0.6f));
-            Pad(RaceInput.Zone.Right, "▶", new Color(0.6f, 0.6f, 0.6f));
-            Pad(RaceInput.Zone.ShiftUp, "+", new Color(0.3f, 0.5f, 0.9f));
-            Pad(RaceInput.Zone.ShiftDown, "−", new Color(0.3f, 0.5f, 0.9f));
-            Pad(RaceInput.Zone.Menu, "II", new Color(0.3f, 0.3f, 0.3f));
-            Pad(RaceInput.Zone.Camera, "CAM", new Color(0.3f, 0.3f, 0.3f));
-            Pad(RaceInput.Zone.Reset, "RESET", new Color(0.3f, 0.3f, 0.3f));
-            if (input.ctrl == RaceInput.Ctrl.Neigen)
-            {
-                // Lenkanzeige ueber dem Tacho
-                var r = new Rect(W / 2 - 200, InstrumenteSichtbar ? -99 : H - 240, 400, 16);   // im Cockpit zeigt es das Lenkrad
-                Fill(r, new Color(0, 0, 0, 0.45f));
-                Fill(new Rect(W / 2 - 1, r.y - 4, 2, r.height + 8), Color.white);
-                float s = Mathf.Clamp(input.Steer, -1, 1);
-                Fill(new Rect(W / 2 + Mathf.Min(0, s) * 200, r.y, Mathf.Abs(s) * 200, r.height), new Color(1f, 0.8f, 0.2f));
-            }
-        }
-
-        void Lamp(Rect r, string s, bool enabled, bool active)
-        {
-            Fill(r, !enabled ? new Color(0.2f, 0.2f, 0.2f, 0.6f) : active ? new Color(1f, 0.65f, 0.1f, 0.95f) : new Color(0.15f, 0.45f, 0.2f, 0.8f));
-            GUI.Label(r, s, Stil(small, TextAnchor.MiddleCenter, 0, FontStyle.Bold));
-        }
 
         Texture2D kartenBild; Track kartenVon;
         Vector2 mapMin, mapMax;
@@ -655,7 +607,7 @@ namespace GT
                 mapMin = new Vector2(float.MaxValue, float.MaxValue); mapMax = -mapMin;
                 foreach (var c in track.center) { mapMin = Vector2.Min(mapMin, new Vector2(c.x, c.z)); mapMax = Vector2.Max(mapMax, new Vector2(c.x, c.z)); }
             }
-            Fill(r, new Color(0, 0, 0, 0.35f));
+            Feld(r);
             float s = Mathf.Min((r.width - 20) / (mapMax.x - mapMin.x), (r.height - 20) / (mapMax.y - mapMin.y));
             Vector2 off = new Vector2(r.x + r.width / 2 - (mapMin.x + mapMax.x) / 2 * s, r.y + r.height / 2 + (mapMin.y + mapMax.y) / 2 * s);
             Vector2 Map(Vector3 p) => new Vector2(off.x + p.x * s, off.y - p.z * s);
@@ -735,84 +687,29 @@ namespace GT
         float safeL, safeR;
         bool dragging;
         float dragSum;
-        void Menu(float W, float H)
-        {
-            float mw = Mathf.Min(1300, W - safeL - safeR - 40), mh = H - 40;
-            var area = new Rect(safeL + (W - safeL - safeR) / 2 - mw / 2, 20, mw, mh);
-            if (page == Page.Kamera) area = camArea = new Rect(safeL + 20, 20, Mathf.Min(860, W * 0.42f), mh);   // links, rechts bleibt die Vorschau frei
-            // Mit dem Finger scrollen: ziehen verschiebt den Inhalt (IMGUI kann das nicht selbst)
-            var ev = Event.current;
-            if (ev.type == EventType.MouseDown) { dragging = false; dragSum = 0; }
-            if (ev.type == EventType.MouseDrag && area.Contains(ev.mousePosition))
-            {
-                // senkrechtes Ziehen scrollt (auch auf einer Taste begonnen), waagerechtes bleibt fuer Schieberegler
-                if (Mathf.Abs(ev.delta.y) > Mathf.Abs(ev.delta.x)) dragSum += Mathf.Abs(ev.delta.y);
-                if (!dragging && dragSum > 18f) { dragging = true; GUIUtility.hotControl = 0; }
-                if (dragging) { scroll.y -= ev.delta.y; ev.Use(); }
-            }
-            // nach dem Ziehen keinen Klick ausloesen
-            if (ev.type == EventType.MouseUp && dragging) { dragging = false; ev.Use(); }
-            GUILayout.BeginArea(area, box);
-            scroll = GUILayout.BeginScrollView(scroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
-            switch (page)
-            {
-                case Page.Main: MainPage(); break;
-                case Page.Controls: ControlsPage(); break;
-                case Page.Options: OptionsPage(); break;
-                case Page.Help: HelpPage(); break;
-                case Page.Credits: CreditsPage(); break;
-                case Page.Update: UpdatePage(); break;
-                case Page.Kamera: KameraPage(); break;
-                case Page.Netz: NetPage(); break;
-            }
-            GUILayout.EndScrollView();
-            GUILayout.EndArea();
-        }
-
         void Go(Page p) { page = p == Page.Main && net != null ? Page.Netz : p; scroll = Vector2.zero; }
-
-        bool Toggle(bool v, string text)
-        {
-            return GUILayout.Toggle(v, (v ? "☑  " : "☐  ") + text, tog);
-        }
 
         void Title(string s) { GUILayout.Label(s, mid); GUILayout.Space(6); }
 
-        void MainPage()
+        void Starten()
         {
-            Title("GT RENNEN MOBILE");
-            UpdateBanner();
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button(mode == 0 ? "▶  Rennen starten" : mode == 2 ? "▶  Freie Fahrt starten" : "▶  Zeitfahren starten", btn))
-            {
                 PlayerPrefs.SetInt("gt.track", trackIdx); PlayerPrefs.SetInt("gt.mode", mode); PlayerPrefs.SetInt("gt.nacht", nacht ? 1 : 0); PlayerPrefs.SetInt("gt.opp", opponents);
                 SichereFeld(); PlayerPrefs.SetInt("gt.verkehr", verkehrZahl); PlayerPrefs.SetInt("gt.laps", laps); PlayerPrefs.SetInt("gt.grid", gridChoice); PlayerPrefs.SetFloat("gt.ai", aiPace);
                 SaveCar();
                 mapMin = mapMax = Vector2.zero;
                 BuildSession();
                 menuOpen = false;
-            }
-            if (GUILayout.Button("Weiterfahren", btn)) menuOpen = false;
-            if (GUILayout.Button("Neustart", btn)) { PlaceGrid(); menuOpen = false; }
-            GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Steuerung", btn)) Go(Page.Controls);
-            if (GUILayout.Button("Optionen", btn)) Go(Page.Options);
-            if (GUILayout.Button("Hilfe", btn)) Go(Page.Help);
-            if (GUILayout.Button("Update", btn)) { Go(Page.Update); if (updater.step == GameUpdater.Step.Ruhe) updater.CheckNow(); }
-            GUILayout.EndHorizontal();
-            if (GUILayout.Button("Mehrspieler im WLAN", btn)) OpenNet();
+        }
+
+        void MainPage()
+        {
+                        UpdateBanner();
             CarBanner();
-            GUILayout.Label("Modus", label);
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Toggle(mode == 0, "Rennen gegen KI", btn)) mode = 0;
-            if (GUILayout.Toggle(mode == 1, "Zeitfahren (allein)", btn)) mode = 1;
-            if (GUILayout.Toggle(mode == 2, "Freie Fahrt", btn)) mode = 2;
-            GUILayout.EndHorizontal();
+            ModusWahl();
             if (mode == 2) FreiMenue();
             else
             {
-                GUILayout.Label("Strecke", label);
+                Kopf("STRECKE");
                 int neu = StreckenWahl(trackIdx); if (neu != trackIdx) { trackIdx = neu; laps = Tracks.All[neu].runden; }
                 string rk = BestKeyFor(Tracks.All[trackIdx].id); GUILayout.Label(Tracks.All[trackIdx].info + (PlayerPrefs.GetFloat(rk, -1) > 0 ? $"   ·   Rekord {Fmt(PlayerPrefs.GetFloat(rk))}" : ""), small);
             }
@@ -822,7 +719,7 @@ namespace GT
                 FeldWahl();
                 laps = Stepper("Runden", laps, 1, 15);
                 aiPace = Stepper("KI-Stärke %", Mathf.RoundToInt(aiPace * 100f), 70, 110) / 100f;
-                GUILayout.Label("Startplatz", label);
+                Kopf("STARTPLATZ");
                 GUILayout.BeginHorizontal();
                 for (int i = 0; i < GridNames.Length; i++) if (GUILayout.Toggle(gridChoice == i, GridNames[i], btn)) gridChoice = i;
                 GUILayout.EndHorizontal();
@@ -831,22 +728,9 @@ namespace GT
             GUILayout.Space(20);
         }
 
-        /// <summary>Streckentasten, vier je Reihe.</summary>
-        int StreckenWahl(int w)
-        {
-            const int Reihe = 4;
-            for (int a = 0; a < Tracks.All.Length; a += Reihe)
-            {
-                GUILayout.BeginHorizontal();
-                for (int i = a; i < Mathf.Min(a + Reihe, Tracks.All.Length); i++) if (GUILayout.Toggle(w == i, Tracks.All[i].name, btn)) w = i;
-                GUILayout.EndHorizontal();
-            }
-            return w;
-        }
-
         bool TagNacht(bool n)
         {
-            GUILayout.Label("Tageszeit", label);
+            Kopf("TAGESZEIT");
             GUILayout.BeginHorizontal();
             if (GUILayout.Toggle(!n, "Tag", btn)) n = false;
             if (GUILayout.Toggle(n, "Nacht (mit Scheinwerfern)", btn)) n = true;
@@ -885,9 +769,9 @@ namespace GT
         {
             if (sliderStyle != null) return;
             sliderStyle = new GUIStyle(GUI.skin.horizontalSlider) { fixedHeight = 16, margin = new RectOffset(20, 40, 0, 0) };
-            sliderStyle.normal.background = MakeTex(new Color(1, 1, 1, 0.3f));
+            sliderStyle.normal.background = RundBild(new Color(0.3f, 0.33f, 0.38f, 1), Color.clear, 7); sliderStyle.border = new RectOffset(8, 8, 7, 7);
             thumbStyle = new GUIStyle(GUI.skin.horizontalSliderThumb) { fixedHeight = 56, fixedWidth = 56, margin = new RectOffset(0, 0, -20, 0) };
-            thumbStyle.normal.background = thumbStyle.active.background = thumbStyle.hover.background = MakeTex(new Color(1f, 0.8f, 0.2f));
+            thumbStyle.normal.background = thumbStyle.active.background = thumbStyle.hover.background = RundBild(Accent, new Color(1, 1, 1, 0.35f), 24); thumbStyle.border = new RectOffset(23, 23, 23, 23);
         }
 
         void ControlsPage()
@@ -915,16 +799,21 @@ namespace GT
                 input.steerSpeed = Mathf.Round(Slider("Lenkgeschwindigkeit", input.steerSpeed, 1.5f, 6f, "0.0") * 10f) / 10f;
             }
             GUILayout.Space(10);
-            GUILayout.Label("Oben rechts: RESET zurück auf die Strecke, CAM Kamera wechseln, II Pause/Menü.", small);
+            Kopf("DRIFT-TASTE");
+            input.driftTaste = Toggle(input.driftTaste, "Drift-Taste anzeigen");
+            GUILayout.Label("Halten und lenken: Das Heck kommt herum und hält den Winkel, je weiter du lenkst, desto mehr. Gas gibt sie mit. Loslassen fängt das Auto wieder ein.", tippStil);
+            Kopf("TASTEN");
+            input.groesse = Mathf.Round(Slider("Größe der Tasten", input.groesse * 100, 80, 120, "0") / 5) / 20f;
+            input.deckkraft = Mathf.Round(Slider("Sichtbarkeit der Tasten", input.deckkraft * 100, 10, 100, "0") / 10) / 10f;
+            GUILayout.Label("Oben rechts: Pfeil = zurück auf die Strecke und reparieren, Kamera = Ansicht wechseln, Pause = Menü.", tippStil);
             GUILayout.Space(10);
-            if (GUILayout.Button("Zurück", btn)) { input.Save(); Go(Page.Main); }
         }
 
         void OptionsPage()
         {
             Title("Optionen");
             SimcadeOptions();
-            GUILayout.Label("Getriebe", label);
+            Kopf("GETRIEBE");
             bool auto = PlayerPrefs.GetInt("car.auto", 1) == 1;
             GUILayout.BeginHorizontal();
             if (GUILayout.Toggle(auto, "Automatik", btn)) auto = true;
@@ -944,11 +833,11 @@ namespace GT
             }
             if (me != null && !me.ai.active) ApplyCarSettings();
             GUILayout.Space(8);
-            GUILayout.Label("Vibration (Curbs, Stöße, Schalten)", label);
+            Kopf("VIBRATION BEI CURBS, STÖSSEN UND SCHALTEN");
             GUILayout.BeginHorizontal();
             for (int i = 0; i < 4; i++) if (GUILayout.Toggle(Gefuehl.Vibration == i, Gefuehl.Namen[i], btn) && Gefuehl.Vibration != i) { Gefuehl.Vibration = i; PlayerPrefs.SetInt("gt.vibration", i); gefuehl.Probe(); }
             GUILayout.EndHorizontal();
-            GUILayout.Label("Grafik", label);
+            Kopf("GRAFIK");
             GUILayout.BeginHorizontal();
             for (int i = 0; i < Grafik.Namen.Length; i++) if (GUILayout.Toggle(Grafik.Stufe == i, Grafik.Namen[i], btn) && Grafik.Stufe != i) Grafik.Setzen(i, true);
             GUILayout.EndHorizontal();
@@ -966,7 +855,6 @@ namespace GT
                 PlayerPrefs.SetFloat("audio.vol", audioCar.volume);
             }
             GUILayout.Space(10);
-            if (GUILayout.Button("Zurück", btn)) { PlayerPrefs.Save(); Go(Page.Main); }
         }
 
         void HelpPage()
@@ -979,7 +867,8 @@ namespace GT
                 "Die KI-Stärke stellst du zwischen 70 und 110 % ein, 100 % ist richtig schnell.\n\n" +
                 "Freie Fahrt: Eine offene Welt ohne Runden, mit Landstraße, Verkehr, Wiesen und Stuntpark. Sprünge und Drifts werden gemessen. Bäume sind hart. RESET bringt dich zurück auf die Straße.\n\n" +
                 "Steuerung: Neigen – das Handy wie ein Lenkrad kippen. Oder Lenktasten ◀ ▶ links unten. Umschalten unter \"Steuerung\".\n" +
-                "GAS rechts unten, BREMSE links unten (bei Lenktasten neben dem Gas). Oben rechts: RESET zurücksetzen, CAM Kamera, II Pause.\n\n" +
+                "GAS rechts unten, BREMSE links unten (bei Lenktasten neben dem Gas). Oben rechts: Pfeil RESET (zurücksetzen und reparieren), Kamera, Pause.\n" +
+                "DRIFT neben dem Gas: halten und lenken, dann rutscht das Heck und bleibt im Winkel. Loslassen, und das Auto fängt sich. Bremsen und wieder Gas geben geht auch im Drift. Größe und Sichtbarkeit der Tasten stellst du unter \"Steuerung\" ein.\n\n" +
                 "Kamera: Wische neben den Tasten über den Bildschirm, um dich umzusehen, mit zwei Fingern zoomst du. Beim Fahren schwenkt sie von selbst zurück. " +
                 "Sitzhöhe, Sichtfeld und Kamerawackeln stellst du unter Optionen → Kamera und Sitzposition ein, die Vibration unter Optionen.\n\n" +
                 "Track Limits: Sind alle vier Räder neben der Strecke (hinter der weißen Linie), wird die Runde ungültig (Zeit rot).\n\n" +
@@ -996,7 +885,6 @@ namespace GT
                 "Autos: Unter \"Auto wechseln\" stehen " + CarSpecs.Classes.Length + " Klassen. Die Gegner fahren Autos deiner Klasse, bei \"Mehrere Klassen\" auch andere. Rekorde zählen je Auto.", label);
             GUILayout.Space(10);
             if (GUILayout.Button("Modelle und Lizenzen", btn)) Go(Page.Credits);
-            if (GUILayout.Button("Zurück", btn)) Go(Page.Main);
         }
 
         void CreditsPage()
@@ -1035,6 +923,8 @@ namespace GT
             if (part != "") runs = new int[0][];
             if (part == "feldbild") yield return FeldBilder(args, r => fail |= !r);
             if (part == "frei") yield return FreiTest(r => fail |= !r);
+            if (part == "drift") yield return DriftTest(r => fail |= !r);
+            if (part == "effekte") yield return EffektBilder(r => fail |= !r);
             if (part == "boden") yield return BodenTest(r => fail |= !r);
             if (part == "schleuder") CarDamage.RestAus = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-ohnerest") >= 0; if (part == "schleuder") yield return SchleuderTest(r => fail |= !r);
             if (part == "ki") yield return KiTest(args, r => fail |= !r);

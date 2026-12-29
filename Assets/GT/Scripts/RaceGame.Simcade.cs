@@ -50,7 +50,7 @@ namespace GT
         /// <summary>KI-Lenkung ist auf das Simulationsmodell abgestimmt.</summary>
         void AiTakesPlayerCar()
         {
-            me.car.simcade = me.car.steerAssist = me.car.speedSteer = false;
+            me.car.simcade = me.car.steerAssist = me.car.speedSteer = false; me.car.driftIn = 0;
             me.car.abs = 1; me.car.tc = 2; me.car.automatic = true; me.car.slipstream = 0;
         }
 
@@ -62,7 +62,9 @@ namespace GT
             // Simcade: um die Mitte feinfuehliger
             c.steerIn = simcade ? 0.65f * steer + 0.35f * steer * steer * steer : steer;
             if (autoGas) gas = brake > 0.05f ? 0 : 1;
-            if (brakeHelp > 0 && !frei && state == State.Racing && c.gear > 0)
+            c.driftIn = input.Drift && !menuOpen ? 1 : 0;
+            if (input.Drift && brake < 0.05f) gas = Mathf.Max(gas, 0.7f);      // die Drift-Taste haelt das Gas: ein Daumen reicht
+            if (brakeHelp > 0 && !input.Drift && !frei && state == State.Racing && c.gear > 0)
             {
                 float r = BrakeNeed(brakeHelp == 2 ? 0.93f : 1.03f);
                 float from = brakeHelp == 2 ? 0.62f : 0.85f;
@@ -156,7 +158,7 @@ namespace GT
         void SimcadeOptions()
         {
             bool old = simcade;
-            GUILayout.Label("Fahrmodell", label);
+            Kopf("FAHRMODELL");
             GUILayout.BeginHorizontal();
             if (GUILayout.Toggle(simcade, "Simcade", btn)) simcade = true;
             if (GUILayout.Toggle(!simcade, "Simulation", btn)) simcade = false;
@@ -167,13 +169,13 @@ namespace GT
                 me.lapInvalid = true;   // keine gemischten Rekorde
                 bestEver = PlayerPrefs.GetFloat(BestKey, -1);
             }
-            GUILayout.Label("Bremshilfe", label);
+            Kopf("BREMSHILFE");
             GUILayout.BeginHorizontal();
             for (int i = 0; i < 3; i++) if (GUILayout.Toggle(brakeHelp == i, HelpNames[i], btn)) brakeHelp = i;
             GUILayout.EndHorizontal();
             autoGas = Toggle(autoGas, "Automatisch Gas geben (du lenkst und bremst nur)");
             showLine = Toggle(showLine, "Ideallinie anzeigen (grün Gas, gelb lupfen, rot bremsen)");
-            GUILayout.Label("Schaden", label);
+            Kopf("SCHADEN");
             GUILayout.BeginHorizontal();
             int oldDmg = CarDamage.Level;
             for (int i = 0; i < 4; i++) if (GUILayout.Toggle(CarDamage.Level == i, CarDamage.LevelNames[i], btn)) CarDamage.Level = i;

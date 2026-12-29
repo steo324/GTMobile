@@ -177,9 +177,9 @@ namespace GT
 
         bool FilterRow(Rect r, string text, int count, bool on, Color dot)
         {
-            Fill(r, on ? new Color(0.26f, 0.28f, 0.32f) : new Color(0.13f, 0.14f, 0.165f));
-            Fill(new Rect(r.x, r.y, 6, r.height), on ? Accent : dot);
-            GUI.Label(new Rect(r.x + 20, r.y, r.width - 70, r.height), text, cBtn);
+            Rund(r, on ? new Color(0.21f, 0.20f, 0.15f) : new Color(0.13f, 0.14f, 0.165f), 14); if (on) Rund(r, Accent, 14, 3);
+            Rund(new Rect(r.x + 14, r.center.y - 7, 14, 14), dot, 7);
+            GUI.Label(new Rect(r.x + 40, r.y, r.width - 70, r.height), text, cBtn);
             if (count >= 0) GUI.Label(new Rect(r.xMax - 50, r.y, 40, r.height), count.ToString(), new GUIStyle(cSub) { alignment = TextAnchor.MiddleRight });
             return Tap(r);
         }
@@ -202,10 +202,11 @@ namespace GT
             float x0 = safeL + 24, x1 = W - safeR - 24;
             // Kopfzeile
             Fill(new Rect(0, 0, W, 92), Panel);
-            Fill(new Rect(0, 90, W, 3), Accent);
+
             GUI.Label(new Rect(x0, 0, 700, 90), "FAHRZEUGAUSWAHL", cTitle);
             GUI.Label(new Rect(x0 + 440, 4, 400, 90), $"{shown.Count} von {CarSpecs.All.Length} Fahrzeugen", cSub);
             if (GUI.Button(new Rect(x1 - 220, 8, 220, 74), "✕  Zurück", new GUIStyle(btn) { fixedHeight = 74, fontSize = 26, margin = new RectOffset() })) { Go(Page.Main); return; }
+            Rund(new Rect(x0, 78, 92, 6), Accent, 3);
 
             float top = 112, leftW = 300, rightW = Mathf.Clamp((x1 - x0) * 0.32f, 560, 720);
             FilterPanel(new Rect(x0, top, leftW, H - top - 20));
@@ -233,7 +234,7 @@ namespace GT
             {
                 var b = new Rect(r.x + i * (w + 6), y, w, 58);
                 bool on = filterDrive == Drives[i];
-                Fill(b, on ? Accent : new Color(0.13f, 0.14f, 0.165f));
+                Rund(b, on ? Accent : new Color(0.13f, 0.14f, 0.165f), 14);
                 var st = new GUIStyle(cBtn) { alignment = TextAnchor.MiddleCenter, fontSize = 22 };
                 if (on) st.normal.textColor = Color.black;
                 GUI.Label(b, Drives[i], st);
@@ -277,19 +278,18 @@ namespace GT
                 var t = new Rect(i % cols * (tw + gap), i / cols * (th + gap) - gridScroll.y, tw, th);
                 if (t.yMax < 0 || t.y > r.height) continue;
                 bool on = s.id == pickId;
-                if (on) Fill(t, Accent);
-                var inner = on ? new Rect(t.x + 4, t.y + 4, t.width - 8, t.height - 8) : t;
-                Fill(inner, Tile);
+                var inner = t; Rund(inner, Tile, 16);
                 var img = new Rect(inner.x, inner.y, inner.width, inner.height - 70);
-                if (thumbs.TryGetValue(s.id, out var tex) && tex) GUI.DrawTexture(img, tex, ScaleMode.ScaleAndCrop);
+                if (thumbs.TryGetValue(s.id, out var tex) && tex) { if (ev.type == EventType.Repaint) GUI.DrawTexture(img, tex, ScaleMode.ScaleAndCrop, true, 0, Color.white, Vector4.zero, new Vector4(16, 16, 0, 0)); }
                 else GUI.Label(img, "…", new GUIStyle(cTitle) { alignment = TextAnchor.MiddleCenter });
                 Fill(new Rect(inner.x, img.yMax, inner.width, 4), c.color);
                 float tagW = cTag.CalcSize(new GUIContent(c.name)).x + 18;
-                Fill(new Rect(inner.x + 8, inner.y + 8, tagW, 28), c.color);
+                if (on) Rund(t, Accent, 16, 4);
+                Rund(new Rect(inner.x + 8, inner.y + 8, tagW, 28), c.color, 9);
                 GUI.Label(new Rect(inner.x + 8, inner.y + 8, tagW, 28), c.name, cTag);
                 if (s.id == carId)
                 {
-                    Fill(new Rect(inner.xMax - 86, inner.y + 8, 78, 28), Color.white);
+                    Rund(new Rect(inner.xMax - 86, inner.y + 8, 78, 28), Color.white, 9);
                     GUI.Label(new Rect(inner.xMax - 86, inner.y + 8, 78, 28), "AKTIV", cTag);
                 }
                 GUI.Label(new Rect(inner.x + 12, img.yMax + 6, inner.width - 16, 32), s.name, cName);
@@ -309,10 +309,10 @@ namespace GT
         {
             var s = CarSpecs.Get(pickId);
             var c = CarSpecs.Class(s.cls);
-            Fill(r, Panel);
+            Rund(r, Panel, 18);
             // drehbare Vorschau
             var pv = new Rect(r.x, r.y, r.width, Mathf.Min(r.width * 0.616f, 380));
-            if (studioRt) GUI.DrawTexture(pv, studioRt, ScaleMode.ScaleAndCrop);
+            if (studioRt) { if (Event.current.type == EventType.Repaint) GUI.DrawTexture(pv, studioRt, ScaleMode.ScaleAndCrop, false, 0, Color.white, Vector4.zero, new Vector4(18, 18, 0, 0)); }
             else Fill(pv, new Color(0.075f, 0.082f, 0.10f));
             var ev = Event.current;
             if (ev.type == EventType.MouseDown && pv.Contains(ev.mousePosition)) { spinDrag = true; ev.Use(); }
@@ -323,7 +323,7 @@ namespace GT
             float x = r.x + 22, w = r.width - 44, y = pv.yMax + 10;
             GUI.Label(new Rect(x, y, w, 44), s.name, new GUIStyle(cTitle) { fontSize = 34 });
             float tagW = cTag.CalcSize(new GUIContent(c.name)).x + 22;
-            Fill(new Rect(r.xMax - 22 - tagW, y + 8, tagW, 30), c.color);
+            Rund(new Rect(r.xMax - 22 - tagW, y + 8, tagW, 30), c.color, 9);
             GUI.Label(new Rect(r.xMax - 22 - tagW, y + 8, tagW, 30), c.name, cTag);
             y += 46;
             float ih = cWrap.CalcHeight(new GUIContent(s.info), w);
@@ -349,8 +349,7 @@ namespace GT
             for (int i = 0; i < 12; i++)
             {
                 var q = new Rect(x + i * (sw + 6), y, sw, sh);
-                if (i == pickLivery) Fill(new Rect(q.x - 4, q.y - 4, q.width + 8, q.height + 8), Color.white);
-                Fill(q, CarSpawner.LiveryColor(s.id, i));
+                Rund(q, CarSpawner.LiveryColor(s.id, i), 10); if (i == pickLivery) Rund(new Rect(q.x - 4, q.y - 4, q.width + 8, q.height + 8), Color.white, 13, 3);
                 if (Tap(q)) { pickLivery = i; lastTouch = Time.unscaledTime; }
             }
             y += sh + 12;
@@ -367,8 +366,8 @@ namespace GT
 
             var go = new Rect(x, r.yMax - 90, w, 74);
             bool same = pickId == carId && pickLivery == livery;
-            Fill(go, Accent);
-            var gs = new GUIStyle(cTitle) { fontSize = 28, alignment = TextAnchor.MiddleCenter }; gs.normal.textColor = Color.black;
+            Rund(go, same ? new Color(0.45f, 0.40f, 0.25f) : Accent, 18);
+            var gs = new GUIStyle(cTitle) { fontSize = 30, fontStyle = FontStyle.BoldAndItalic, alignment = TextAnchor.MiddleCenter }; gs.normal.textColor = Color.black;
             GUI.Label(go, same ? "DIESES AUTO FÄHRST DU" : "AUSWÄHLEN", gs);
             if (Tap(go)) TakeCar();
         }
@@ -394,16 +393,16 @@ namespace GT
             CarStyles();
             var s = CarSpecs.Get(carId);
             var c = CarSpecs.Class(s.cls);
-            GUILayout.Label("Auto", label);
+            Kopf("AUTO");
             var r = GUILayoutUtility.GetRect(100, 112, GUILayout.ExpandWidth(true));
             r = new Rect(r.x + 6, r.y, r.width - 12, 108);
-            Fill(r, Tile);
-            Fill(new Rect(r.x, r.y, 8, r.height), c.color);
-            if (thumbs.TryGetValue(carId, out var t) && t) GUI.DrawTexture(new Rect(r.x + 8, r.y, 175, r.height), t, ScaleMode.ScaleAndCrop);
+            Rund(r, Tile, 18);
+            if (thumbs.TryGetValue(carId, out var t) && t) { if (Event.current.type == EventType.Repaint) GUI.DrawTexture(new Rect(r.x, r.y, 183, r.height), t, ScaleMode.ScaleAndCrop, true, 0, Color.white, Vector4.zero, new Vector4(18, 0, 0, 18)); }
             else Fill(new Rect(r.x + 30, r.y + 24, 130, 60), CarSpawner.LiveryColor(carId, livery));
             GUI.Label(new Rect(r.x + 206, r.y + 14, r.width - 520, 42), s.name, new GUIStyle(cTitle) { fontSize = 32 });
             GUI.Label(new Rect(r.x + 206, r.y + 58, r.width - 520, 32), $"{c.name} · {s.Ps} PS · {s.DriveName}antrieb", cSub);
-            Fill(new Rect(r.xMax - 300, r.y + 16, 284, 76), Accent);
+            Rund(new Rect(r.x + 206, r.y + 95, 60, 5), c.color, 2);
+            Rund(new Rect(r.xMax - 300, r.y + 16, 284, 76), Accent, 18);
             var bs = new GUIStyle(cBtn) { alignment = TextAnchor.MiddleCenter, fontSize = 26 }; bs.normal.textColor = Color.black;
             GUI.Label(new Rect(r.xMax - 300, r.y + 16, 284, 76), "Auto wechseln", bs);
             if (Tap(r)) OpenCars();

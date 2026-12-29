@@ -180,3 +180,10 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
   Alles wird laufend wiederholt (Lobby 4×/s, Autos 30×/s). Bei geändertem Paketaufbau `Proto` erhöhen. Eingehende Daten immer prüfen (`F`, `V`, `Clean`).
 - `RaceGame.Net.cs`: Lobby, Ablauf, Namensschilder. Jeder rechnet sein eigenes Auto samt Schaden, der Gastgeber die KI. Fremde Autos: `RaceCar.remote` (`RemoteDrive`).
 - Test: `Tools/build_and_test.sh nur-test netz` startet drei Spiele auf 127.0.0.1 (Echtzeit, 8 % Paketverlust, rund 3 min) und vergleicht die Zielzeiten.
+
+## Oberfläche, Drift-Taste, Effekte (0.27)
+
+- `RaceGame.Oberflaeche.cs`: Menü mit Seitenleiste (`Reiter`), Startleiste, Streckenkacheln, Touch-Felder, Tacho. Flächen mit `Rund`/`Feld`, Überschriften mit `Kopf`, Symbole aus `Symbole.cs` (selbst gerechnet, keine Bilddateien).
+- Lage der Touch-Felder nur in `RaceInput.ZoneRaw(zone, Breite)`; `-part drift` prüft 120 Anordnungen auf Überlappung.
+- Drift-Taste: `RaceCar.Simcade.cs` (`driftIn`, `DriftHalten`): weniger Grip hinten, Lenkung gibt den Winkel vor (bis 42 Grad), Loslassen stabilisiert. Gilt in beiden Fahrmodellen, nur für das Spielerauto. Test `-part drift` (alle Autos).
+- `Teilchen.cs` + `Teilchen.shader`/`Spur.shader`: Qualm, Staub, Funken, Feuer und Reifenspuren laufen auf der Grafikkarte (Ringspeicher, ein Zeichenaufruf je Art). Ohne StructuredBuffer im Eckenschritt (`Teilchen.Geht`) bleiben die alten Partikelsysteme, dann ohne Spuren. `Lichtfaden`: TrailRenderer (Rücklicht nachts, Flügelwirbel). Bilder: `-part effekte -grafik 2` (braucht ein Fenster) → `shots/fx_*.png`.

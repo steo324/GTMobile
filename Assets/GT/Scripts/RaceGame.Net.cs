@@ -206,7 +206,7 @@ namespace GT
             CarBanner();
             if (net.host)
             {
-                GUILayout.Label("Strecke", label);
+                Kopf("STRECKE");
                 int neu = StreckenWahl(net.track); if (neu != net.track) { net.track = neu; net.laps = Tracks.All[neu].runden; }
                 net.nacht = TagNacht(net.nacht);
                 net.laps = Stepper("Runden", net.laps, 1, 15);

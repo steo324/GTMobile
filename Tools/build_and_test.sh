@@ -34,7 +34,7 @@ if [ "${T:-feld}" = feld ]; then
   for c in Porsche992 Kompakt Rallye; do go frei_$c -part frei -car $c; done
   for c in Porsche992 P963; do go boden_$c -part boden -car $c; done      # ganze Karte: nirgends durchfallen
 fi
-if [ -z "$T" ] || [ "$T" = kamera ]; then go kamera -part kamera; fi
+if [ -z "$T" ] || [ "$T" = kamera ]; then go kamera -part kamera; go drift -part drift; fi
 # Mehrspieler: drei Spiele in Echtzeit auf einem PC (nur 127.0.0.1)
 if [ -z "$T" ] || [ "$T" = netz ]; then
   run netz_host -part netz -role host -n 3 -name Gastgeber -car Kompakt & run netz_gast1 -part netz -role gast -name Gast1 -car Muscle & run netz_gast2 -part netz -role gast -name Gast2 -car Porsche992 &

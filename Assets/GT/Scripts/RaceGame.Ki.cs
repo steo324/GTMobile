@@ -61,7 +61,7 @@ namespace GT
         /// <summary>Menue: Gegnerfeld, Klassen und Anzahl.</summary>
         void FeldWahl()
         {
-            GUILayout.Label("Gegnerfeld", label);
+            Kopf("GEGNERFELD");
             GUILayout.BeginHorizontal();
             if (GUILayout.Toggle(!multi, "Gleiche Klasse", btn)) multi = false;
             if (GUILayout.Toggle(multi, "Mehrere Klassen (Multiclass)", btn)) multi = true;

@@ -190,7 +190,7 @@ namespace GT
 
         public void ResetState()
         {
-            schleuder = 0;
+            schleuder = 0; drift = driftIn = driftZeit = bahn = 0; velVor = Vector3.zero;
             foreach (var w in wheels) { w.omega = 0; w.compression = w.prevCompression = RestComp(w.front); }
             rpm = idleRpm;
             gear = 1;
@@ -347,6 +347,7 @@ namespace GT
                 }
             }
 
+            DriftTakt(vel, dt);
             // ---- Federung ----
             for (int i = 0; i < 4; i++) Suspension(wheels[i], up, dt, gemeinsam);
             AntiRoll(wheels[0], wheels[1], arbFront, up);
@@ -527,7 +528,7 @@ namespace GT
             float den = Mathf.Max(Mathf.Abs(vx), 2.5f);
             w.sy = vy / den;
             float syN = w.sy / (p.peakAngle * (w.front ? 1.1f : 0.9f));   // hinten seitensteifer (breitere Reifen): Heck folgt schneller, bricht nicht aus
-            float muFz = p.mu * (1f - 0.5f * Mathf.Clamp01(schleuder * 1.5f)) * gripScale * GripBonus(w) * (w.front ? 1f : 1.07f) * w.fz * (1f - 0.12f * Mathf.Clamp01(w.fz / 5000f - 0.5f));   // Lastempfindlichkeit (Slicks)
+            float muFz = p.mu * (1f - 0.5f * Mathf.Clamp01(schleuder * 1.5f)) * gripScale * GripBonus(w) * DriftGrip(w) * (w.front ? 1f : 1.07f) * w.fz * (1f - 0.12f * Mathf.Clamp01(w.fz / 5000f - 0.5f));   // Lastempfindlichkeit (Slicks)
 
             float sumFx = 0, sumFy = 0;
             for (int k = 0; k < SubSteps; k++)
@@ -540,7 +541,7 @@ namespace GT
                 if (abs > 0 && w.brake > 0 && vx > 3f && sxN < -0.2f && comb > 0.95f) { brakeNow *= Mathf.Clamp01((1.4f - comb) / 0.45f); absActive = true; }
                 // Traktionskontrolle: Antriebsmoment kappen, wenn das Hinterrad durchdreht
                 float driveNow = w.drive;
-                if (tc > 0 && (w.front ? rearTorqueSplit < 1f : rearTorqueSplit > 0f) && vx > -0.5f)
+                if (tc > 0 && drift < 0.3f && (w.front ? rearTorqueSplit < 1f : rearTorqueSplit > 0f) && vx > -0.5f)
                 {
                     float thr = 1.5f - tc * 0.15f;
                     // kombinierter Schlupf: auch in der Kurve (Seitenschlupf hoch) Leistung zuruecknehmen

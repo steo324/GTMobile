@@ -43,7 +43,6 @@ namespace GT
             GUILayout.Space(6);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Standard", btn)) cam.Defaults();
-            if (GUILayout.Button("Zurück", btn)) { cam.yaw = cam.pitch = 0; Go(Page.Options); }
             GUILayout.EndHorizontal();
             if (GUI.changed) cam.Save();
         }

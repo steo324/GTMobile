@@ -13,7 +13,8 @@ namespace GT
         public static RaceInput I;
 
         public enum Ctrl { Neigen, Tasten }
-        public enum Zone { None, Gas, Brake, Left, Right, Menu, Camera, Reset, ShiftUp, ShiftDown }
+        public enum Zone { None, Gas, Brake, Left, Right, Menu, Camera, Reset, ShiftUp, ShiftDown, Drift }
+        public const int Zonen = 11;
 
         // Einstellungen
         public Ctrl ctrl = Ctrl.Neigen;
@@ -24,9 +25,13 @@ namespace GT
         public float steerSpeed = 3.2f;    // Tasten-Lenkung: Anstieg pro Sekunde
         public float carSpeed;             // m/s, setzt das Spiel
         public bool showShift;             // Schalttasten sichtbar (Handschaltung)
+        public bool driftTaste = true;     // Drift-Taste sichtbar
+        public float groesse = 1f;         // Groesse der Touch-Felder (0,8 bis 1,2)
+        public float deckkraft = 0.6f;     // Deckkraft der Touch-Felder
 
         // Ausgaenge
         public float Steer, Throttle, Brake, Clutch, Handbrake;
+        public bool Drift;                 // Taste gehalten
         public bool ShiftUp, ShiftDown, ResetCar, CameraNext, MenuTap;
         public float TiltDeg { get; private set; }
 
@@ -58,6 +63,7 @@ namespace GT
             tiltCenter = PlayerPrefs.GetFloat(P + "tiltCenter", 0);
             tiltInvert = PlayerPrefs.GetInt(P + "tiltInvert", 0) == 1;
             steerSpeed = PlayerPrefs.GetFloat(P + "steerSpeed", steerSpeed);
+            driftTaste = PlayerPrefs.GetInt(P + "drift", 1) == 1; groesse = PlayerPrefs.GetFloat(P + "groesse", groesse); deckkraft = PlayerPrefs.GetFloat(P + "deckkraft", deckkraft);
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
         }
 
@@ -68,6 +74,7 @@ namespace GT
             PlayerPrefs.SetFloat(P + "tiltCenter", tiltCenter);
             PlayerPrefs.SetInt(P + "tiltInvert", tiltInvert ? 1 : 0);
             PlayerPrefs.SetFloat(P + "steerSpeed", steerSpeed);
+            PlayerPrefs.SetInt(P + "drift", driftTaste ? 1 : 0); PlayerPrefs.SetFloat(P + "groesse", groesse); PlayerPrefs.SetFloat(P + "deckkraft", deckkraft);
             PlayerPrefs.Save();
         }
 
@@ -91,28 +98,30 @@ namespace GT
 
         public Rect ZoneRect(Zone z)
         {
-            var r = ZoneRaw(z);
+            var r = ZoneRaw(z, VW);
             if (r.width > 0) r.x += r.center.x < VW / 2 ? SafeL : -SafeR;
             return r;
         }
 
-        Rect ZoneRaw(Zone z)
+        /// <summary>Lage der Felder auf einem Schirm der Breite W (Hoehe 1080). Rechte Spalte Gas, links daneben Bremse (Lenktasten) oder Drift (Neigen).</summary>
+        public Rect ZoneRaw(Zone z, float W)
         {
-            float W = VW, H = 1080f;
-            float pw = Mathf.Min(300f, W * 0.15f);
+            const float H = 1080f, Rand = 30, Luecke = 20;
+            float k = groesse, pw = Mathf.Min(290f, W * 0.145f) * k, sch = 116 * k, gas = 440 * k, xg = W - pw - Rand, x2 = xg - Luecke - pw; bool tasten = ctrl == Ctrl.Tasten;
+            float br = 300 * k, dr = 150 * k, li = 210 * k;
             switch (z)
             {
-                case Zone.Gas: return new Rect(W - pw - 30, H - 520, pw, 490);
-                case Zone.Brake:
-                    return ctrl == Ctrl.Tasten ? new Rect(W - 2 * pw - 50, H - 360, pw, 330) : new Rect(30, H - 420, pw + 40, 390);
-                case Zone.Left: return ctrl == Ctrl.Tasten ? new Rect(30, H - 330, 230, 300) : Rect.zero;
-                case Zone.Right: return ctrl == Ctrl.Tasten ? new Rect(280, H - 330, 230, 300) : Rect.zero;
-                case Zone.Menu: return new Rect(W - 150, 20, 130, 110);
-                case Zone.Camera: return new Rect(W - 290, 20, 130, 110);
-                case Zone.Reset: return new Rect(W - 430, 20, 130, 110);
-                case Zone.ShiftUp: return showShift ? new Rect(W - pw - 30, H - 680, pw, 140) : Rect.zero;
-                case Zone.ShiftDown:
-                    return !showShift ? Rect.zero : ctrl == Ctrl.Tasten ? new Rect(W - 2 * pw - 50, H - 520, pw, 140) : new Rect(30, H - 580, pw + 40, 140);
+                case Zone.Gas: return new Rect(xg, H - Rand - gas, pw, gas);
+                case Zone.Brake: return tasten ? new Rect(x2, H - Rand - br, pw, br) : new Rect(Rand, H - Rand - 380 * k, pw + 30, 380 * k);
+                case Zone.Left: return tasten ? new Rect(Rand, H - Rand - 280 * k, li, 280 * k) : Rect.zero;
+                case Zone.Right: return tasten ? new Rect(Rand + li + Luecke, H - Rand - 280 * k, li, 280 * k) : Rect.zero;
+                case Zone.Drift: return !driftTaste ? Rect.zero : tasten ? new Rect(x2, H - Rand - br - Luecke - dr, pw, dr) : new Rect(x2, H - Rand - 240 * k, pw, 240 * k);
+                case Zone.Menu: return new Rect(W - 136, 20, 112, 100);
+                case Zone.Camera: return new Rect(W - 262, 20, 112, 100);
+                case Zone.Reset: return new Rect(W - 388, 20, 112, 100);
+                // Schalten: neben den Lenktasten uebereinander ueber dem linken Daumen, sonst links runter und rechts hoch
+                case Zone.ShiftUp: return !showShift ? Rect.zero : tasten ? new Rect(Rand + li + Luecke, H - Rand - 280 * k - Luecke - sch, li, sch) : new Rect(x2, H - Rand - (driftTaste ? 240 * k + Luecke : 0) - sch, pw, sch);
+                case Zone.ShiftDown: return !showShift ? Rect.zero : tasten ? new Rect(Rand, H - Rand - 280 * k - Luecke - sch, li, sch) : new Rect(Rand, H - Rand - 380 * k - Luecke - sch, pw + 30, sch);
             }
             return Rect.zero;
         }
@@ -121,14 +130,16 @@ namespace GT
         {
             float s = Scale;
             var g = new Vector2(screen.x / s, (Screen.height - screen.y) / s);
-            for (int z = 1; z < 10; z++)
+            // auch knapp daneben trifft (25 Einheiten), bei zwei Nachbarn zaehlt das naehere Feld
+            Zone best = Zone.None; float nah = 25f;
+            for (int z = 1; z < Zonen; z++)
             {
                 var r = ZoneRect((Zone)z);
                 if (r.width <= 0) continue;
-                // etwas groesser als gezeichnet, damit man auch knapp daneben trifft
-                if (new Rect(r.x - 25, r.y - 25, r.width + 50, r.height + 50).Contains(g)) return (Zone)z;
+                float d = Mathf.Max(Mathf.Max(r.x - g.x, g.x - r.xMax), Mathf.Max(r.y - g.y, g.y - r.yMax));
+                if (d < nah) { nah = d; best = (Zone)z; }
             }
-            return Zone.None;
+            return best;
         }
 
         /// <summary>Tasten-Lenkung: bei hohem Tempo ruhiger, damit kurzes Antippen fein dosiert.</summary>
@@ -227,7 +238,7 @@ namespace GT
             gas = Mathf.MoveTowards(gas, g ? 1 : 0, (g ? 5f : 10f) * dt);
             brake = Mathf.MoveTowards(brake, b ? 1 : 0, (b ? 8f : 12f) * dt);
             Throttle = gas; Brake = brake;
-            Clutch = 0; Handbrake = 0;
+            Clutch = 0; Handbrake = 0; Drift = held[(int)Zone.Drift] || Input.GetKey(KeyCode.Space);
 
             ShiftUp = Tap(Zone.ShiftUp) || Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.LeftShift);
             ShiftDown = Tap(Zone.ShiftDown) || Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.LeftControl);

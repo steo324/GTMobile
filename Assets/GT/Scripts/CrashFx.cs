@@ -109,7 +109,7 @@ namespace GT
             Vector3 v0 = car.car.rb.linearVelocity * 0.5f;
             int n = Mathf.Min(40, (int)(dv * 4));
             for (int i = 0; i < n; i++)
-                x.sparks.Emit(new ParticleSystem.EmitParams { position = p + Random.insideUnitSphere * 0.25f, velocity = v0 + (inward + Random.insideUnitSphere * 1.6f) * Random.Range(1f, 6f) + Vector3.up * 1.5f,
+                Aus(x.sparks, new ParticleSystem.EmitParams { position = p + Random.insideUnitSphere * 0.25f, velocity = v0 + (inward + Random.insideUnitSphere * 1.6f) * Random.Range(1f, 6f) + Vector3.up * 1.5f,
                     startColor = new Color(1f, Random.Range(0.6f, 0.9f), 0.35f), startSize = Random.Range(0.02f, 0.05f), startLifetime = Random.Range(0.2f, 0.7f) }, 1);
             n = Mathf.Min(24, (int)((dv - 2) * 2.5f));
             for (int i = 0; i < n; i++)
@@ -126,7 +126,7 @@ namespace GT
             while (x.sparkAcc > 1)
             {
                 x.sparkAcc -= 1;
-                x.sparks.Emit(new ParticleSystem.EmitParams { position = p + Random.insideUnitSphere * 0.15f, velocity = rel * Random.Range(0.3f, 0.8f) + Random.insideUnitSphere * 1.5f + Vector3.up,
+                Aus(x.sparks, new ParticleSystem.EmitParams { position = p + Random.insideUnitSphere * 0.15f, velocity = rel * Random.Range(0.3f, 0.8f) + Random.insideUnitSphere * 1.5f + Vector3.up,
                     startColor = new Color(1f, Random.Range(0.55f, 0.85f), 0.3f), startSize = Random.Range(0.015f, 0.04f), startLifetime = Random.Range(0.15f, 0.5f) }, 1);
             }
         }
@@ -147,7 +147,7 @@ namespace GT
         /// <summary>Feuer: heller Kern, der im Aufsteigen rot wird.</summary>
         public static void Flamme(Vector3 p, Vector3 v)
         {
-            I.feuer.Emit(new ParticleSystem.EmitParams { position = p + Random.insideUnitSphere * 0.15f, velocity = v * 0.6f + Vector3.up * Random.Range(1f, 2.4f) + Random.insideUnitSphere * 0.4f,
+            Aus(I.feuer, new ParticleSystem.EmitParams { position = p + Random.insideUnitSphere * 0.15f, velocity = v * 0.6f + Vector3.up * Random.Range(1f, 2.4f) + Random.insideUnitSphere * 0.4f,
                 startColor = Color.Lerp(new Color(1f, 0.45f, 0.08f, 0.85f), new Color(1f, 0.78f, 0.25f, 0.9f), Random.value), startSize = Random.Range(0.12f, 0.36f), startLifetime = Random.Range(0.25f, 0.6f) }, 1);
         }
 
@@ -163,9 +163,22 @@ namespace GT
 
         public static void Smoke(Vector3 p, Vector3 v, bool dunkel = false)
         {
-            if (dunkel) { I.smoke.Emit(new ParticleSystem.EmitParams { position = p, velocity = v * 0.4f + Vector3.up * 1.7f + Random.insideUnitSphere * 0.4f, startColor = new Color(0.09f, 0.09f, 0.1f, 0.42f), startSize = Random.Range(0.6f, 1.1f), startLifetime = Random.Range(1.4f, 2.8f) }, 1); return; }
-            I.smoke.Emit(new ParticleSystem.EmitParams { position = p + Random.insideUnitSphere * 0.2f, velocity = v * 0.4f + Vector3.up * 1.2f + Random.insideUnitSphere * 0.3f,
+            if (dunkel) { Aus(I.smoke, new ParticleSystem.EmitParams { position = p, velocity = v * 0.4f + Vector3.up * 1.7f + Random.insideUnitSphere * 0.4f, startColor = new Color(0.09f, 0.09f, 0.1f, 0.42f), startSize = Random.Range(0.6f, 1.1f), startLifetime = Random.Range(1.4f, 2.8f) }, 1); return; }
+            Aus(I.smoke, new ParticleSystem.EmitParams { position = p + Random.insideUnitSphere * 0.2f, velocity = v * 0.4f + Vector3.up * 1.2f + Random.insideUnitSphere * 0.3f,
                 startColor = new Color(0.75f, 0.75f, 0.77f, 0.28f), startSize = Random.Range(0.5f, 0.9f), startLifetime = Random.Range(1f, 2f) }, 1);
+        }
+
+        /// <summary>Auf der Grafikkarte, wenn sie es kann, sonst wie frueher.</summary>
+        static void Aus(ParticleSystem s, ParticleSystem.EmitParams e, int n)
+        {
+            if (!Teilchen.Geht) { s.Emit(e, n); return; }
+            float art = s == I.sparks ? Teilchen.Funke : s == I.feuer ? Teilchen.Feuer : Teilchen.Qualm; Color c = e.startColor; Teilchen.Neu(art, e.position, e.velocity, c, e.startSize, e.startLifetime * (art == Teilchen.Funke ? 1.5f : 1f), Bodenhoehe(e.position, art));
+        }
+        static Vector3 bodenOrt; static float boden;
+        static float Bodenhoehe(Vector3 p, float art)
+        {
+            if (art == Teilchen.Feuer) return p.y - 5; if ((p - bodenOrt).sqrMagnitude > 9f) { bodenOrt = p; boden = Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, out var h, 8, ~(1 << 2), QueryTriggerInteraction.Ignore) ? h.point.y : p.y - 3; }
+            return boden;
         }
 
         void Update()

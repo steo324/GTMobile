@@ -99,7 +99,6 @@ namespace GT
             bool now = Toggle(auto, "Beim Start automatisch nach Updates suchen");
             if (now != auto) PlayerPrefs.SetInt("up.auto", now ? 1 : 0);
             GUILayout.Space(10);
-            if (GUILayout.Button("Zurück", btn)) Go(Page.Main);
         }
 
         IEnumerator UpdateTest(System.Action<bool> done)

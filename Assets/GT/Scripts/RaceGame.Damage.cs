@@ -12,7 +12,7 @@ namespace GT
         {
             var d = me.car.damage;
             if (!d || CarDamage.Level == 0 || d.lattice == null || d.total < 0.005f) return;
-            Fill(r, new Color(0, 0, 0, 0.35f));
+            Feld(r);
             Color C(float v) => v < 0.03f ? new Color(0.75f, 0.78f, 0.8f, 0.5f) : Color.Lerp(new Color(1f, 0.85f, 0.2f), new Color(1f, 0.12f, 0.08f), v * 1.3f);
             float x = r.x + 40, y = r.y + 14, w = 160, h = 66;
             Fill(new Rect(x + 34, y + 14, w - 68, h - 28), C(d.top));

@@ -79,7 +79,7 @@ namespace GT
                 if (luft > 0.45f && weit > 6f && weit < luft * 110f + 5f && c.transform.up.y > 0.3f)
                 {
                     bool rek = weit > sprungBest; Msg($"Sprung {weit:0.0} m · {luft:0.0} s{(rek ? " – REKORD!" : "")}", 3f); if (selfTest) L($"      Sprung {weit:0.0} m, {luft:0.00} s");
-                    if (rek) { sprungBest = weit; if (!selfTest && !autopilot) PlayerPrefs.SetFloat("gt.sprung", weit); }
+                    if (rek) { sprungBest = weit; if (!selfTest && !autopilot && !testDrive) PlayerPrefs.SetFloat("gt.sprung", weit); }
                 }
                 luft = 0;
             }
@@ -91,7 +91,7 @@ namespace GT
                 if (driftPunkte > 40)
                 {
                     bool rek = driftPunkte > driftBest; Msg($"Drift {driftPunkte:0} Punkte{(rek ? " – REKORD!" : "")}", 2.5f);
-                    if (rek) { driftBest = driftPunkte; if (!selfTest && !autopilot) PlayerPrefs.SetFloat("gt.drift", driftBest); }
+                    if (rek) { driftBest = driftPunkte; if (!selfTest && !autopilot && !testDrive) PlayerPrefs.SetFloat("gt.drift", driftBest); }
                 }
                 driftPunkte = 0;
             }
@@ -135,7 +135,7 @@ namespace GT
 
         void FreiHud(float W)
         {
-            Fill(new Rect(W / 2 - 230, 12, 460, 100), new Color(0, 0, 0, 0.35f));
+            Feld(new Rect(W / 2 - 230, 12, 460, 100));
             Shadow(new Rect(W / 2 - 220, 14, 440, 34), "FREIE FAHRT", Stil(mid, TextAnchor.MiddleCenter, 24));
             Shadow(new Rect(W / 2 - 220, 46, 440, 34), driftPunkte > 15 ? $"Drift {driftPunkte:0}" : luft > 0.3f ? "In der Luft" : $"Höchstes Tempo {vMaxHeute:0} km/h", Stil(mid, TextAnchor.MiddleCenter, 26));
             Shadow(new Rect(W / 2 - 220, 80, 440, 28), $"Sprung {sprungBest:0.0} m   Drift {driftBest:0}   (Rekorde)", Stil(small, TextAnchor.MiddleCenter));
