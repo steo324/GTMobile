@@ -33,11 +33,19 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Carbon: 0
+    - _Chrom: 0
     - _CullMode: 2
     - _Glossiness: 0.7
     - _Heil: 0
+    - _KlarF0: 0.24
+    - _KlarRau: 0
+    - _KlarS: 1
+    - _Metall: 0
     - _Metallic: 0
     - _Muster: 0
+    - _Perl: 0
+    - _Tief: 0
     m_Colors:
     - _Achsen: {r: 0.2, g: 0.8, b: 0, a: 0}
     - _BodyMin: {r: -1, g: 0, b: -2.2, a: 0}
@@ -45,5 +53,6 @@ Material:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _Farbe2: {r: 1, g: 1, b: 1, a: 1}
     - _Farbe3: {r: 1, g: 1, b: 1, a: 1}
+    - _PerlFarbe: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

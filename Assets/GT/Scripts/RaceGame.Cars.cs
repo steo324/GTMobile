@@ -37,7 +37,7 @@ namespace GT
         void LoadCar()
         {
             carId = CarSpecs.Get(PlayerPrefs.GetString("gt.car", "Porsche992")).id;
-            livery = LiveryOf(carId);
+            livery = LiveryOf(carId); lackAn = LackVon(carId);
         }
 
         static int LiveryOf(string id) => Mathf.Clamp(PlayerPrefs.GetInt("gt.livery" + (id == "Porsche992" ? "" : "." + id), 0), 0, Sponsoren.Gesamt - 1);
@@ -45,13 +45,13 @@ namespace GT
         void SaveCar()
         {
             PlayerPrefs.SetString("gt.car", carId);
-            PlayerPrefs.SetInt("gt.livery" + (carId == "Porsche992" ? "" : "." + carId), livery);
+            PlayerPrefs.SetInt("gt.livery" + (carId == "Porsche992" ? "" : "." + carId), livery); PlayerPrefs.SetString("gt.lack." + carId, lackAn.ToString());
             PlayerPrefs.Save();
         }
 
         void OpenCars()
         {
-            pickId = carId; pickLivery = livery;
+            pickId = carId; pickLivery = livery; pickLack = lackAn; lackOffen = false;
             filterClass = filterDrive = ""; gridScroll = Vector2.zero;
             Go(Page.Cars);
         }
@@ -78,13 +78,13 @@ namespace GT
             studio.SetActive(false);
         }
 
-        void ShowInStudio(string id, int liv)
+        void ShowInStudio(string id, int liv, Lackwahl lack = default)
         {
             string key = id + "/" + liv;
-            if (studioKey == key && studioCar) return;
+            if (studioKey == key && studioCar) { if (!studioLack.Gleich(lack)) { lack.Auf(studioCar.GetComponent<CarModel>()); studioLack = lack; } return; }
             if (studioCar) DestroyImmediate(studioCar);
-            studioCar = CarSpawner.BuildVisual(id, liv, studio.transform);
-            studioKey = key;
+            studioCar = CarSpawner.BuildVisual(id, liv, studio.transform, lack);
+            studioKey = key; studioLack = lack;
         }
 
         void RenderStudio(RenderTexture rt, float angle)
@@ -102,10 +102,10 @@ namespace GT
             studio.SetActive(false);
         }
 
-        void MakeThumb(string id, int liv)
+        void MakeThumb(string id, int liv, Lackwahl lack)
         {
             var rt = RenderTexture.GetTemporary(480, 296, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, 4);
-            ShowInStudio(id, liv);
+            ShowInStudio(id, liv, lack);
             RenderStudio(rt, 215f - 180f);
             var old = RenderTexture.active;
             RenderTexture.active = rt;
@@ -120,7 +120,7 @@ namespace GT
         {
             umwelt.StudioSofort();   // sonst entsteht die erste Kachel noch im Licht der Strecke (nachts dunkel)
             foreach (var s in CarSpecs.All)
-                if (!thumbs.ContainsKey(s.id)) { MakeThumb(s.id, LiveryOf(s.id)); yield return null; }
+                if (!thumbs.ContainsKey(s.id)) { MakeThumb(s.id, LiveryOf(s.id), LackVon(s.id)); yield return null; }
             thumbJob = null;
         }
 
@@ -142,7 +142,7 @@ namespace GT
             if (thumbJob != null) return;   // erst die Kacheln, dann die grosse Vorschau
             if (!studioRt) studioRt = new RenderTexture(1120, 690, 24) { antiAliasing = 4 };
             if (Time.unscaledTime - lastTouch > 2f) yaw += Time.unscaledDeltaTime * 14f;
-            ShowInStudio(pickId, pickLivery);
+            ShowInStudio(pickId, pickLivery, pickLack);
             RenderStudio(studioRt, yaw - 180f);
         }
 
@@ -197,6 +197,7 @@ namespace GT
         void CarsPage(float W, float H)
         {
             CarStyles();
+            if (lackOffen) { LackSeite(W, H); return; }
             Filter();
             Fill(new Rect(0, 0, W, H), new Color(0.055f, 0.06f, 0.075f));
             float x0 = safeL + 24, x1 = W - safeR - 24;
@@ -247,7 +248,7 @@ namespace GT
             if (y + 58 <= r.yMax && shown.Count > 0 && FilterRow(new Rect(r.x, y, r.width, 58), "Zufälliges Auto", -1, false, Accent)) Pick(shown[Random.Range(0, shown.Count)]);
         }
 
-        void Pick(CarSpec s) { pickId = s.id; pickLivery = s.id == carId ? livery : LiveryOf(s.id); yaw = 215f; lastTouch = Time.unscaledTime; }
+        void Pick(CarSpec s) { pickId = s.id; pickLivery = s.id == carId ? livery : LiveryOf(s.id); pickLack = s.id == carId ? lackAn : LackVon(s.id); yaw = 215f; lastTouch = Time.unscaledTime; }
 
         void TileGrid(Rect r)
         {
@@ -314,6 +315,10 @@ namespace GT
             var pv = new Rect(r.x, r.y, r.width, Mathf.Min(r.width * 0.616f, 380));
             if (studioRt) { if (Event.current.type == EventType.Repaint) GUI.DrawTexture(pv, studioRt, ScaleMode.ScaleAndCrop, false, 0, Color.white, Vector4.zero, new Vector4(18, 18, 0, 0)); }
             else Fill(pv, new Color(0.075f, 0.082f, 0.10f));
+            var lk = new Rect(pv.xMax - 262, pv.y + 14, 248, 60);
+            Rund(lk, pickLack.Leer ? new Color(0.16f, 0.175f, 0.20f, 0.92f) : Accent, 16); if (pickLack.Leer) Rund(lk, Accent, 16, 3);
+            var ls = new GUIStyle(cBtn) { alignment = TextAnchor.MiddleCenter }; if (!pickLack.Leer) ls.normal.textColor = Color.black; GUI.Label(lk, "Lack anpassen", ls);
+            if (Tap(lk)) { lackOffen = true; lackZug = 0; perlTab = false; lastTouch = Time.unscaledTime; }
             var ev = Event.current;
             if (ev.type == EventType.MouseDown && pv.Contains(ev.mousePosition)) { spinDrag = true; ev.Use(); }
             if (ev.type == EventType.MouseDrag && spinDrag) { yaw += ev.delta.x * 0.4f; lastTouch = Time.unscaledTime; ev.Use(); }
@@ -350,7 +355,7 @@ namespace GT
             {
                 var q = new Rect(x + i * (sw + 6), y, sw, sh);
                 Rund(q, CarSpawner.LiveryColor(s.id, i), 10); if (i == pickLivery) Rund(new Rect(q.x - 4, q.y - 4, q.width + 8, q.height + 8), Color.white, 13, 3);
-                if (Tap(q)) { pickLivery = i; lastTouch = Time.unscaledTime; }
+                if (Tap(q)) { pickLivery = i; pickLack.eigen = false; lastTouch = Time.unscaledTime; }
             }
             y += sh + 12;
             // Sponsoren-Lackierungen: Kachel in den drei Farben, darunter der Name der gewaehlten
@@ -360,12 +365,12 @@ namespace GT
                 var q = new Rect(x + i * (sw + 6), y, sw, sh); var d = Sponsoren.Alle[i]; int l = Sponsoren.Erste + i;
                 if (l == pickLivery) Fill(new Rect(q.x - 4, q.y - 4, q.width + 8, q.height + 8), Color.white);
                 Fill(q, d.a); Fill(new Rect(q.x, q.y + sh * 0.55f, sw, sh * 0.45f), d.b); Fill(new Rect(q.x, q.y + sh * 0.45f, sw, sh * 0.12f), d.c);
-                if (Tap(q)) { pickLivery = l; lastTouch = Time.unscaledTime; }
+                if (Tap(q)) { pickLivery = l; pickLack.eigen = false; lastTouch = Time.unscaledTime; }
             }
             GUI.Label(new Rect(pv.xMax - 330, pv.yMax - 32, 316, 28), Sponsoren.Von(pickLivery)?.name ?? "", new GUIStyle(cSub) { fontSize = 19, alignment = TextAnchor.MiddleRight });
 
             var go = new Rect(x, r.yMax - 90, w, 74);
-            bool same = pickId == carId && pickLivery == livery;
+            bool same = pickId == carId && pickLivery == livery && pickLack.Gleich(lackAn);
             Rund(go, same ? new Color(0.45f, 0.40f, 0.25f) : Accent, 18);
             var gs = new GUIStyle(cTitle) { fontSize = 30, fontStyle = FontStyle.BoldAndItalic, alignment = TextAnchor.MiddleCenter }; gs.normal.textColor = Color.black;
             GUI.Label(go, same ? "DIESES AUTO FÄHRST DU" : "AUSWÄHLEN", gs);
@@ -374,11 +379,11 @@ namespace GT
 
         void TakeCar()
         {
-            if (pickId != carId || pickLivery != livery)
+            if (pickId != carId || pickLivery != livery || !pickLack.Gleich(lackAn))
             {
                 bool other = pickId != carId;
-                if (pickLivery != LiveryOf(pickId) && studio) MakeThumb(pickId, pickLivery);
-                carId = pickId; livery = pickLivery;
+                if ((pickLivery != LiveryOf(pickId) || !pickLack.Gleich(LackVon(pickId))) && studio) MakeThumb(pickId, pickLivery, pickLack);
+                carId = pickId; livery = pickLivery; lackAn = pickLack;
                 SaveCar();
                 mapMin = mapMax = Vector2.zero;
                 BuildSession();   // neues Auto sofort auf die Strecke stellen
@@ -413,7 +418,7 @@ namespace GT
         IEnumerator LackBilder(string nur, System.Action<bool> done)
         {
             string dir = System.IO.Path.Combine(Application.dataPath, "..", "shots"); System.IO.Directory.CreateDirectory(dir);
-            if (!studio) BuildStudio();
+            if (!studio) BuildStudio(); umwelt.StudioSofort();
             var rt = new RenderTexture(560, 345, 24) { antiAliasing = 4 }; bool ok = true;
             void Tafel(string name, List<(string id, int liv, float w)> l, int sp)
             {
@@ -433,6 +438,7 @@ namespace GT
             a.Clear(); int k = 0;
             foreach (var s in CarSpecs.All) { a.Add((s.id, Sponsoren.Erste + k % 10, 35f)); a.Add((s.id, Sponsoren.Erste + k % 10, 160f)); k++; }
             Tafel("lack_autos.png", a, 6); yield return null;
+            if (!LackartenBild(nur, dir, rt)) ok = false; yield return null;
             studioCam.targetTexture = null; rt.Release(); if (studioCar) DestroyImmediate(studioCar); studioKey = "";
             done(ok);
         }
@@ -445,7 +451,7 @@ namespace GT
             int k = 0;
             foreach (var f in new[] { "", "", "strasse", "super", "formel" })
             {
-                filterClass = f; Filter();
+                filterClass = f; Filter(); if (k == 0) yield return LackSeitenBild(dir);
                 if (k > 0) Pick(shown[0]);
                 gridScroll.y = k == 1 ? 9999 : 0;
                 for (int i = 0; i < 6; i++) yield return null;
@@ -455,7 +461,7 @@ namespace GT
             for (int i = 0; i < 4; i++) yield return null;
             ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "menu_auto.png")); yield return null;
             menuOpen = false;
-            string old = carId;
+            string old = carId; lackAn = Lackwahl.Lies(Arg(System.Environment.GetCommandLineArgs(), "-lack"));      // -lack <22 Zeichen>: mit diesem Lack auf die Strecke
             mode = 0; opponents = 5;
             string nur = Arg(System.Environment.GetCommandLineArgs(), "-car");
             foreach (var s in CarSpecs.All)

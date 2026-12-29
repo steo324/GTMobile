@@ -67,7 +67,7 @@ namespace GT
         {
             if (net == null) return;
             if (!netRace && !menuOpen && !selfTest) { menuOpen = true; Go(Page.Netz); }     // in der Lobby wird nicht gefahren
-            net.me.name = NetSession.Clean(PlayerName); net.me.livery = (byte)(livery % Sponsoren.Gesamt);
+            net.me.name = NetSession.Clean(PlayerName); net.me.livery = (byte)(livery % Sponsoren.Gesamt); net.me.lack = lackAn;
             if (!netRace || net.phase == NetSession.Phase.Lobby) net.me.car = carId;
             if (replay == null) mine.Clear();
             if (replay == null && netRace && builtSeq == net.seq) foreach (var r in racers) if (!r.remote) mine.Add(Snapshot(r));
@@ -233,6 +233,13 @@ namespace GT
             selfTest = true;
         }
 
+        /// <summary>Aus dem Namen gemischter Lack: so weiss jeder Testteilnehmer, wie die anderen aussehen muessen.</summary>
+        static Lackwahl TestLack(string name)
+        {
+            int h = 7; foreach (char c in name) h = h * 31 + c; var l = new Lackwahl { eigen = true, farbe = new Color32((byte)h, (byte)(h >> 8), (byte)(h >> 16), 255) };
+            l.Waehle(1 + (h & 0x7fffffff) % (Lackwahl.Arten.Length - 1), Color.red); return l;
+        }
+
         IEnumerator NetTest(string[] args, System.Action<bool> done)
         {
             bool ok = true;
@@ -246,7 +253,7 @@ namespace GT
                 T("Namen", NetSession.Clean("<size=99>Ab\nc</size> langer Name") == "size99Abcsize " .Trim() && NetSession.Clean("\u0000<>") == "Fahrer", NetSession.Clean("<size=99>Ab\nc</size>"));
             }
             single = (trackIdx, mode, laps, opponents, nacht);
-            playerName = Arg(args, "-name") ?? "Test";
+            playerName = Arg(args, "-name") ?? "Test"; lackAn = TestLack(NetSession.Clean(playerName));
             net = new NetSession { ai = 2, laps = 1, track = 0, loss = 0.08f, nacht = host }; net.OnGone = NetGone;      // Gaeste muessen die Nacht vom Gastgeber uebernehmen
             if (host) T("eroeffnen", net.StartHost(true, port), net.error);
             else { net.StartSearch(true); net.Join(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, port)); }
@@ -261,7 +268,7 @@ namespace GT
                     for (int i = 0; i < 300; i++)
                     {
                         var b = new byte[rn.Next(1, 400)]; rn.NextBytes(b);
-                        if (i % 2 == 0 && b.Length > 6) { System.BitConverter.GetBytes(0x4D544721u).CopyTo(b, 0); b[4] = 1; b[5] = (byte)(i % 9); }
+                        if (i % 2 == 0 && b.Length > 6) { System.BitConverter.GetBytes(0x4D544721u).CopyTo(b, 0); b[4] = NetSession.Proto; b[5] = (byte)(i % 9); }
                         u.Send(b, b.Length, new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, port));
                         if (i % 40 == 0) yield return null;
                     }
@@ -276,7 +283,8 @@ namespace GT
             yield return Until(() => netRace && state == State.Racing, 90);
             T("gemeinsamer Start", netRace && state == State.Racing, $"{racers.Count} Autos, Uhr {netClock - goTime:0.00} s nach Gruen");
             if (!netRace) { done(false); yield break; }
-            T("Aufstellung", racers.Count == people + 2); T("Nacht vom Gastgeber", nacht && Umwelt.Nacht);
+            T("Aufstellung", racers.Count == people + 2);
+            { int gleich = 0, mensch = 0; foreach (var r in racers) if (r.human) { mensch++; var e = net.entries.Find(z => z.id == r.netId); if (e != null && e.lack.Gleich(TestLack(r.player ? net.me.name : r.name))) gleich++; } T("eigener Lack kommt an", gleich == mensch && mensch == people, $"{gleich}/{mensch}"); } T("Nacht vom Gastgeber", nacht && Umwelt.Nacht);
             yield return Until(() => finishCount + racers.FindAll(r => r.Aus).Count >= racers.Count, track.idealLap * 1.7f + 40);
             T("alle im Ziel", finishCount + racers.FindAll(r => r.Aus).Count >= racers.Count, $"{finishCount}/{racers.Count}");
             UpdateOrder();

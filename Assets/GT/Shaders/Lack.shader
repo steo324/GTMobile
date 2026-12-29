@@ -18,6 +18,15 @@ Shader "GT/Lack"
         _Farbe2 ("Farbe 2", Color) = (1,1,1,1)
         _Farbe3 ("Farbe 3", Color) = (1,1,1,1)
         _Aufkleber ("Aufkleber", 2D) = "black" {}
+        _Metall ("Metallicflocken", Range(0,1)) = 0
+        _Perl ("Perleffekt", Range(0,1)) = 0
+        _PerlFarbe ("Farbe bei flachem Blick", Color) = (1,1,1,1)
+        _KlarS ("Klarlack", Range(0,1)) = 1
+        _KlarF0 ("Klarlack: Spiegelung von vorn", Range(0,1)) = 0.24
+        _KlarRau ("Klarlack: Rauheit", Range(0,1)) = 0
+        _Chrom ("Spiegelbild in Lackfarbe", Range(0,1)) = 0
+        _Tief ("Farbtiefe am Rand", Range(0,1)) = 0
+        _Carbon ("Sichtcarbon", Range(0,1)) = 0
     }
     SubShader
     {
@@ -26,27 +35,50 @@ Shader "GT/Lack"
         CGPROGRAM
         #pragma surface surf Lack fullforwardshadows vertex:vert nolightmap nodynlightmap nometa
         #pragma multi_compile_local _ SPONSOR
+        #pragma multi_compile_local _ LACKART
         #pragma target 3.0
         #include "GTSpiegel.cginc"
         sampler2D _DamageTex, _Aufkleber;
         fixed4 _Color, _Farbe2, _Farbe3; half _Metallic, _Glossiness, _Heil, _Muster; float4 _BodySize, _BodyMin, _Achsen;
 
+        half _Metall, _Perl, _KlarS, _KlarF0, _KlarRau, _Chrom, _Tief, _Carbon; fixed4 _PerlFarbe;      // Lackwahl.cs
+
         struct Input { float4 rest; float3 restN; float3 worldPos; };
-        struct SurfaceOutputLack { fixed3 Albedo; float3 Normal; half3 Emission; half Metallic; half Smoothness; half Occlusion; fixed Alpha; half Klar; float3 Ort; };
+        struct SurfaceOutputLack { fixed3 Albedo; float3 Normal; half3 Emission; half Metallic; half Smoothness; half Occlusion; fixed Alpha; half Klar; float3 Ort; half4 Flocke; };      // Flocke: xyz Neigung der Flocke, w heiler Lack
 
         /// Grundlack wie Unitys Standard, darueber eine glatte Klarlackschicht mit eigener Spiegelung und scharfem Sonnenglanz
         inline half4 LightingLack(SurfaceOutputLack s, float3 viewDir, UnityGI gi)
         {
-            half omr; half3 spec, diff = DiffuseAndSpecularFromMetallic(s.Albedo, s.Metallic, spec, omr); float3 N = normalize(s.Normal);
-            half nv = saturate(dot(N, viewDir)), f0 = _GTNacht > 0.5 ? 0.10 : 0.24, f = s.Klar * (f0 + (1 - f0) * pow(1 - nv, 4));      // nachts weniger, sonst frisst der schwarze Himmel die Lackfarbe
+            float3 N = normalize(s.Normal); half nv = saturate(dot(N, viewDir)), f0 = _GTNacht > 0.5 ? 0.10 : 0.24; float rau = 0;
+            #ifdef LACKART
+            // Perleffekt: je flacher der Blick, desto mehr Perlfarbe; Metallic: von vorn heller, zum Rand dunkler; Candy: am Rand tiefer
+            half heil = s.Flocke.w, kante = 1 - nv; rau = _KlarRau; f0 = _KlarF0 * (_GTNacht > 0.5 ? 0.42 : 1);
+            s.Albedo = lerp(s.Albedo, _PerlFarbe.rgb, heil * saturate(_Perl * 1.3) * smoothstep(lerp(0.50, 0.16, _Perl), lerp(1.05, 0.74, _Perl), kante));
+            s.Albedo *= lerp(1, lerp(1.22, 0.55, kante), _Metall * heil);
+            s.Albedo = lerp(s.Albedo, s.Albedo * sqrt(max(s.Albedo, 1e-4)), _Tief * heil * saturate(kante * 1.6));
+            half fl = heil * max(_Metall, _Perl * 0.45); s.Albedo *= 1 + s.Flocke.x * 0.26 * fl;
+            #endif
+            half omr; half3 spec, diff = DiffuseAndSpecularFromMetallic(s.Albedo, s.Metallic, spec, omr);
+            half f = s.Klar * (f0 + (1 - f0) * pow(1 - nv, 4));      // nachts weniger, sonst frisst der schwarze Himmel die Lackfarbe
             half4 c = UNITY_BRDF_PBS(diff, spec, omr, s.Smoothness, N, viewDir, gi.light, gi.indirect); c.rgb *= 1 - f;
             float nh = saturate(dot(N, normalize(gi.light.dir + viewDir))); half nl = saturate(dot(N, gi.light.dir) * 5);
+            #ifdef LACKART
+            c.rgb += gi.light.color * (nl * s.Klar * (0.3 + min(f, 0.4)) * (5.5 * (1 - rau) * pow(nh, lerp(1500, 60, rau)) + 0.22 * pow(nh, 80)));
+            // einzelne Flocken blitzen in der Sonne
+            float fh = saturate(dot(normalize(N + s.Flocke.xyz * 0.55), normalize(gi.light.dir + viewDir)));
+            c.rgb += gi.light.color * (lerp(s.Albedo, _PerlFarbe.rgb, _Perl * 0.6) + 0.05) * (nl * fl * 1.5 * pow(fh, 36));
+            #else
             c.rgb += gi.light.color * (nl * s.Klar * (0.3 + f) * (5.5 * pow(nh, 1500) + 0.22 * pow(nh, 80)));
+            #endif
             #ifdef UNITY_PASS_FORWARDBASE
             UNITY_BRANCH if (s.Klar > 0.02)             {
                 // Spiegelbild mit mehr Kontrast: helle Wolken und dunkler Waldrand zeichnen sich ab, ohne die Lackfarbe auszubleichen; flach gesehen farblos, von vorn leicht in Lackfarbe
-                float3 sp = GTSpiegel(s.Ort, reflect(-viewDir, N), 0.0); float l = dot(sp, float3(0.3, 0.59, 0.11)); sp *= lerp(0.55, 1.30, saturate(l * 1.3));
-                float m = max(max(s.Albedo.r, s.Albedo.g), max(s.Albedo.b, 0.05)); c.rgb += sp * lerp(lerp(float3(1, 1, 1), s.Albedo / m, 0.45), 1, saturate(f * 1.6 - 0.4)) * f * 1.15;
+                float3 sp = GTSpiegel(s.Ort, reflect(-viewDir, N), rau); float l = dot(sp, float3(0.3, 0.59, 0.11)); sp *= lerp(0.55, 1.30, saturate(l * 1.3));
+                float m = max(max(s.Albedo.r, s.Albedo.g), max(s.Albedo.b, 0.05)); float3 ton = lerp(lerp(float3(1, 1, 1), s.Albedo / m, 0.45), 1, saturate(f * 1.6 - 0.4));
+                #ifdef LACKART
+                ton = lerp(ton, s.Albedo * 1.05 + 0.02, _Chrom);
+                #endif
+                c.rgb += sp * ton * f * 1.15;
             }
             #endif
             c.a = 1; return c;
@@ -131,6 +163,23 @@ Shader "GT/Lack"
         }
         #endif
 
+        #ifdef LACKART
+        float3 Zufall3(float3 p) { return float3(hash(p + 0.5), hash(p + 17.5), hash(p + 41.5)) * 2 - 1; }
+        /// Flocken in Karosseriekoordinaten, immer etwa so gross wie ein Bildpunkt: funkeln aus jeder Entfernung, ohne zu flimmern
+        float3 Flocken(float3 p)
+        {
+            float st = log2(max(length(fwidth(p)) * 0.55, 0.0005)), g = exp2(floor(st));
+            return lerp(Zufall3(floor(p / g)), Zufall3(floor(p / (g * 2))), frac(st));
+        }
+        /// Koeper-Gewebe 2x2: x Helligkeit der Faser
+        half Gewebe(float3 p, float3 n)
+        {
+            float3 a = abs(n); float2 q = (a.y > max(a.x, a.z) ? p.xz : a.x > a.z ? p.zy : p.xy) / 0.014, i = floor(q), f = frac(q); float w = max(fwidth(q.x), fwidth(q.y));
+            float d = i.x + i.y; bool kette = d - 4 * floor(d / 4) < 1.5; float r = kette ? f.x : f.y;
+            return lerp((kette ? 1.0 : 0.42) * (0.45 + 0.75 * sin(r * 3.14159)), 0.64, saturate(w * 1.6 - 0.35));
+        }
+        #endif
+
         void surf (Input IN, inout SurfaceOutputLack o)
         {
             float3 pos = IN.rest.xyz * _BodySize.xyz;
@@ -139,6 +188,13 @@ Shader "GT/Lack"
             #ifdef SPONSOR
             col = Muster(col, IN.rest.xyz);
             half4 kl = Aufkleber(IN.rest.xyz, IN.restN); col = lerp(col, kl.rgb, kl.a); metal *= 0.4 * (1 - kl.a);
+            #endif
+            #ifdef LACKART
+            half lackteil = 1;
+            #ifdef SPONSOR
+            lackteil = 1 - kl.a;
+            #endif
+            UNITY_BRANCH if (_Carbon > 0.5) col = lerp(col, (col * 0.55 + 0.012) * Gewebe(pos, IN.restN), lackteil);
             #endif
             float2 uv = MapUV(IN.rest.xyz, IN.restN);
             half2 d = tex2Dlod(_DamageTex, float4(uv, 0, 0)).rg;
@@ -172,7 +228,13 @@ Shader "GT/Lack"
                 o.Normal = normalize(float3(-float2(dot(g, T), dot(g, B)) * crumple * 0.9, 1));
             }
             o.Albedo = col; o.Metallic = metal; o.Smoothness = min(gloss, 0.8); o.Occlusion = 1; o.Ort = IN.worldPos;
-            o.Klar = saturate((_Glossiness - 0.25) * 4) * (1 - scuff * 0.9) * (1 - primer) * (1 - bare);
+            half ganz = (1 - scuff * 0.9) * (1 - primer) * (1 - bare);
+            #ifdef LACKART
+            o.Klar = _KlarS * ganz; o.Flocke.w = lackteil * ganz;
+            UNITY_BRANCH if (_Metall + _Perl > 0.01) o.Flocke.xyz = Flocken(pos);
+            #else
+            o.Klar = saturate((_Glossiness - 0.25) * 4) * ganz;
+            #endif
         }
         ENDCG
     }

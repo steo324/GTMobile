@@ -164,10 +164,11 @@ namespace GT
                 bool isMe = netRace ? ne.id == net.myId : plaetze[g].ich;
                 string id = isMe ? carId : netRace ? ne.car : plaetze[g].auto;
                 int liv = isMe ? livery : netRace ? ne.livery : CarSpawner.KiLivery(id, livery, ai);
-                var r = new Racer { player = isMe, livery = liv, color = CarSpawner.LiveryColor(id, liv), name = isMe ? "Du" : netRace ? ne.name : AiNames[ai % AiNames.Length] };
+                var lack = isMe ? lackAn : netRace ? ne.lack : default;
+                var r = new Racer { player = isMe, livery = liv, color = lack.eigen ? (Color)lack.farbe : CarSpawner.LiveryColor(id, liv), name = isMe ? "Du" : netRace ? ne.name : AiNames[ai % AiNames.Length] };
                 r.klasse = CarSpecs.Get(id).cls;
                 if (netRace) { r.netId = ne.id; r.human = !ne.ai; r.remote = !isMe && (r.human || !net.host); }
-                r.car = CarSpawner.Build(id, liv, r.name, !isMe);
+                r.car = CarSpawner.Build(id, liv, r.name, !isMe, lack);
                 if (r.remote) { r.car.remote = new RemoteDrive(); if (r.car.damage) r.car.damage.remote = true; }
                 r.car.gameObject.AddComponent<AudioSource>();
                 var au = r.car.gameObject.AddComponent<CarAudio>();

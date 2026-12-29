@@ -16,14 +16,14 @@ namespace GT
     public class NetSession : IDisposable
     {
         public const int Port = 47777, MaxHumans = 8, MaxCars = 10;
-        const byte Proto = 10;       // 2: neue Autos und Sponsoren-Lackierungen (0.15), 3: Tageszeit (0.16), 4: neue Strecken (0.18), 5: Langstrecken-Autos (0.19), 6: Ausfaelle der KI (0.21), 7: Porsche 963 (0.22), 8: Totalschaden, Raeder und Zonen (0.23), 9: vier GT3 (0.26), 10: Flauschi (0.33)
+        internal const byte Proto = 11;       // 2: neue Autos und Sponsoren-Lackierungen (0.15), 3: Tageszeit (0.16), 4: neue Strecken (0.18), 5: Langstrecken-Autos (0.19), 6: Ausfaelle der KI (0.21), 7: Porsche 963 (0.22), 8: Totalschaden, Raeder und Zonen (0.23), 9: vier GT3 (0.26), 10: Flauschi (0.33), 11: eigener Lack (0.34)
         const uint Magic = 0x4D544721;
         enum Msg : byte { Search = 1, Offer, Client, Host, Deny, State, Leave }
         public enum Phase : byte { Lobby, Loading, Race }
 
         public class Entry
         {
-            public byte id; public string name = "", car = "Porsche992"; public byte livery; public bool ai; public byte loaded;
+            public byte id; public string name = "", car = "Porsche992"; public byte livery; public Lackwahl lack; public bool ai; public byte loaded;
             internal IPEndPoint ep; internal int token; internal float seen;
         }
         public struct Hit { public Vector3 p, n; public float dv; public bool wide; }
@@ -228,7 +228,7 @@ namespace GT
                 if (now - lastInfo > 0.25f)
                 {
                     lastInfo = now;
-                    var p = Begin(Msg.Client); p.w.Write(token); WriteName(p.w, me.name); WriteName(p.w, me.car); p.w.Write(me.livery); p.w.Write(me.loaded);
+                    var p = Begin(Msg.Client); p.w.Write(token); WriteName(p.w, me.name); WriteName(p.w, me.car); p.w.Write(me.livery); p.w.Write(me.loaded); me.lack.Schreib(p.w);
                     Send(p, hostEp);
                 }
                 if (now - hostSeen > (!connected ? 6f : phase == Phase.Race && timer > 5 ? 8f : 45f))      // beim Laden schweigt das Handy, die Nordschleife braucht laenger
@@ -270,7 +270,7 @@ namespace GT
         {
             var p = Begin(Msg.Host); var w = p.w;
             w.Write(to); w.Write((byte)phase); w.Write(seq); w.Write((byte)track); w.Write((byte)laps); w.Write((byte)ai); w.Write(counting); w.Write(timer); w.Write(goTime); w.Write((byte)(nacht ? 1 : abend ? 2 : 0)); w.Write((byte)entries.Count);
-            foreach (var e in entries) { w.Write(e.id); w.Write(e.ai); w.Write(e.livery); w.Write(e.loaded); WriteName(w, e.name); WriteName(w, e.car); }
+            foreach (var e in entries) { w.Write(e.id); w.Write(e.ai); w.Write(e.livery); w.Write(e.loaded); WriteName(w, e.name); WriteName(w, e.car); e.lack.Schreib(w); }
             return p;
         }
 
@@ -314,7 +314,7 @@ namespace GT
                 if (m == Msg.Client)
                 {
                     if (proto != Proto) { Deny(from, 1); return; }
-                    int tk = r.ReadInt32(); string name = Clean(ReadName(r)), car = CarSpecs.Get(ReadName(r)).id; byte liv = r.ReadByte(), loaded = r.ReadByte();
+                    int tk = r.ReadInt32(); string name = Clean(ReadName(r)), car = CarSpecs.Get(ReadName(r)).id; byte liv = r.ReadByte(), loaded = r.ReadByte(); var lack = Lackwahl.Lies(r);
                     if (e == null)
                     {
                         if (phase != Phase.Lobby) { Deny(from, 2); return; }
@@ -324,7 +324,7 @@ namespace GT
                         entries.Add(e = new Entry { id = id, ep = from });
                     }
                     e.token = tk; e.seen = now; e.name = name; e.loaded = loaded;
-                    if (phase == Phase.Lobby) { e.car = car; e.livery = (byte)(liv % Sponsoren.Gesamt); }
+                    if (phase == Phase.Lobby) { e.car = car; e.livery = (byte)(liv % Sponsoren.Gesamt); e.lack = lack; }
                 }
                 else if (m == Msg.State && e != null && proto == Proto)
                 {
@@ -362,7 +362,7 @@ namespace GT
                     for (int i = 0; i < n; i++)
                     {
                         var e = new Entry { id = r.ReadByte(), ai = r.ReadBoolean(), livery = (byte)(r.ReadByte() % Sponsoren.Gesamt), loaded = r.ReadByte() };
-                        e.name = Clean(ReadName(r)); e.car = CarSpecs.Get(ReadName(r)).id; l.Add(e);
+                        e.name = Clean(ReadName(r)); e.car = CarSpecs.Get(ReadName(r)).id; e.lack = Lackwahl.Lies(r); l.Add(e);
                     }
                     myId = id; if (sq != seq) cars.Clear();
                     phase = ph; seq = sq; track = tr; laps = lp; ai = a; counting = cnt; timer = tm; goTime = go; nacht = na == 1; abend = na == 2;

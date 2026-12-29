@@ -36,12 +36,12 @@ namespace GT
         }
 
         /// <summary>Nur die Optik (Fahrzeugauswahl), ohne Physik.</summary>
-        public static GameObject BuildVisual(string id, int livery, Transform parent)
+        public static GameObject BuildVisual(string id, int livery, Transform parent, Lackwahl lack = default)
         {
             var prefab = Resources.Load<GameObject>("Cars/" + id);
             if (!prefab) return null;
             var g = Object.Instantiate(prefab, parent, false);
-            Paint(g.GetComponent<CarModel>(), id, livery); Klarlack.An(g.GetComponent<CarModel>());
+            Paint(g.GetComponent<CarModel>(), id, livery); Klarlack.An(g.GetComponent<CarModel>()); lack.Auf(g.GetComponent<CarModel>());
             foreach (var tr in g.GetComponentsInChildren<Transform>()) tr.gameObject.layer = 2;
             return g;
         }
@@ -55,19 +55,19 @@ namespace GT
         }
 
         /// <summary>slim: vereinfachtes Modell fuer Gegner, falls vorhanden (&lt;id&gt;_KI).</summary>
-        public static RaceCar Build(string id, int livery, string name, bool slim = false)
+        public static RaceCar Build(string id, int livery, string name, bool slim = false, Lackwahl lack = default)
         {
             var prefab = slim ? Resources.Load<GameObject>("Cars/" + id + "_KI") : null;
             if (!prefab) prefab = Resources.Load<GameObject>("Cars/" + id);
             RaceCar car;
-            if (prefab && prefab.GetComponent<CarModel>()) car = FromModel(prefab, id, livery);
+            if (prefab && prefab.GetComponent<CarModel>()) car = FromModel(prefab, id, livery, lack);
             else { Debug.LogError("Auto-Modell fehlt: " + id); car = Fallback(LiveryColor(id, livery)); }
             car.gameObject.name = name;
             foreach (var tr in car.GetComponentsInChildren<Transform>()) tr.gameObject.layer = 2;   // Ignore Raycast
             return car;
         }
 
-        static RaceCar FromModel(GameObject prefab, string id, int livery)
+        static RaceCar FromModel(GameObject prefab, string id, int livery, Lackwahl lack)
         {
             var root = new GameObject("Auto");
             root.layer = 2;
@@ -75,7 +75,7 @@ namespace GT
             var inst = Object.Instantiate(prefab, root.transform, false);
             inst.name = "Optik";
             var model = inst.GetComponent<CarModel>();
-            Paint(model, id, livery); Klarlack.An(model);
+            Paint(model, id, livery); Klarlack.An(model); lack.Auf(model);
             var car = root.AddComponent<RaceCar>();
             car.ApplyModel(model);
             car.ApplySpec(CarSpecs.Get(id), model);

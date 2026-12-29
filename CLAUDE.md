@@ -245,3 +245,9 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - Katzen-Hypercar auf Wunsch des Users nach einem Hello-Kitty-Auto: eigene Figur (keine geschützte), `Tools/blender/flauschi.py` auf Basis von `lmp()`. Ansicht von vorn: `SICHT=1.6,-7.4,1.7`.
 - `CarSpec.nurSpieler`: solche Autos fährt die KI nie. Gegner und Verkehr immer über `CarSpecs.FuerKi` auswählen, nicht `InClass`. Geprüft in `-part kamera`.
 - `MOD=<Ordner>` lässt `build_cars.py` Innenräume aus Modellen außerhalb von `Assets` bauen.
+
+## Lackwerkstatt (0.34)
+
+- `Lackwahl.cs`: Lackart, Glanz, Metallic, Perleffekt, zwei freie Farben. Kommt **zusätzlich** zur Lackierungsnummer (`livery`), gilt also auch für Sponsoren-Autos. Gespeichert je Auto als `gt.lack.<id>` (22 Hex-Zeichen), im Mehrspieler 11 Bytes je Spieler (`Proto` 11).
+- Der Shader `GT/Lack` rechnet das nur mit Schlüsselwort `LACKART`; KI-Autos laufen ohne und kosten nichts extra. `Lackwahl.Auf(model)` immer nach `Klarlack.An` aufrufen; bei leerer Wahl stellt es den Werkslack wieder her.
+- Seite: `RaceGame.Lack.cs`. Prüfen im Fenster: `-selftest -part lack -car <id>` (Tafel `lackarten_<id>.png`, Speichern, Übertragen, alle Autos, Kosten); auf der Strecke: `-screenshots -menuonly -car <id> -lack <22 Zeichen>`.
