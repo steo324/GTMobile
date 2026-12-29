@@ -146,7 +146,7 @@ namespace GT
             }
             // nachts im Cockpit: schwaches Licht der Instrumente, sonst sieht man den Innenraum nicht
             var km = Camera.main; if (Nacht && !studio && km && km.nearClipPlane < 0.1f) { var i = new Color(0.075f, 0.085f, 0.105f); oben += i; seite += i; unten += i * 1.6f; }
-            Shader.SetGlobalVector("_GTSpiegelW", new Vector4(stufe <= 0 ? 0 : Mathf.Max(0, stufe + 2 - 2 * Grafik.Sparen), studio ? 1 : 0, 0, 0));
+            Shader.SetGlobalVector("_GTSpiegelW", new Vector4(stufe <= 0 ? 0 : Mathf.Max(2, stufe + 2 - Grafik.Sparen), studio ? 1 : 0, 0, 0));
             float k = sofort ? 1 : 1 - Mathf.Exp(-Time.unscaledDeltaTime * 8);
             RenderSettings.ambientSkyColor = Color.Lerp(RenderSettings.ambientSkyColor, oben.gamma, k); RenderSettings.ambientEquatorColor = Color.Lerp(RenderSettings.ambientEquatorColor, seite.gamma, k); RenderSettings.ambientGroundColor = Color.Lerp(RenderSettings.ambientGroundColor, unten.gamma, k);
             zeit = Mathf.Lerp(zeit <= 0 ? 1 : zeit, wolke, k); sonne.intensity = (studio ? sonneTag.r : Staerke) * zeit;
@@ -192,6 +192,8 @@ namespace GT
         public static void Setzen(int s, bool merken) { Stufe = Mathf.Clamp(s, 0, 3); if (merken) PlayerPrefs.SetInt("grafik.stufe", Stufe); Anwenden(); }
         static void Anwenden()
         {
+            // Unitys Stufe "Medium" (Vorgabe auf Android) schaltet Spiegelungen zur Laufzeit ab: der Lack haette dort keinen Himmel
+            QualitySettings.realtimeReflectionProbes = true;
             QualitySettings.shadowProjection = ShadowProjection.StableFit;
             QualitySettings.shadowDistance = Stufe switch { 0 => 45, 1 => 75, 2 => Handy ? 110 : 160, _ => 260 };
             if (Handy && feld > 20) QualitySettings.shadowDistance = Mathf.Min(QualitySettings.shadowDistance, 130 - 25 * Sparen);

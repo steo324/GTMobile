@@ -24,6 +24,7 @@ namespace GT
         public Vector2[] bankVonBis;      // nur in diesen Abschnitten (m), sonst ueberall
         public float wiese = 14f, kies = 30f;            // Auslauf bis zur Mauer
         public bool frei;                 // offene Welt: Landstrasse ohne Mauern, Curbs und Boxen
+        public bool autobahn;             // offene Welt nur aus Highway mit dichtem Verkehr
         public bool stadt;                // offene Welt mit Stadt neben der Start-Geraden, die Strasse ist ein Highway
     }
 
@@ -53,6 +54,19 @@ namespace GT
                 new Vector3(-1880, 12, -70), new Vector3(-1420, 10, 15), new Vector3(-900, 10, 0),
             },
         };
+
+        /// <summary>Nur Highway: geschlossener Ring aus weiten Boegen, vier Spuren je Richtung (TrackBuilder.Autobahn).</summary>
+        public static readonly TrackDef FreiAutobahn = new TrackDef { id = "autobahn", name = "Highway", forest = 0.45f, width = 32f, grass = new Color(0.33f, 0.45f, 0.20f), berge = true, frei = true, autobahn = true, pts = Ring(54) };
+        static Vector3[] Ring(int n)
+        {
+            var p = new Vector3[n];
+            for (int i = 0; i < n; i++)
+            {
+                float a = -i * Mathf.PI * 2 / n, r = 2150 + 270 * Mathf.Sin(3 * a + 0.5f) + 130 * Mathf.Sin(5 * a + 1.2f) + 34 * Mathf.Sin(9 * a);
+                p[i] = new Vector3(Mathf.Cos(a) * r, 24 + 9 * Mathf.Sin(2 * a + 0.6f) + 4 * Mathf.Sin(5 * a), Mathf.Sin(a) * r);
+            }
+            return p;
+        }
 
         public static readonly TrackDef[] All =
         {

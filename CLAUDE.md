@@ -228,3 +228,14 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - `offen` in `AiDriver`: wo das Profil am Endtempo liegt, bleibt das Gas ganz offen; dort bremsen weder die Untersteuer- noch die Randregel, solange die Vorderreifen Reserve haben.
 - Start: `StartSpur` fächert das Feld auf. Beschleunigende Autos sind keine gelbe Flagge. Messen: `-part wild -track 5 -car P963 -gegner 60 -feldspur`
   (erste Runde von P30: vorher 1:09, danach 0:56 bis 1:10, je nach Zwischenfall).
+
+## Highway, Replay, Streckendetails (0.32)
+
+- Freie Karten (`freiKarte`): 0 Landstraße, 1 Stadt, 2 Highway (Vorgabe). Highway: `TrackBuilder.Autobahn.cs` (Welt), `RaceGame.Autobahn.cs` (Verkehrsfenster um den Spieler, Dichte, Punkte, Rekord `gt.highway`).
+  Name und Logo von „No Hesi“ nicht verwenden. Prüfen: `-part highway`, Bilder `-part highwaybild`.
+- Replay: `RaceGame.Replay.cs`, 20 Hz, Ringspeicher 40 MB, Schäden als Ereignisse. Beim Wiederherstellen `rStill`/`CrashFx.Still` setzen, sonst nimmt die Wiedergabe ihre eigenen Treffer auf (Endlosschleife).
+  Nach dem Springen rechnet `CarDamage.Sofort` die Verformung zu Ende. Streckenkameras auf Highway und Stadt am Fahrbahnrand, sonst stehen sie in der Lärmschutzwand.
+  Prüfen: `-part replay -track N` oder `-karte N`, mit `-bilder` im Fenster.
+- Streckendetails: `TrackBuilder.Details.cs` (Boxen, Tribünen, Banden, Dörfer, Stadtmöbel), Bausteine in `TrackBuilder.Teile.cs`. Menschen liegen auf Ebene 11 und werden je Stufe nur bis 160–700 m gezeichnet (`LeuteWeite`).
+  Prüfen im Fenster: `-part details -track N` oder `-karte N` (nichts auf der Fahrbahn, Bildzeit mit und ohne).
+- Matter Lack auf dem Handy: Android nutzt die Unity-Stufe „Medium“, dort waren Echtzeit-Reflexionssonden aus. `Grafik.Anwenden` schaltet sie ein. Am PC nachstellen mit `-screen-quality Medium`; Grafikfehler vom Handy immer zuerst so prüfen.

@@ -18,7 +18,8 @@ namespace GT
 
         public static Track Build(TrackDef def)
         {
-            Park = def.stadt ? Stadtplan.Rand : Stuntpark;
+            Park = def.stadt ? Stadtplan.Rand : def.autobahn ? new Rect(1e6f, 1e6f, 1, 1) : Stuntpark;
+            Kloetze.Clear(); Stadtbaeume.Clear(); Sperren.Clear(); Bruecken.Clear(); Tunnel = default;
             var t = Track.Sample(def);
             t.root = new GameObject("Strecke " + def.name);
             t.ComputeRacingLine();
@@ -27,12 +28,12 @@ namespace GT
             BuildEdges(t);
             if (!def.frei) BuildWalls(t);
             BuildZaun(t);
-            var terrain = BuildTerrain(t);
+            var terrain = BuildTerrain(t); NahAufbauen(t);
             if (def.frei) BuildFrei(t);
             else
             {
                 BuildStartFinish(t);
-                BuildPitsAndStands(t);
+                BuildDetails(t);
                 BuildBoards(t);
                 BuildMasten(t);
             }
@@ -138,7 +139,7 @@ namespace GT
                     {
                         float lat = ws < 0 ? -hw + 2f * hw * c / cols : ws == 1 ? (c == 9 ? mauer + 0.1f : -hw + hw * c / 4f) : c == 0 ? -mauer - 0.1f : -hw + hw * (c - 1) / 4f;
                         v.Add(P(t, i, lat, Crown(t, Mathf.Clamp(lat, -hw, hw))));
-                        uv.Add(new Vector2(lat, i * t.spacing)); uv2.Add(t.def.stadt ? new Vector2(30, 0) : new Vector2(lat - t.lineOffset[w], brems[w]));      // Highway: keine Rennspur aus Gummi
+                        uv.Add(new Vector2(lat, i * t.spacing)); uv2.Add(t.def.stadt || t.def.autobahn ? new Vector2(30, 0) : new Vector2(lat - t.lineOffset[w], brems[w]));      // Highway: keine Rennspur aus Gummi
                     }
                 }
                 Strip(tri, end - start, cols + 1);
@@ -485,56 +486,6 @@ namespace GT
                 }
             }
             batch.Flush(t.root.transform, "Start-Ziel", false);
-        }
-
-        // ---------------- Boxengebaeude, Tribuene ----------------
-        static void BuildPitsAndStands(Track t)
-        {
-            var batch = new MeshBatch();
-            var concrete = Mats.Bau(Tex.Concrete(), 0.1f);
-            var wallW = Mats.BauFarbe(new Color(0.88f, 0.88f, 0.86f), 0.3f);
-            var glass = Mats.BauFarbe(new Color(0.15f, 0.22f, 0.3f), 0.9f, 0.2f);
-            var garage = Mats.BauFarbe(new Color(0.08f, 0.08f, 0.09f), 0.2f);
-            var roof = Mats.BauFarbe(new Color(0.3f, 0.32f, 0.35f), 0.4f, 0.5f);
-            var seat = Mats.BauFarbe(new Color(0.15f, 0.3f, 0.6f), 0.3f);
-            var crowd = Mats.Bau(Tex.Crowd(), 0.1f, new Color(0.62f, 0.6f, 0.58f));
-            float edgeY = Crown(t, t.halfWidth);
-
-            int ps = t.def.pitSide > 0 ? 1 : 0;
-            float psg = t.def.pitSide > 0 ? 1 : -1;
-            // Boxengebaeude: Abschnitte von -70 bis +40 Punkten (140 m vor bis 80 m hinter Start)
-            for (int i = -70; i < 40; i += 6)
-            {
-                int a = t.Wrap(i);
-                float d = t.wall[ps][a] + 16f;
-                Quaternion q = Quaternion.LookRotation(t.Forward(a));
-                Vector3 baseP = P(t, a, psg * d, edgeY - 0.3f);
-                Vector3 outward = t.right[a] * psg;
-                // Boxengasse (Beton) zwischen Mauer und Gebaeude
-                batch.Box(P(t, a, psg * (t.wall[ps][a] + 7.5f), edgeY - 0.27f), new Vector3(15f, 0.1f, 12.2f), q, concrete, new Vector2(2, 2));
-                batch.Box(baseP + Vector3.up * 4f + outward * 6f, new Vector3(12f, 8f, 12.1f), q, wallW, Vector2.one);
-                batch.Box(baseP + Vector3.up * 2.2f + outward * 0.02f, new Vector3(0.2f, 4.2f, 9f), q * Quaternion.Euler(0, 90, 0) * Quaternion.Euler(0, 90, 0), garage, Vector2.one);
-                batch.Box(baseP + Vector3.up * 6.3f - outward * 0.05f, new Vector3(0.15f, 2.2f, 11.6f), q, glass, Vector2.one);
-                batch.Box(baseP + Vector3.up * 8.2f + outward * 5f, new Vector3(16f, 0.4f, 12.1f), q, roof, Vector2.one);
-            }
-            // Tribuene gegenueber: Stufen mit Publikum
-            int os = 1 - ps; float osg = -psg;
-            for (int i = -50; i < 30; i += 5)
-            {
-                int a = t.Wrap(i);
-                Quaternion q = Quaternion.LookRotation(t.Forward(a));
-                float d0 = t.wall[os][a] + 5f;
-                for (int s = 0; s < 8; s++)
-                {
-                    Vector3 p = P(t, a, osg * (d0 + s * 1.3f), edgeY - 0.3f + 0.6f + s * 0.7f);
-                    batch.Box(p - Vector3.up * 0.35f, new Vector3(1.3f, 0.7f + 0.0f, 10.05f), q * Quaternion.identity, concrete, Vector2.one);
-                    batch.Box(p + Vector3.up * 0.35f + t.right[a] * osg * 0.2f, new Vector3(0.6f, 0.7f, 10f), q, crowd, new Vector2(0.35f, 1));
-                }
-                Vector3 top = P(t, a, osg * (d0 + 5.5f), edgeY + 9f);
-                batch.Box(top, new Vector3(12f, 0.3f, 10.05f), q, roof, Vector2.one);
-                batch.Box(P(t, a, osg * (d0 + 10.6f), edgeY + 4.5f), new Vector3(0.4f, 9.5f, 10.05f), q, seat, Vector2.one);
-            }
-            batch.Flush(t.root.transform, "Gebaeude", true);
         }
 
         // ---------------- Flutlichtmasten: Start/Ziel und Bremszonen, dazwischen bleibt es nachts dunkel ----------------

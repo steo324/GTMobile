@@ -200,6 +200,10 @@ namespace GT
                     else if (l.Heile > 0 && d < 260) Lampe(platz, t.TransformPoint(l.kaputtL ? l.vorn.x : l.kaputtR ? -l.vorn.x : 0, l.vorn.y, l.vorn.z), ziel, re, l.Heile, 1.1f, 0);
                 }
                 else l.AufAutos(false);
+                if (l.car.blinkt != 0 && d < 320 && Mathf.Repeat(Time.time * 1.5f + i * 0.37f, 1) < 0.55f)
+                {
+                    int bs = l.car.blinkt; var or = new Color(1f, 0.42f, 0.02f); Punkt(t.TransformPoint(bs * l.hinten.x * 1.04f, l.hinten.y, l.hinten.z), -vor, l.massH * 0.7f, or, 2.2f, 0.9f, d); Punkt(t.TransformPoint(bs * l.vorn.x * 1.04f, l.vorn.y, l.vorn.z), vor, l.massH * 0.7f, or, 1.6f, 0.6f, d);
+                }
                 for (int s = -1; s <= 1; s += 2)
                 {
                     // Abend und Rennwagen am Tag: Lampen an, aber kein Lichtkegel

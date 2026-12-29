@@ -1,9 +1,9 @@
 // Stadt: Fassaden mit Fenstern aus dem Shader (Raeume dahinter per Strahl gerechnet, nachts leuchten sie), Beton, Gehweg, Leuchtflaechen.
 // uv = Meter entlang der Wand / Hoehe ueber der Strasse, uv2 = Zufall des Hauses, Art:
-// 0 Putz mit Fenstern, 1 Glasturm, 2 Fensterbaender, 3 Ziegel, 4 Beton, 5 Flachdach, 6 Gehweg, 7 Markierung, 8 Lampe, 9 Schild, 10 Blinklicht, 11 Tunnelwand
+// 0 Putz mit Fenstern, 1 Glasturm, 2 Fensterbaender, 3 Ziegel, 4 Beton, 5 Flachdach, 6 Gehweg, 7 Markierung, 8 Lampe, 9 Schild, 10 Blinklicht, 11 Tunnelwand, 12 Werbung (uv im Bandenbild)
 Shader "GT/Haus"
 {
-    Properties { _A ("Beton", 2D) = "grey" {} _N ("Beton N", 2D) = "grey" {} }
+    Properties { _A ("Beton", 2D) = "grey" {} _N ("Beton N", 2D) = "grey" {} _B ("Werbebanden", 2D) = "white" {} }
     SubShader
     {
         Tags { "RenderType"="Opaque" }
@@ -11,7 +11,7 @@ Shader "GT/Haus"
         #pragma surface surf GT vertex:vert finalcolor:dunst nofog noforwardadd nolightmap nodynlightmap nometa nolppv
         #pragma target 3.5
         #include "GTLicht.cginc"
-        sampler2D _A, _N; float _GTRaum;
+        sampler2D _A, _N, _B; float _GTRaum;
         struct Input { float3 worldPos; float3 viewDir; float2 m; half2 s; half4 color : COLOR; };
         void vert(inout appdata_full v, out Input o) { UNITY_INITIALIZE_OUTPUT(Input, o); o.m = v.texcoord.xy; o.s = v.texcoord1.xy; }
         void dunst(Input IN, SurfaceOutputGT o, inout fixed4 c) { c.rgb = GTDunst(c.rgb, IN.worldPos); }
@@ -34,7 +34,7 @@ Shader "GT/Haus"
             float2 m = IN.m; int art = (int)(IN.s.y + 0.5); float saat = floor(IN.s.x + 0.5); float dist = distance(IN.worldPos, _WorldSpaceCameraPos); half nah = saturate(1.2 - dist / 90);
             half4 a = tex2D(_A, m / 3.1), n = tex2D(_N, m / 3.1); half g1 = tex2D(_GTWetter, IN.worldPos.xz / 61 + IN.worldPos.y / 47).r;
             half3 c = IN.color.rgb * (0.55 + 1.6 * a.g) * (0.82 + 0.36 * g1); half r = 0.86, me = 0; half2 xy = (n.xy * 2 - 1) * 0.6; half3 em = 0; half occ = 1; float hoch = max(0, IN.worldPos.y - 10);
-            float2 fw = fwidth(m) + 1e-4;
+            float2 mx = ddx(m), my = ddy(m), fw = abs(mx) + abs(my) + 1e-4;
             UNITY_BRANCH if (art < 4)
             {
                 float2 g = art == 0 ? float2(3.1, 3.3) : art == 1 ? float2(1.7, 3.6) : art == 2 ? float2(5.2, 3.3) : float2(2.7, 3.3); float4 re = art == 0 ? float4(0.24, 0.27, 0.76, 0.82) : art == 1 ? float4(0.035, 0.10, 0.965, 0.95) : art == 2 ? float4(0.02, 0.36, 0.98, 0.86) : float4(0.28, 0.25, 0.72, 0.80);
@@ -71,6 +71,7 @@ Shader "GT/Haus"
             else if (art == 8) { c = 0.6; em = IN.color.rgb * (0.12 + 1.6 * _GTNacht); r = 0.4; }
             else if (art == 9) { c = IN.color.rgb; r = 0.45; em = IN.color.rgb * 0.45 * _GTNacht; xy *= 0.1; }
             else if (art == 10) { c = IN.color.rgb * 0.4; em = IN.color.rgb * 1.5 * step(0.5, frac(_Time.y * 0.9)); }
+            else if (art == 12) { c = tex2Dgrad(_B, m, mx, my).rgb * (0.80 + 0.25 * g1); r = 0.5; em = c * 0.42 * _GTNacht; xy = 0; }
             else if (art == 11)
             {
                 // Tunnel: Fliesen, kuenstliches Licht in Wellen von Lampe zu Lampe

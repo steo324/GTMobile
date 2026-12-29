@@ -12,6 +12,7 @@ namespace GT
         /// <summary>Weicher Schatten unter jedem Auto: liegt auf der Ebene der Radaufstandspunkte.</summary>
         void LateUpdate()
         {
+            if (replay != null) ReplayKamera();
             if (!Landschaft.Moeglich || track == null || !Camera.main) return;
             if (!kontaktMat)
             {
@@ -33,7 +34,8 @@ namespace GT
 
         IEnumerator GrafikTest(string[] args, System.Action<bool> done)
         {
-            bool ok = true; int fehler = 0; float wolkenStart = Landschaft.Moeglich ? umwelt.WolkenAnteil() : 0;
+            bool spiegelAn = QualitySettings.realtimeReflectionProbes; L($"  {(spiegelAn ? "OK    " : "FEHLER")} Spiegelungen: Unity-Stufe {QualitySettings.names[QualitySettings.GetQualityLevel()]}, Echtzeit {(spiegelAn ? "an" : "aus")}");
+            bool ok = spiegelAn; int fehler = 0; float wolkenStart = Landschaft.Moeglich ? umwelt.WolkenAnteil() : 0;
             void T(string n, bool good, string info) { L($"  Grafik {n}: {(good ? "OK" : "FEHLER")} {info}"); ok &= good; }
             Application.LogCallback cb = (m, s, t) => { if ((t == LogType.Error || t == LogType.Exception) && fehler++ < 5) L("    Meldung: " + m); };
             Application.logMessageReceived += cb;

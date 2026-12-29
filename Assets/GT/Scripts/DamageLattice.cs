@@ -111,7 +111,8 @@ namespace GT
         {
             if (awake <= 0) return false;
             awake -= dt;
-            new Solve { rest = rest, pos = pos, vel = vel, disp = disp, anchored = anchored, beams = beams, presses = presses, pressCount = pressCount, dt = dt }.Run();
+            int teile = Mathf.CeilToInt(dt / 0.0085f);      // im Replay im Zeitraffer sind die Physikschritte laenger
+            for (int k = 0; k < teile; k++) new Solve { rest = rest, pos = pos, vel = vel, disp = disp, anchored = anchored, beams = beams, presses = presses, pressCount = pressCount, dt = dt / teile }.Run();
             int n = 0;
             for (int i = 0; i < pressCount; i++) if (presses[i].age < 0.25f) presses[n++] = presses[i];
             pressCount = n;

@@ -34,6 +34,8 @@ if [ "${T:-feld}" = feld ]; then
   for c in Porsche992 Kompakt Rallye; do go frei_$c -part frei -car $c; done
   for c in Porsche992 P963; do go boden_$c -part boden -car $c; done      # ganze Karte: nirgends durchfallen
   for c in Porsche992 Kompakt P963; do go stadt_$c -part stadt -car $c; done; go bodenstadt -part boden -car Porsche992 -stadt
+  go highway -part highway -car Porsche992; go bodenhighway -part boden -car Porsche992 -highway
+  for t in 0 3 5; do go replay_$t -part replay -track $t; done; for k in 0 1 2; do go replay_karte$k -part replay -karte $k; done
 fi
 if [ -z "$T" ] || [ "$T" = kamera ]; then go kamera -part kamera; go drift -part drift; fi
 if [ -z "$T" ] || [ "$T" = ki ]; then for x in Prototyp:6:12 Porsche992:0:12 Kompakt:1:20 Formel:2:12 Porsche992:5:25 Porsche992:6:20 P963:0:12; do IFS=: read c t g <<< "$x"; go wild_${c}_$t -part wild -car $c -track $t -gegner $g -stil 1; done; fi      # Fahrstil und Lernen

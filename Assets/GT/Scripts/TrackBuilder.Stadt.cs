@@ -53,7 +53,7 @@ namespace GT
         public static Vector2Int Tunnel; public static int haeuser;
         static readonly float[] BrueckenBei = { 2500, 6300, 9600, 12600 }; const float TunnelVon = 4300, TunnelLang = 420;
 
-        class Netz
+        partial class Netz
         {
             public readonly List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); public readonly List<Vector2> uv = new List<Vector2>(), s = new List<Vector2>(); public readonly List<Color> c = new List<Color>(); public readonly List<Vector4> t = new List<Vector4>(); public readonly List<int> tri = new List<int>();
             /// <summary>Viereck a (unten links), b (unten rechts), c, d von aussen gesehen; uv in Metern, art = Fassade, saat = Zufall des Hauses.</summary>
@@ -91,14 +91,14 @@ namespace GT
             }
         }
 
-        static Material HausMat() { var m = Landschaft.Mat("Haus", "Haus"); m.SetTexture("_A", Landschaft.Bild("Beton_a")); m.SetTexture("_N", Landschaft.Bild("Beton_n")); return m; }
+        static Material HausMat() { var m = Landschaft.Mat("Haus", "Haus"); m.SetTexture("_A", Landschaft.Bild("Beton_a")); m.SetTexture("_N", Landschaft.Bild("Beton_n")); m.SetTexture("_B", Resources.Load<Texture2D>("Sponsoren/banden")); return m; }
         static readonly Color Leucht = new Color(1f, 0.93f, 0.78f), Grau = new Color(0.42f, 0.42f, 0.41f), Dunkel = new Color(0.07f, 0.075f, 0.08f), Weiss = new Color(0.72f, 0.72f, 0.69f);
 
         static void BuildStadt(Track t)
         {
             Kloetze.Clear(); Stadtbaeume.Clear(); Sperren.Clear(); Bruecken.Clear(); haeuser = 0; Tunnel = default;
             var haus = HausMat(); var masten = new List<Lichtanlage.Mast>(); var rnd = new System.Random(4711); float R(float a, float b) => a + (b - a) * (float)rnd.NextDouble();
-            Strassen(t, haus); Haeuser(t, haus, R, rnd); Laternen(t, haus, masten); Highway(t, haus, masten); Schilder(t, haus);
+            Strassen(t, haus); Haeuser(t, haus, R, rnd); Laternen(t, haus, masten); Highway(t, haus, masten); Schilder(t, haus); StadtDetails(t);
             Lichtanlage.Masten = masten;
         }
 
@@ -249,21 +249,7 @@ namespace GT
             }
             // Mittelwand mit Durchfahrten an den Stadtzufahrten und alle 1,5 km; dazu eine Wand zwischen Highway und Ringstrasse
             var offen = new bool[t.N]; foreach (int z in Stadtplan.Zufahrt) for (int k = -7; k <= 7; k++) offen[t.Wrap(Mathf.RoundToInt((Stadtplan.SX[z] - x0) / t.spacing) + k)] = true; for (float m = 1900; m < t.length - 300; m += 1500) for (int k = -9; k <= 9; k++) offen[t.Wrap(I(m) + k)] = true;
-            var glatt = new PhysicsMaterial("Wand") { dynamicFriction = 0.12f, staticFriction = 0.12f, bounciness = 0.02f, frictionCombine = PhysicsMaterialCombine.Minimum }; float[] pb = { 0.34f, 0.30f, 0.14f, 0.10f }, ph = { -0.12f, 0.10f, 0.38f, 0.92f };
-            void Wand(float lat, int von, int bis, System.Func<int, bool> zu, string name)
-            {
-                for (int s = von; s < bis; s += 200)
-                {
-                    var n = new Netz(); for (int i = s; i < Mathf.Min(bis, s + 200); i++)
-                    {
-                        if (!zu(i)) continue; Vector3 Q(int k, int o, float si) => P(t, i + o, lat + si * pb[k], Crown(t, Mathf.Clamp(lat, -t.halfWidth, t.halfWidth)) + ph[k]); float u = i * t.spacing, u1 = u + t.spacing;
-                        var re = t.right[t.Wrap(i)]; var vo = t.Forward(i); foreach (int si in new[] { -1, 1 }) for (int k = 0; k < 3; k++) n.Nach(re * si, Q(k, 0, si), Q(k, 1, si), Q(k + 1, 1, si), Q(k + 1, 0, si), new Vector2(u, ph[k]), new Vector2(u1, ph[k + 1]), 4, Weiss);
-                        n.Nach(Vector3.up, Q(3, 0, -1), Q(3, 1, -1), Q(3, 1, 1), Q(3, 0, 1), new Vector2(u, 0), new Vector2(u1, 0.3f), 4, Weiss);
-                        if (!zu(i - 1)) n.Nach(-vo, Q(0, 0, 1), Q(0, 0, -1), Q(3, 0, -1), Q(3, 0, 1), Vector2.zero, Vector2.one, 4, new Color(0.8f, 0.5f, 0.08f)); if (!zu(i + 1)) n.Nach(vo, Q(0, 1, -1), Q(0, 1, 1), Q(3, 1, 1), Q(3, 1, -1), Vector2.zero, Vector2.one, 4, new Color(0.8f, 0.5f, 0.08f));
-                    }
-                    var g = n.Fertig(t, name, haus, true, SurfaceType.Concrete); if (g) { g.layer = 0; g.GetComponent<MeshCollider>().sharedMaterial = glatt; }
-                }
-            }
+            void Wand(float lat, int von, int bis, System.Func<int, bool> zu, string name) => Betonwand(t, haus, lat, von, bis, zu, name);
             Wand(0, 0, t.N, i => !offen[t.Wrap(i)], "Mittelwand"); int stadtA = Mathf.CeilToInt((Stadtplan.Rand.xMin - x0) / t.spacing), stadtB = Mathf.FloorToInt((Stadtplan.Rand.xMax - x0) / t.spacing);
             Wand(t.halfWidth + Apron - 0.36f, stadtA, stadtB, i => i >= stadtA && i < stadtB && !offen[t.Wrap(i)], "Stadtwand");
             // Leitpfosten (ohne Koerper) und Laternen in Stadtnaehe
@@ -278,17 +264,37 @@ namespace GT
             foreach (float m in BrueckenBei) Bruecke(t, haus, I(m)); Roehre(t, haus, I(TunnelVon), I(TunnelVon + TunnelLang), masten);
         }
 
+        static PhysicsMaterial Glatt() => new PhysicsMaterial("Wand") { dynamicFriction = 0.12f, staticFriction = 0.12f, bounciness = 0.02f, frictionCombine = PhysicsMaterialCombine.Minimum };
+        /// <summary>Betonleitwand laengs der Strecke im Abstand lat, wo zu(i) gilt; in Stuecken von 400 m.</summary>
+        static readonly Color Beton = new Color(0.32f, 0.31f, 0.295f);      // hell, aber in praller Sonne nicht ueberstrahlt
+        static void Betonwand(Track t, Material haus, float lat, int von, int bis, System.Func<int, bool> zu, string name)
+        {
+            var glatt = Glatt(); float[] pb = { 0.34f, 0.30f, 0.14f, 0.10f }, ph = { -0.12f, 0.10f, 0.38f, 0.92f };
+            for (int s = von; s < bis; s += 200)
+            {
+                var n = new Netz(); for (int i = s; i < Mathf.Min(bis, s + 200); i++)
+                {
+                    if (!zu(i)) continue; Vector3 Q(int k, int o, float si) => P(t, i + o, lat + si * pb[k], Crown(t, Mathf.Clamp(lat, -t.halfWidth, t.halfWidth)) + ph[k]); float u = i * t.spacing, u1 = u + t.spacing;
+                    var re = t.right[t.Wrap(i)]; var vo = t.Forward(i); foreach (int si in new[] { -1, 1 }) for (int k = 0; k < 3; k++) n.Nach(re * si, Q(k, 0, si), Q(k, 1, si), Q(k + 1, 1, si), Q(k + 1, 0, si), new Vector2(u, ph[k]), new Vector2(u1, ph[k + 1]), 4, Beton);
+                    n.Nach(Vector3.up, Q(3, 0, -1), Q(3, 1, -1), Q(3, 1, 1), Q(3, 0, 1), new Vector2(u, 0), new Vector2(u1, 0.3f), 4, Beton);
+                    if (!zu(i - 1)) n.Nach(-vo, Q(0, 0, 1), Q(0, 0, -1), Q(3, 0, -1), Q(3, 0, 1), Vector2.zero, Vector2.one, 4, new Color(0.8f, 0.5f, 0.08f)); if (!zu(i + 1)) n.Nach(vo, Q(0, 1, -1), Q(0, 1, 1), Q(3, 1, 1), Q(3, 1, -1), Vector2.zero, Vector2.one, 4, new Color(0.8f, 0.5f, 0.08f));
+                }
+                var g = n.Fertig(t, name, haus, true, SurfaceType.Concrete); if (g) { g.layer = 0; g.GetComponent<MeshCollider>().sharedMaterial = glatt; }
+            }
+        }
+
         /// <summary>Befahrbare Bruecke quer ueber den Highway: Rampen laufen auf beiden Seiten bis ins Gelaende.</summary>
         static void Bruecke(Track t, Material haus, int i)
         {
             var ter = t.root.GetComponentInChildren<Terrain>(); const float hoch = 7.4f, hb = 5.5f, steil = 0.13f; Vector3 c = t.center[i], r = t.right[i], v = Vector3.Cross(r, Vector3.up); float lang = 0;
             float Boden(float d) { var p = c + r * d; return ter.SampleHeight(p) + ter.transform.position.y; }
-            float Y(float d) { float a = Mathf.Abs(d), k = a - 17; return c.y + hoch - (k <= 0 ? 0 : k < 14 ? steil * k * k / 28 : steil * (k - 7)); }
-            var lat = new List<float>(); foreach (int s in new[] { -1, 1 }) { float d = 17; while (d < 190) { lat.Add(s * d); if (Y(d) < Boden(s * d) - 1.2f) break; d += 3; } lang = Mathf.Max(lang, d); } lat.Add(-6); lat.Add(0); lat.Add(6); lat.Sort();
+            float sp = t.halfWidth + 5;      // halbe Spannweite zwischen den Widerlagern
+            float Y(float d) { float a = Mathf.Abs(d), k = a - sp; return c.y + hoch - (k <= 0 ? 0 : k < 14 ? steil * k * k / 28 : steil * (k - 7)); }
+            var lat = new List<float>(); foreach (int s in new[] { -1, 1 }) { float d = sp; while (d < 190) { lat.Add(s * d); if (Y(d) < Boden(s * d) - 1.2f) break; d += 3; } lang = Mathf.Max(lang, d); } lat.Add(-6); lat.Add(0); lat.Add(6); lat.Sort();
             var n = new Netz(); var bahn = new List<Vector3>(); var bu = new List<Vector2>(); var bt = new List<int>(); Vector3 W(float d, float q, float y) { var p = c + r * d + v * q; p.y = y; return p; }
             for (int k = 0; k + 1 < lat.Count; k++)
             {
-                float a = lat[k], b = lat[k + 1], ya = Y(a), yb = Y(b); bool frei = Mathf.Max(Mathf.Abs(a), Mathf.Abs(b)) <= 17.1f; float ua = frei ? ya - 1.0f : Mathf.Min(ya - 0.2f, Boden(a) - 2), ub = frei ? yb - 1.0f : Mathf.Min(yb - 0.2f, Boden(b) - 2);
+                float a = lat[k], b = lat[k + 1], ya = Y(a), yb = Y(b); bool frei = Mathf.Max(Mathf.Abs(a), Mathf.Abs(b)) <= sp + 0.1f; float ua = frei ? ya - 1.0f : Mathf.Min(ya - 0.2f, Boden(a) - 2), ub = frei ? yb - 1.0f : Mathf.Min(yb - 0.2f, Boden(b) - 2);
                 Flaeche(bahn, bu, bt, W(a, -hb, ya), W(a, hb, ya), W(b, hb, yb), W(b, -hb, yb), Vector3.up, new Vector2(-hb, a), new Vector2(hb, a), new Vector2(hb, b), new Vector2(-hb, b));
                 n.Vier(W(a, -hb, ua), W(b, -hb, ub), W(b, -hb, yb), W(a, -hb, ya), new Vector2(a, 0), new Vector2(b, 2), 0, 4, Weiss); n.Vier(W(b, hb, ub), W(a, hb, ua), W(a, hb, ya), W(b, hb, yb), new Vector2(-b, 0), new Vector2(-a, 2), 0, 4, Weiss);
                 if (frei) n.Vier(W(a, hb, ua), W(b, hb, ub), W(b, -hb, ub), W(a, -hb, ua), new Vector2(a, 0), new Vector2(b, hb * 2), 0, 4, Grau);
@@ -297,7 +303,7 @@ namespace GT
                     var o0 = W(a, q1, ya + 0.95f); var o1 = W(b, q1, yb + 0.95f); var o2 = W(b, q0, yb + 0.95f); var o3 = W(a, q0, ya + 0.95f); if (Vector3.Cross(o3 - o0, o1 - o0).y > 0) n.Vier(o0, o1, o2, o3, Vector2.zero, Vector2.one, 0, 4, Weiss); else n.Vier(o3, o2, o1, o0, Vector2.zero, Vector2.one, 0, 4, Weiss); }
             }
             // Widerlager zur Fahrbahn hin
-            foreach (int s in new[] { -1, 1 }) { float d = s * 17, yo = Y(d) - 0.9f, yu = Boden(d) - 2; n.Nach(r * -s, W(d, hb, yu), W(d, -hb, yu), W(d, -hb, yo), W(d, hb, yo), Vector2.zero, new Vector2(hb * 2, yo - yu), 4, Weiss); }
+            foreach (int s in new[] { -1, 1 }) { float d = s * sp, yo = Y(d) - 0.9f, yu = Boden(d) - 2; n.Nach(r * -s, W(d, hb, yu), W(d, -hb, yu), W(d, -hb, yo), W(d, hb, yo), Vector2.zero, new Vector2(hb * 2, yo - yu), 4, Weiss); }
             n.Fertig(t, "Bruecke", haus, true, SurfaceType.Concrete); var g = MakeMesh(t, "Brueckenbahn", bahn, bu, bt, Landschaft.Strasse(1, hb), SurfaceType.Tarmac, true); g.layer = HausEbene;
             for (float d = -lang; d <= lang; d += 8) { var p = c + r * d; Sperren.Add(new Vector3(p.x, p.z, 13)); } Bruecken.Add(new Vector2(i, lang));
         }
@@ -306,6 +312,7 @@ namespace GT
         static void Roehre(Track t, Material haus, int von, int bis, List<Lichtanlage.Mast> masten)
         {
             Vector2[] p = { new Vector2(-14.4f, -0.5f), new Vector2(-14.4f, 3.6f), new Vector2(-11.5f, 5.8f), new Vector2(-6, 7f), new Vector2(0, 7.4f), new Vector2(6, 7f), new Vector2(11.5f, 5.8f), new Vector2(14.4f, 3.6f), new Vector2(14.4f, -0.5f) }; Vector2 A(int k) { var q = p[k]; return new Vector2(q.x * 1.07f, q.y < 0 ? -3 : q.y + 0.9f); }
+            float breit = (t.halfWidth + 2.4f) / 14.4f; for (int k = 0; k < p.Length; k++) p[k].x *= breit;
             var innen = new Color(0.55f, 0.55f, 0.52f); int teile = p.Length - 1; Vector3 W(int i, Vector2 q) => t.center[t.Wrap(i)] + t.right[t.Wrap(i)] * q.x + Vector3.up * q.y;
             for (int s = von; s < bis; s += 60)
             {
@@ -314,28 +321,32 @@ namespace GT
                 {
                     int j = Mathf.Min(e, i + 3); float u = i * 2, u1 = j * 2, um = 0;
                     for (int k = 0; k < teile; k++) { float l = (p[k + 1] - p[k]).magnitude; var au = W(i, (p[k] + p[k + 1]) / 2) - W(i, new Vector2(0, 2)); n.Nach(-au, W(i, p[k]), W(j, p[k]), W(j, p[k + 1]), W(i, p[k + 1]), new Vector2(u, um), new Vector2(u1, um + l), 11, innen); n.Nach(au, W(i, A(k)), W(j, A(k)), W(j, A(k + 1)), W(i, A(k + 1)), new Vector2(u, um), new Vector2(u1, um + l), 4, Grau); um += l; }
-                    if (i % 6 == 0) foreach (float x in new[] { -5.2f, 5.2f }) { Vector2 a = new Vector2(x - 0.25f, 6.75f), b = new Vector2(x + 0.25f, 6.75f); n.Vier(W(i, a), W(i, b), W(j, b), W(j, a), Vector2.zero, Vector2.one, 0, 8, Leucht); n.Vier(W(j, a), W(j, b), W(i, b), W(i, a), Vector2.zero, Vector2.one, 0, 8, Leucht); }
+                    if (i % 6 == 0) foreach (float x in new[] { -5.2f * breit, 5.2f * breit }) { Vector2 a = new Vector2(x - 0.25f, 6.75f), b = new Vector2(x + 0.25f, 6.75f); n.Vier(W(i, a), W(i, b), W(j, b), W(j, a), Vector2.zero, Vector2.one, 0, 8, Leucht); n.Vier(W(j, a), W(j, b), W(i, b), W(i, a), Vector2.zero, Vector2.one, 0, 8, Leucht); }
                 }
                 foreach (int i in new[] { s == von ? von : -1, e == bis ? bis : -1 }) if (i >= 0) for (int k = 0; k < teile; k++) n.Nach(t.Forward(i) * (i == von ? -1 : 1), W(i, p[k]), W(i, p[k + 1]), W(i, A(k + 1)), W(i, A(k)), Vector2.zero, Vector2.one, 4, Weiss);
                 n.Fertig(t, "Tunnel", haus, true, SurfaceType.Concrete);
             }
-            for (int i = von - 6; i <= bis + 6; i += 4) { var c = t.center[t.Wrap(i)]; Sperren.Add(new Vector3(c.x, c.z, 19)); } for (int i = von + 6; i < bis; i += 14) masten.Add(new Lichtanlage.Mast { kopf = W(i, new Vector2(0, 6.9f)), ziel = W(i, Vector2.zero) }); Tunnel = new Vector2Int(von, bis);
+            for (int i = von - 6; i <= bis + 6; i += 4) { var c = t.center[t.Wrap(i)]; Sperren.Add(new Vector3(c.x, c.z, 19 * breit)); } for (int i = von + 6; i < bis; i += 14) masten.Add(new Lichtanlage.Mast { kopf = W(i, new Vector2(0, 6.9f)), ziel = W(i, Vector2.zero) }); Tunnel = new Vector2Int(von, bis);
         }
 
         // ---------------- Schilderbruecken ----------------
         static void Schilder(Track t, Material haus)
         {
-            var n = new Netz(); var blau = new Color(0.02f, 0.10f, 0.36f); float x0 = t.center[0].x; int Bei(float x) => t.Wrap(Mathf.RoundToInt((x - x0) / t.spacing));
-            void Bruecke(int i, bool gegen, params string[] tafeln)
-            {
-                Vector3 r = t.right[i], v = t.Forward(i); v.y = 0; v.Normalize(); var c = t.center[i]; float s = gegen ? -1 : 1; Vector3 zu = gegen ? v : -v;      // Schrift schaut dem Verkehr entgegen
-                void Balken(Vector3 m, float quer, float hoch, float tief, float art, Color f) { Vector3 q = r * quer / 2, l = v * tief / 2, h = Vector3.up * hoch / 2; n.Nach(-v, m - q - l - h, m + q - l - h, m + q - l + h, m - q - l + h, Vector2.zero, new Vector2(quer, hoch), art, f); n.Nach(v, m - q + l - h, m + q + l - h, m + q + l + h, m - q + l + h, Vector2.zero, new Vector2(quer, hoch), art, f); n.Nach(r, m + q - l - h, m + q + l - h, m + q + l + h, m + q - l + h, Vector2.zero, new Vector2(tief, hoch), art, f); n.Nach(-r, m - q - l - h, m - q + l - h, m - q + l + h, m - q - l + h, Vector2.zero, new Vector2(tief, hoch), art, f); n.Nach(Vector3.down, m - q - l - h, m + q - l - h, m + q + l - h, m - q + l - h, Vector2.zero, new Vector2(quer, tief), art, f); }
-                float ende = s * (t.halfWidth + 2.4f); Balken(c + r * ende + Vector3.up * 3.3f, 0.35f, 7.6f, 0.35f, 4, Grau); Balken(c + r * (ende / 2 + s * 0.6f) + Vector3.up * 7, Mathf.Abs(ende) - 0.6f, 0.4f, 0.4f, 4, Grau);
-                for (int k = 0; k < tafeln.Length; k++) { float q = s * (tafeln.Length == 1 ? 6.4f : 3.4f + 6.4f * k); var m = c + r * q + Vector3.up * 7.1f + zu * 0.35f; Balken(m, 6f, 2.6f, 0.12f, 9, blau); Schrift(t, tafeln[k], m + zu * 0.08f, Quaternion.LookRotation(-zu), 0.62f, Color.white, true); }
-            }
+            var n = new Netz(); float x0 = t.center[0].x; int Bei(float x) => t.Wrap(Mathf.RoundToInt((x - x0) / t.spacing));
+            void Bruecke(int i, bool gegen, params string[] tafeln) => Schildbruecke(t, n, i, gegen, tafeln);
             Bruecke(Bei(-540), false, "NORDTAL\ngeradeaus", "NEUHAFEN\nStadtmitte 200 m"); Bruecke(Bei(530), true, "WESTKÜSTE\ngeradeaus", "NEUHAFEN\nüber die Lücke links");
             Bruecke(Bei(620), false, "NORDTAL 6 km\nBERGHEIDE 11 km", "TUNNEL\n3 km"); int m1 = t.Wrap((int)(t.length * 0.5f / 2)); Bruecke(m1, false, "NEUHAFEN 8 km", "BERGHEIDE\nWaldweg"); Bruecke(t.Wrap(m1 + 60), true, "NORDTAL 4 km\nNEUHAFEN 8 km"); Bruecke(t.Wrap(t.N - 700), false, "NEUHAFEN\nStadtmitte 2 km");
             n.Fertig(t, "Schilder", haus);
+        }
+
+        static readonly Color Blau = new Color(0.02f, 0.10f, 0.36f);
+        /// <summary>Schilderbruecke ueber einer Fahrtrichtung.</summary>
+        static void Schildbruecke(Track t, Netz n, int i, bool gegen, params string[] tafeln)
+        {
+                Vector3 r = t.right[i], v = t.Forward(i); v.y = 0; v.Normalize(); var c = t.center[i]; float s = gegen ? -1 : 1; Vector3 zu = gegen ? v : -v;      // Schrift schaut dem Verkehr entgegen
+                void Balken(Vector3 m, float quer, float hoch, float tief, float art, Color f) { Vector3 q = r * quer / 2, l = v * tief / 2, h = Vector3.up * hoch / 2; n.Nach(-v, m - q - l - h, m + q - l - h, m + q - l + h, m - q - l + h, Vector2.zero, new Vector2(quer, hoch), art, f); n.Nach(v, m - q + l - h, m + q + l - h, m + q + l + h, m - q + l + h, Vector2.zero, new Vector2(quer, hoch), art, f); n.Nach(r, m + q - l - h, m + q + l - h, m + q + l + h, m + q - l + h, Vector2.zero, new Vector2(tief, hoch), art, f); n.Nach(-r, m - q - l - h, m - q + l - h, m - q + l + h, m - q - l + h, Vector2.zero, new Vector2(tief, hoch), art, f); n.Nach(Vector3.down, m - q - l - h, m + q - l - h, m + q + l - h, m - q + l - h, Vector2.zero, new Vector2(quer, tief), art, f); }
+                float ende = s * (t.halfWidth + 2.4f); Balken(c + r * ende + Vector3.up * 3.3f, 0.35f, 7.6f, 0.35f, 4, Grau); Balken(c + r * (ende / 2 + s * 0.6f) + Vector3.up * 7, Mathf.Abs(ende) - 0.6f, 0.4f, 0.4f, 4, Grau);
+                for (int k = 0; k < tafeln.Length; k++) { float q = s * (tafeln.Length == 1 ? 6.4f : 3.4f + 6.4f * k); var m = c + r * q + Vector3.up * 7.1f + zu * 0.35f; Balken(m, 6f, 2.6f, 0.12f, 9, Blau); Schrift(t, tafeln[k], m + zu * 0.08f, Quaternion.LookRotation(-zu), 0.62f, Color.white, true); }
         }
     }
 }

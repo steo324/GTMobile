@@ -140,6 +140,7 @@ namespace GT
             float k = Mathf.Min(300, r.width * 0.24f);
             if (Knopf(new Rect(r.x, r.y, k, r.height), "Weiterfahren", "rechts", false)) menuOpen = false;
             if (Knopf(new Rect(r.x + k + 14, r.y, k, r.height), "Neustart", "reset", false)) { PlaceGrid(); menuOpen = false; }
+            if (ReplayDa) { if (Knopf(new Rect(r.x + 2 * k + 28, r.y, 210, r.height), "Replay", "film", false)) { ReplayStart(); return; } r.x += 224; r.width -= 224; }
             if (Knopf(new Rect(r.x + 2 * k + 28, r.y, r.width - 2 * k - 28, r.height), mode == 0 ? "RENNEN STARTEN" : mode == 2 ? "LOSFAHREN" : "ZEITFAHREN STARTEN", "start", true)) Starten();
         }
 

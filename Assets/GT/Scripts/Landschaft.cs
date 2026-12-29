@@ -109,7 +109,7 @@ namespace GT
             if (t.def.frei)      // Stuntpark: Asphalt, keine Pflanzen
                 for (int z = 0; z < res; z++) for (int x = 0; x < res; x++)
                     { float d = TrackBuilder.ZumPark(ecke.x + (x + 0.5f) * zelle, ecke.y + (z + 0.5f) * zelle); if (d < 12) { var k = karte[z * res + x]; if (d < 1) k.x = TrackBuilder.ParkHoehe; k.y = Mathf.Min(k.y, d < 1 ? -1 : d); k.z = 0.3f; karte[z * res + x] = k; } }
-            if (t.def.stadt) StadtKarte(t);
+            StadtKarte(t);
             bloecke.Dispose(); pkt.Dispose(); recht.Dispose(); wand.Dispose(); hh.Dispose();
         }
         /// <summary>Haeuser (y = 1000 + Hoehe), Parks und Tunnel eintragen; an Bruecken waechst nichts.</summary>
@@ -122,7 +122,7 @@ namespace GT
             }
             foreach (var s in TrackBuilder.Sperren) Rechteck(new Rect(s.x - s.z, s.y - s.z, s.z * 2, s.z * 2), k => { k.z = Mathf.Max(k.z, 0.3f); return k; });
             foreach (var h in TrackBuilder.Kloetze) Rechteck(h.r, k => { k.y = 1000 + h.h; k.z = 1; return k; });
-            for (int i = 0; i < Stadtplan.NX; i++) for (int j = 0; j < Stadtplan.NZ; j++) if (Stadtplan.Was(i, j) == Stadtplan.Art.Park) { var b = Stadtplan.Block(i, j); Rechteck(new Rect(b.x + 5, b.y + 5, b.width - 10, b.height - 10), k => new float4(Stadtplan.H + Stadtplan.Stufe, 15, 0, 0)); }
+            if (t.def.stadt) for (int i = 0; i < Stadtplan.NX; i++) for (int j = 0; j < Stadtplan.NZ; j++) if (Stadtplan.Was(i, j) == Stadtplan.Art.Park) { var b = Stadtplan.Block(i, j); Rechteck(new Rect(b.x + 5, b.y + 5, b.width - 10, b.height - 10), k => new float4(Stadtplan.H + Stadtplan.Stufe, 15, 0, 0)); }
             for (int i = TrackBuilder.Tunnel.x; i < TrackBuilder.Tunnel.y; i += 2) { var c = t.center[t.Wrap(i)]; Rechteck(new Rect(c.x - 11, c.z - 11, 22, 22), k => { k.y = 1007; k.z = 1; return k; }); }
         }
 

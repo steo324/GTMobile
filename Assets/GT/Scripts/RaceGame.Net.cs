@@ -69,8 +69,8 @@ namespace GT
             if (!netRace && !menuOpen && !selfTest) { menuOpen = true; Go(Page.Netz); }     // in der Lobby wird nicht gefahren
             net.me.name = NetSession.Clean(PlayerName); net.me.livery = (byte)(livery % Sponsoren.Gesamt);
             if (!netRace || net.phase == NetSession.Phase.Lobby) net.me.car = carId;
-            mine.Clear();
-            if (netRace && builtSeq == net.seq) foreach (var r in racers) if (!r.remote) mine.Add(Snapshot(r));
+            if (replay == null) mine.Clear();
+            if (replay == null && netRace && builtSeq == net.seq) foreach (var r in racers) if (!r.remote) mine.Add(Snapshot(r));
             net.Tick(mine.Count > 0 ? mine : null);
             if (net.error != "" && !net.connected) { string e = net.error; net.error = ""; if (netRace) { CloseNet(e); return; } netMsg = e; }
             if (!net.connected) return;
@@ -103,7 +103,7 @@ namespace GT
                 if (r.remote && net.cars.TryGetValue(r.netId, out var s) && r.car.remote.st != s)
                 {
                     r.car.remote.st = s;
-                    if (r.car.damage) r.car.damage.Sync(s);
+                    if (r.car.damage && replay == null) r.car.damage.Sync(s);
                 }
         }
 

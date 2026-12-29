@@ -21,7 +21,7 @@ namespace GT
         public static void An(RaceCar c) { if (!alle.Contains(c)) alle.Add(c); if (!da && Application.isPlaying) { da = new GameObject("FahrTakt").AddComponent<FahrTakt>(); DontDestroyOnLoad(da.gameObject); } }
         public static void Ab(RaceCar c) => alle.Remove(c);
         /// <summary>Rechnet der Stapel dieses Auto? Spieler (Simcade, Lenkkraft) und Mehrspieler-Autos rechnen einzeln.</summary>
-        public static bool Macht(RaceCar c) => !Aus && da && alle.Count > 12 && c.remote == null && !c.simcade && c.OnPhysicsStep == null;
+        public static bool Macht(RaceCar c) => !Aus && da && alle.Count > 12 && c.remote == null && c.abspiel == null && !c.simcade && c.OnPhysicsStep == null;
 
         struct Rechnen : IJobParallelFor { public void Execute(int i) => dran[i].Rechnen(schritt, true); }
 

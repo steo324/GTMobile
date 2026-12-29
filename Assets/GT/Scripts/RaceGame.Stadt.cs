@@ -8,15 +8,15 @@ namespace GT
     /// <summary>Zweite freie Welt: Stadt mit langem Highway. Verkehr auf sechs Fahrspuren und drei Ringstrassen, Ziele zum Springen, Test und Bilder.</summary>
     public partial class RaceGame
     {
-        int freiKarte;                                              // 0 Landstrasse mit Stuntpark, 1 Stadt und Highway
+        int freiKarte;                                              // 0 Landstrasse mit Stuntpark, 1 Stadt und Highway, 2 nur Highway (RaceGame.Autobahn)
         bool Stadt => frei && track != null && track.def.stadt;
-        class Bahn { public Track t; public float[] tempo; public bool ring, gegen; }
+        class Bahn { public Track t; public float[] tempo; public bool ring, gegen; public int nr; }
         readonly List<Bahn> bahnen = new List<Bahn>(), ringe = new List<Bahn>();
-        static readonly string[] FreiNamen = { "Landstraße & Stuntpark", "Stadt & Highway" };
+        static readonly string[] FreiNamen = { "Landstraße", "Stadt", "Highway" };
 
         void BahnenBauen()
         {
-            bahnen.Clear(); ringe.Clear(); if (!track.def.stadt) { spurHin = track.Spur(false); spurHer = track.Spur(true); foreach (var s in new[] { spurHin, spurHer }) bahnen.Add(new Bahn { t = s, gegen = s == spurHer, tempo = s.SpeedProfile(0.45f, vMax: 25f, bremse: 0.5f) }); return; }
+            bahnen.Clear(); ringe.Clear(); if (track.def.autobahn) { AutobahnBahnen(); return; } if (!track.def.stadt) { spurHin = track.Spur(false); spurHer = track.Spur(true); foreach (var s in new[] { spurHin, spurHer }) bahnen.Add(new Bahn { t = s, gegen = s == spurHer, tempo = s.SpeedProfile(0.45f, vMax: 25f, bremse: 0.5f) }); return; }
             foreach (var (lat, v) in new[] { (6.3f, 31f), (9.9f, 25f), (2.7f, 38f) }) foreach (bool g in new[] { false, true }) { var s = track.Spur(g, lat, 1.9f); if (lat == 6.3f) { if (g) spurHer = s; else spurHin = s; } bahnen.Add(new Bahn { t = s, gegen = g, tempo = s.SpeedProfile(0.45f, vMax: v, bremse: 0.5f) }); }
             for (int n = 0; n < 3; n++) { var r = Stadtplan.Ring(n); foreach (bool g in new[] { false, true }) { var s = r.Spur(g, 3.1f); ringe.Add(new Bahn { t = s, ring = true, gegen = g, tempo = s.SpeedProfile(0.35f, vMax: 13.5f, bremse: 0.4f) }); } }
         }
@@ -25,7 +25,7 @@ namespace GT
         bool AufBahn(Racer r, Bahn b, int i)
         {
             i = b.t.Wrap(i); Vector3 p = b.t.LinePoint(i); float platz = b.ring ? 22 : 35; foreach (var o in racers) if (o != r && (o.car.transform.position - p).sqrMagnitude < platz * platz) return false;
-            var a = r.ai; a.track = b.t; a.profile = b.tempo; AiDriver.Place(r.car, b.t, i, b.t.lineOffset[i]); a.Bereit(); r.finishTime = 0; a.idx = i; a.pace = a.basePace; a.active = true; r.car.Anrollen(b.t.Forward(i) * b.tempo[i] * a.basePace); return true;
+            if (r.car.damage && (r.car.kaputt || r.car.damage.LostMask != 0)) r.car.damage.Repair(); var a = r.ai; a.track = b.t; a.profile = b.tempo; AiDriver.Place(r.car, b.t, i, b.t.lineOffset[i]); a.Bereit(); r.finishTime = 0; a.idx = i; a.pace = a.basePace; a.active = true; r.car.Anrollen(b.t.Forward(i) * b.tempo[i] * a.basePace); return true;
         }
 
         /// <summary>Verkehr rund um den Spieler halten: in der Stadt vor allem auf den Ringen, sonst auf dem Highway. Umgesetzt wird nur ausser Sicht.</summary>

@@ -30,7 +30,7 @@ namespace GT
             public int liegt;                                    // Sekunden, die das Wrack schon auf der Strecke liegt
             public float finishTime; public int zielRunden;      // finishTime -1 = ausgefallen (geht so auch uebers Netz)
             public bool Aus => !finished && finishTime < 0;
-            public int pos, klassePos; public string klasse; public bool verkehr;
+            public int pos, klassePos; public string klasse; public bool verkehr; public Bahn bahn, ziel; public float wechselZeit;      // Highway: Spur und Ziel beim Spurwechsel
             public byte netId; public bool remote, human;
             public readonly Dictionary<int, float> cp = new Dictionary<int, float>();
             public float[] split, bestSplit;      // Zeit seit Rundenstart je Streckenpunkt (Spieler: Live-Delta)
@@ -135,7 +135,7 @@ namespace GT
         bool nacht, abend; Gefuehl gefuehl; Nachbild nachbild;
         void BuildSession()
         {
-            umwelt.Zeit(nacht, abend);
+            ReplayLeeren(); umwelt.Zeit(nacht, abend);
             foreach (var r in racers) if (r.car) Destroy(r.car.gameObject);
             racers.Clear(); order.Clear(); Teilchen.Leer();
             AiDriver.AllCars.Clear();
@@ -212,6 +212,7 @@ namespace GT
 
         void PlaceGrid()
         {
+            ReplayLeeren();
             if ((mode == 2) != frei) mode = sitzung;      // im Menue nur umgeschaltet, aber nicht neu gestartet
             for (int g = 0; g < racers.Count; g++)
             {
@@ -273,6 +274,7 @@ namespace GT
         // ======================= Ablauf =======================
         void Update()
         {
+            if (replay != null) { UpdateNet(); if (replay != null) ReplayUpdate(); return; }
             UpdateStudio();
             if (input.MenuTap) { if (menuOpen) Verlassen(); menuOpen = !menuOpen; Go(Page.Main); }
             UpdateNet();
@@ -294,7 +296,7 @@ namespace GT
                 if (input.ShiftUp) me.car.Shift(1);
                 if (input.ShiftDown) me.car.Shift(-1);
                 if (input.CameraNext) cam.Next();
-                if (input.ResetCar && state == State.Racing && !me.finished) { if (!StadtZurueck()) { me.ai.idx = me.idx; me.ai.Respawn(); } me.lapInvalid = true; Msg(frei ? "Zurück auf der Straße und repariert" : "Zurückgesetzt und repariert – Runde ungültig", 2f); }
+                if (input.ResetCar && state == State.Racing && !me.finished) { if (!StadtZurueck()) { me.ai.idx = me.idx; me.ai.Respawn(); if (Autobahn) { LaufEnde("Zurückgesetzt"); me.car.Anrollen(track.Forward(me.idx) * 28); } } me.lapInvalid = true; Msg(frei ? "Zurück auf der Straße und repariert" : "Zurückgesetzt und repariert – Runde ungültig", 2f); }
                 if (!netRace && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) PlaceGrid();
             }
             bool camPage = menuOpen && page == Page.Kamera;
@@ -513,6 +515,7 @@ namespace GT
             // Bildschirmraender (Kamera-Ausschnitt/abgerundete Ecken) freihalten
             var sa = Screen.safeArea;
             safeL = sa.xMin / scale; safeR = (Screen.width - sa.xMax) / scale;
+            if (replay != null) { ReplayHud(W, H); return; }
             if (menuOpen && !selfTest && page == Page.Cars) { CarsPage(W, H); return; }
             if (track != null && me != null && (!menuOpen || selfTest)) { NameTags(scale); Hud(W, H); }
             if (menuOpen && !selfTest) Menu(W, H);
@@ -641,7 +644,7 @@ namespace GT
                 var st = new Color(0.9f, 0.9f, 0.9f, 0.55f); var ra = Stadtplan.Rand; var a = Map(new Vector3(ra.xMin, 0, ra.yMax)); Fill(new Rect(a.x, a.y, ra.width * s, ra.height * s), new Color(0.95f, 0.55f, 0.2f, 0.35f));
                 foreach (float x in Stadtplan.SX) { a = Map(new Vector3(x, 0, ra.yMax)); Fill(new Rect(a.x - 0.5f, a.y, 1, ra.height * s), st); } foreach (float z in Stadtplan.SZ) { a = Map(new Vector3(ra.xMin, 0, z)); Fill(new Rect(a.x, a.y - 0.5f, ra.width * s, 1), st); }
             }
-            else if (frei) { var a = Map(new Vector3(TrackBuilder.Park.xMin, 0, TrackBuilder.Park.yMax)); Fill(new Rect(a.x, a.y, TrackBuilder.Park.width * s, TrackBuilder.Park.height * s), new Color(0.95f, 0.55f, 0.2f, 0.7f)); }
+            else if (frei && !Autobahn) { var a = Map(new Vector3(TrackBuilder.Park.xMin, 0, TrackBuilder.Park.yMax)); Fill(new Rect(a.x, a.y, TrackBuilder.Park.width * s, TrackBuilder.Park.height * s), new Color(0.95f, 0.55f, 0.2f, 0.7f)); }
             else Fill(new Rect(sf.x - 4, sf.y - 4, 8, 8), Color.black);
             foreach (var rc in racers)
             {
@@ -682,7 +685,7 @@ namespace GT
                 if (GUILayout.Button("▶", btn, GUILayout.Width(160))) ergebnisSeite++;
                 GUILayout.EndHorizontal();
             }
-            GUILayout.BeginHorizontal();
+            GUILayout.BeginHorizontal(); if (ReplayDa && GUILayout.Button("Replay", btn)) ReplayStart();
             if (netRace) { if (GUILayout.Button(net.host ? "Zurück zur Lobby" : "Lobby", btn)) { if (net.host) net.HostLobby(); menuOpen = true; Go(Page.Netz); } }
             else
             {
@@ -706,7 +709,7 @@ namespace GT
         {
                 PlayerPrefs.SetInt("gt.track", trackIdx); PlayerPrefs.SetInt("gt.mode", mode); PlayerPrefs.SetInt("gt.nacht", nacht ? 1 : abend ? 2 : 0); PlayerPrefs.SetInt("gt.opp", opponents);
                 PlayerPrefs.SetInt("gt.wild", wildStufe); PlayerPrefs.SetInt("gt.lernen", Lernen.An ? 1 : 0);
-                SichereFeld(); PlayerPrefs.SetInt("gt.verkehr", verkehrZahl); PlayerPrefs.SetInt("gt.laps", laps); PlayerPrefs.SetInt("gt.grid", gridChoice); PlayerPrefs.SetFloat("gt.ai", aiPace);
+                SichereFeld(); PlayerPrefs.SetInt("gt.verkehr", verkehrZahl); PlayerPrefs.SetInt("gt.dichte", dichte); PlayerPrefs.SetInt("gt.laps", laps); PlayerPrefs.SetInt("gt.grid", gridChoice); PlayerPrefs.SetFloat("gt.ai", aiPace);
                 SaveCar();
                 mapMin = mapMax = Vector2.zero;
                 BuildSession();
@@ -880,6 +883,8 @@ namespace GT
                 "Auf Rundkursen fahren bis zu 25 Gegner mit, auf Ovalen und bei \"Mehrere Klassen\" bis zu 60. KI-Autos werden nicht zurückgesetzt: Wer feststeckt oder auf dem Dach liegt, fällt aus. " +
                 "Die KI-Stärke stellst du zwischen 70 und 110 % ein, 100 % ist richtig schnell.\n\n" +
                 "Freie Fahrt: Eine offene Welt ohne Runden, mit Landstraße, Verkehr, Wiesen und Stuntpark. Sprünge und Drifts werden gemessen. Bäume sind hart. RESET bringt dich zurück auf die Straße.\n\n" +
+                "Highway: Eine eigene Karte nur mit Autobahn und dichtem Verkehr. Knapp vorbeifahren bringt Punkte, mehrere hintereinander erhöhen den Faktor. Eine Berührung beendet den Lauf. Wie voll es ist, stellst du im Menü ein.\n\n" +
+                "Replay: In der Pause oder nach dem Rennen auf REPLAY tippen. Du kannst spulen, Zeitlupe wählen, die Kamera wechseln und jedes Auto ansehen. Die Aufnahme bleibt bis zum nächsten Start.\n\n" +
                 "Steuerung: Neigen – das Handy wie ein Lenkrad kippen. Oder Lenktasten ◀ ▶ links unten. Umschalten unter \"Steuerung\".\n" +
                 "GAS rechts unten, BREMSE links unten (bei Lenktasten neben dem Gas). Oben rechts: Pfeil RESET (zurücksetzen und reparieren), Kamera, Pause.\n" +
                 "DRIFT neben dem Gas: halten und lenken, dann rutscht das Heck und bleibt im Winkel. Loslassen, und das Auto fängt sich. Bremsen und wieder Gas geben geht auch im Drift. Größe und Sichtbarkeit der Tasten stellst du unter \"Steuerung\" ein.\n\n" +
@@ -938,6 +943,10 @@ namespace GT
             if (part == "feldbild") yield return FeldBilder(args, r => fail |= !r);
             if (part == "frei") yield return FreiTest(r => fail |= !r);
             if (part == "stadt") yield return StadtTest(r => fail |= !r);
+            if (part == "details") yield return DetailTest(args, r => fail |= !r);
+            if (part == "replay") yield return ReplayTest(args, r => fail |= !r);
+            if (part == "highway") yield return AutobahnTest(r => fail |= !r);
+            if (part == "highwaybild") yield return AutobahnBilder(r => fail |= !r);
             if (part == "stadtbild") yield return StadtBilder(args, r => fail |= !r);
             if (part == "drift") yield return DriftTest(r => fail |= !r);
             if (part == "effekte") yield return EffektBilder(r => fail |= !r);

@@ -33,6 +33,7 @@ namespace GT
         // Unfallschaden (setzt CarDamage)
         public CarDamage damage;
         [HideInInspector] public float dmgPower = 1f, dmgAero = 1f;
+        [System.NonSerialized] public int blinkt;    // -1 links, 1 rechts
         [HideInInspector] public bool kaputt;        // Totalschaden: Motor aus, nur noch rollen und bremsen
 
         // --- Abmessungen / Fahrwerk ---
@@ -86,8 +87,10 @@ namespace GT
 
         public RemoteDrive remote;                   // Mehrspieler: Auto wird auf einem anderen Geraet gerechnet
 
+        [System.NonSerialized] public System.Action<RaceCar, float> abspiel;      // Replay: setzt Tempo, Drehung und Bedienung
         void RemoteStep(float dt)
         {
+            if (abspiel != null) { abspiel(this, dt); float r = avgSlip, vf = Vector3.Dot(rb.linearVelocity, transform.forward); speedKmh = rb.linearVelocity.magnitude * 3.6f; Lage(); for (int i = 0; i < 4; i++) { Suspension(wheels[i], hoch, dt); wheels[i].omega = vf / wheelRadius; wheels[i].sNorm = r; } return; }
             remote.Step(this, dt);
             Vector3 v = rb.linearVelocity; var s = remote.st;
             float vl = Vector3.Dot(v, transform.forward), vq = Mathf.Abs(Vector3.Dot(v, transform.right));
@@ -285,7 +288,7 @@ namespace GT
         void Schritt()
         {
             float dt = Time.fixedDeltaTime;
-            if (remote != null) { RemoteStep(dt); return; }
+            if (remote != null || abspiel != null) { RemoteStep(dt); return; }
             Lage(); Rechnen(dt, false); Uebergeben();
             OnPhysicsStep?.Invoke(dt);
         }

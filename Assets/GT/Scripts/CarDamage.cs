@@ -144,7 +144,12 @@ namespace GT
         public int PaintedParts => painted.Count;
 
         // ---------------- Zusammenstoesse ----------------
-        void OnCollisionEnter(Collision c) => Touch(c);
+        [System.NonSerialized] public float kontaktAuto, kontaktWand;      // staerkster Stoss (m/s) seit dem letzten Abfragen (Highway)
+        void OnCollisionEnter(Collision c)
+        {
+            if (player && c.contactCount > 0 && Mathf.Abs(c.GetContact(0).normal.y) < 0.6f) { float dv = c.impulse.magnitude / car.rb.mass; if (c.rigidbody && c.rigidbody.mass > 300) kontaktAuto = Mathf.Max(kontaktAuto, dv); else if (!c.rigidbody) kontaktWand = Mathf.Max(kontaktWand, dv); }
+            Touch(c);
+        }
         void OnCollisionStay(Collision c) => Touch(c);
 
         void Touch(Collision c)
@@ -200,7 +205,7 @@ namespace GT
         {
             if (Level == 0) return;
             if (!Bereit()) { maxHit = Mathf.Max(maxHit, dv); return; }
-            Prepare();
+            Prepare(); OnTreffer?.Invoke(lp, ln, dv, wide);
             maxHit = Mathf.Max(maxHit, dv); if (lichter) lichter.Treffer(lp, dv);
             lattice.Hit(lp, ln, (dv - 1f) * 0.028f * (Level == 3 ? 1.25f : 1f), wide ? 6f : 0.45f);
             if (!remote)
@@ -228,10 +233,7 @@ namespace GT
             for (int i = Mathf.Min(3, n) - 1; i >= 0; i--) if (s.hits[i].dv > 1f && s.hits[i].n.sqrMagnitude > 0.5f) Impact(s.hits[i].p, s.hits[i].n.normalized, s.hits[i].dv, s.hits[i].wide);
             if (s.lost != 0)
             {
-                Prepare();
-                foreach (var l in loose) if (!l.off && l.breakAt < 0 && l.bit < 26 && (s.lost >> l.bit & 1) == 1) l.breakAt = Time.time + 0.05f;
-                for (int i = 0; i < 4; i++) if ((s.lost >> 26 + i & 1) == 1) RadAbreissen(i);
-                if ((s.lost >> 30 & 1) == 1) Totalschaden("");
+                Verlieren(s.lost);
             }
         }
 

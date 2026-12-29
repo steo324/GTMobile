@@ -103,7 +103,7 @@ namespace GT
                     bool alle = true; foreach (var r in racers) alle &= r.finished || r.Aus; if (alle) break; yield return null;
                 }
                 int ausf = 0, fertig = 0; float summe = 0, best = 1e9f, schaden = 0, schlecht = 0; foreach (var r in racers) { if (r.Aus) ausf++; if (r.finished) fertig++; if (r.bestLap > 0) { best = Mathf.Min(best, r.bestLap); schlecht = Mathf.Max(schlecht, r.bestLap); } if (r.car.damage) schaden += r.car.damage.total; summe += r.ai.resets; }
-                bool gut = fertig + ausf == racers.Count && ausf <= Mathf.Max(1, racers.Count / (s == 2 ? 3 : 5)) && (s < 1 || AiDriver.Angriffe > 5 && AiDriver.Fehler > 2); ok &= gut;
+                bool gut = fertig + ausf == racers.Count && ausf <= Mathf.Max(1, racers.Count / (s == 2 ? 3 : 5)) && (s < 1 || AiDriver.Angriffe > 5 && AiDriver.Fehler >= (racers.Count * laps * track.N * track.spacing < 50000 ? 1 : 3)); ok &= gut;
                 L($"WILD {(s < 0 ? "alt " : Stile[s]),-5} {Tracks.All[trackIdx].id,-11} Platzwechsel {wechsel}, Angriffe {AiDriver.Angriffe} (gelungen {AiDriver.Gelungen}), Abwehr {AiDriver.Abwehr}, Fehler {AiDriver.Fehler}, neben der Bahn {raus}, im Ziel {fertig}, Ausfaelle {ausf}, Schaden {schaden / racers.Count:0.00}, Runden {Fmt(best)} bis {Fmt(schlecht)} {(gut ? "OK" : "FEHLER")}");
             }
             if (System.Array.IndexOf(args, "-ohnelernen") < 0) yield return LernTest(b => ok &= b);

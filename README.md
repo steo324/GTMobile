@@ -1,6 +1,6 @@
 # GT Rennen Mobile
 
-Rundstreckenrennen fürs Android-Handy gegen KI-Gegner und Freunde im selben WLAN: 44 Autos in 10 Klassen, 10 Sponsoren-Lackierungen, 7 Strecken, Felder mit bis zu 60 Gegnern, Mehrklassenrennen, freie Fahrt in offener Welt, Stadt mit Highway, Rennen bei Tag, Abendsonne und Nacht.
+Rundstreckenrennen fürs Android-Handy gegen KI-Gegner und Freunde im selben WLAN: 44 Autos in 10 Klassen, 10 Sponsoren-Lackierungen, 7 Strecken, Felder mit bis zu 60 Gegnern, Mehrklassenrennen, freie Fahrt in offener Welt, Stadt mit Highway, eigene Highway-Karte mit dichtem Verkehr und Punkten für knappes Vorbeifahren, Replay für jedes Rennen, Rennen bei Tag, Abendsonne und Nacht.
 Schadensmodell mit Totalschaden: Hauben, Türen, Kotflügel und Räder reißen ab, Scheiben splittern, darunter kommen Motor und Rohbau zum Vorschein. Wer versetzt trifft, wird herumgeschleudert, abgerissene Teile fliegen mit dem Schwung weiter. Fangzäune auf den Ovalen.
 Steuerung: Handy neigen oder Lenktasten (im Menü umschaltbar), Gas/Bremse als Touch-Felder. Drift-Taste, Größe und Sichtbarkeit der Tasten einstellbar.
 Unity 6000.0.85f2. Bauen: `sh Tools/build_android.sh` → `Builds/Android/GTMobile.apk`.

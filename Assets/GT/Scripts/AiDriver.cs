@@ -34,6 +34,9 @@ namespace GT
         public float haerte;                // 0 vorsichtig .. 1 dicht auffahren
         public bool verkehr;                // Alltagsverkehr der freien Fahrt
         public bool gegenverkehr;           // freie Fahrt: andere koennen entgegenkommen
+        [System.NonSerialized] public float spurZiel;      // Verkehr auf dem Highway: seitlicher Versatz beim Spurwechsel
+        /// <summary>Auf eine andere Spur derselben Strasse umhaengen; das Auto bleibt, wo es ist.</summary>
+        public void Spurwechsel(Track t, float[] tempoprofil) { track = t; profile = tempoprofil; lane = spurZiel = 0; }
         float lane;                         // aktueller seitlicher Versatz zur Linie
         float stuckTimer, upsideTimer, offTimer;
         float wobblePhase;
@@ -131,7 +134,7 @@ namespace GT
                 else if (geist && frei && speed > 12f || geist && spielerNah && frei) Geist(false);
             }
             if (reise && entgegen) wantLane = 0;                     // nicht in den Gegenverkehr ueberholen
-            if (verkehr) { wantLane = 0; grenzL = -99f; grenzR = 99f; if (speedCap < 5f) festTimer = 0; }      // Alltagsverkehr bleibt auf seiner Spur und wartet hinter Hindernissen
+            if (verkehr) { wantLane = spurZiel; grenzL = -99f; grenzR = 99f; if (speedCap < 5f) festTimer = 0; }      // Alltagsverkehr bleibt auf seiner Spur und wartet hinter Hindernissen
             if (grenzL > grenzR) { eng = true; grenzL = grenzR = (grenzL + grenzR) * 0.5f; }      // dazwischen eingeklemmt: Mitte halten und zurueckfallen
             if (grenzL > -90f || grenzR < 90f) wantLane = Mathf.Clamp(wantLane, grenzL - track.lineOffset[idx], grenzR - track.lineOffset[idx]);
             float laneMin = Mathf.Max(-hw, track.minLat) - track.lineOffset[idx], laneMax = hw - track.lineOffset[idx];

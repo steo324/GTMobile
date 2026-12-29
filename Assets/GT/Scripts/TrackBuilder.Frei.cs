@@ -38,6 +38,7 @@ namespace GT
         static void BuildFrei(Track t)
         {
             if (t.def.stadt) { BuildStadt(t); return; }
+            if (t.def.autobahn) { BuildAutobahn(t); return; }
             // Mittellinie: Gegenverkehr
             var weiss = Mats.BauFarbe(new Color(0.88f, 0.88f, 0.85f), 0.3f); var strich = new MeshBatch();
             for (int i = 0; i + 1 < t.N; i += 5) strich.Box(P(t, i, 0, 0.004f), new Vector3(0.14f, 0.012f, 3.4f), Quaternion.LookRotation(t.Forward(i), t.Up(i)), weiss, Vector2.one);
@@ -80,7 +81,7 @@ namespace GT
                 Vector3 f = O(x, z) - Vector3.up * 0.5f, k = f + Vector3.up * 13; bau.Box(f + Vector3.up * 6.5f, new Vector3(0.28f, 13, 0.28f), Quaternion.identity, stahl, Vector2.one); bau.Box(k, new Vector3(1.6f, 0.4f, 1.6f), Quaternion.identity, stahl, Vector2.one);
                 masten.Add(new Lichtanlage.Mast { kopf = k - Vector3.up * 0.3f, ziel = Vector3.Lerp(O(x, z), O(60, -125), 0.15f) });
             }
-            bau.Flush(t.root.transform, "Flutlicht", true); Lichtanlage.Masten = masten;
+            bau.Flush(t.root.transform, "Flutlicht", true); Lichtanlage.Masten = masten; LandDetails(t);
         }
     }
 }

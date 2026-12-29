@@ -96,8 +96,10 @@ namespace GT
 
         static float Vol => PlayerPrefs.GetFloat("audio.vol", 0.6f);
 
+        public static bool Still;      // Replay: Schaden ohne Funken und Knall wieder aufbauen
         public static void Hit(CarDamage car, Vector3 p, Vector3 inward, float dv, Color paint)
         {
+            if (Still) return;
             var x = I;
             if (Time.time - x.lastShot > 0.09f || Time.time < x.lastShot)
             {

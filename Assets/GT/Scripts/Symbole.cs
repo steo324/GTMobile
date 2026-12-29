@@ -51,6 +51,8 @@ namespace GT
                 case "rechts": Linie(-0.28f, 0.6f, 0.32f, 0, 0.12f); Linie(0.32f, 0, -0.28f, -0.6f, 0.12f); break;
                 case "plus": Linie(-0.5f, 0, 0.5f, 0); Linie(0, -0.5f, 0, 0.5f); break;
                 case "minus": Linie(-0.5f, 0, 0.5f, 0); break;
+                case "zu": Linie(-0.5f, 0.5f, 0.5f, -0.5f, 0.11f); Linie(-0.5f, -0.5f, 0.5f, 0.5f, 0.11f); break;
+                case "film": Ring(0, 0, 0.72f, 0.08f); Dreieck(new Vector2(-0.22f, 0.36f), new Vector2(-0.22f, -0.36f), new Vector2(0.4f, 0)); break;
                 case "pause": Kasten(-0.28f, 0, 0.15f, 0.58f, 0.07f); Kasten(0.28f, 0, 0.15f, 0.58f, 0.07f); break;
                 case "start": Dreieck(new Vector2(-0.45f, 0.65f), new Vector2(-0.45f, -0.65f), new Vector2(0.65f, 0)); break;
                 case "kamera": Kasten(0, -0.08f, 0.78f, 0.5f, 0.14f); Kasten(0, 0.44f, 0.28f, 0.16f, 0.08f); Ring(0, -0.08f, 0.29f, 0.055f, true); break;
