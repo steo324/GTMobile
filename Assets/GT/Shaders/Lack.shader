@@ -38,12 +38,16 @@ Shader "GT/Lack"
         inline half4 LightingLack(SurfaceOutputLack s, float3 viewDir, UnityGI gi)
         {
             half omr; half3 spec, diff = DiffuseAndSpecularFromMetallic(s.Albedo, s.Metallic, spec, omr); float3 N = normalize(s.Normal);
-            half nv = saturate(dot(N, viewDir)), f = s.Klar * (0.065 + 0.935 * pow(1 - nv, 5));
+            half nv = saturate(dot(N, viewDir)), f0 = _GTNacht > 0.5 ? 0.10 : 0.24, f = s.Klar * (f0 + (1 - f0) * pow(1 - nv, 4));      // nachts weniger, sonst frisst der schwarze Himmel die Lackfarbe
             half4 c = UNITY_BRDF_PBS(diff, spec, omr, s.Smoothness, N, viewDir, gi.light, gi.indirect); c.rgb *= 1 - f;
             float nh = saturate(dot(N, normalize(gi.light.dir + viewDir))); half nl = saturate(dot(N, gi.light.dir) * 5);
             c.rgb += gi.light.color * (nl * s.Klar * (0.3 + f) * (5.5 * pow(nh, 1500) + 0.22 * pow(nh, 80)));
             #ifdef UNITY_PASS_FORWARDBASE
-            UNITY_BRANCH if (s.Klar > 0.02) c.rgb += GTSpiegel(s.Ort, reflect(-viewDir, N), 0.03) * (f * 1.2);
+            UNITY_BRANCH if (s.Klar > 0.02)             {
+                // Spiegelbild mit mehr Kontrast: helle Wolken und dunkler Waldrand zeichnen sich ab, ohne die Lackfarbe auszubleichen; flach gesehen farblos, von vorn leicht in Lackfarbe
+                float3 sp = GTSpiegel(s.Ort, reflect(-viewDir, N), 0.0); float l = dot(sp, float3(0.3, 0.59, 0.11)); sp *= lerp(0.55, 1.30, saturate(l * 1.3));
+                float m = max(max(s.Albedo.r, s.Albedo.g), max(s.Albedo.b, 0.05)); c.rgb += sp * lerp(lerp(float3(1, 1, 1), s.Albedo / m, 0.45), 1, saturate(f * 1.6 - 0.4)) * f * 1.15;
+            }
             #endif
             c.a = 1; return c;
         }

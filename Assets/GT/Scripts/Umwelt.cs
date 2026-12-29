@@ -44,7 +44,7 @@ namespace GT
             cb = new CommandBuffer { name = "Wolken" };
             var g = new GameObject("Spiegelung"); g.transform.SetParent(transform, false); spiegel = g.AddComponent<ReflectionProbe>();
             spiegel.mode = ReflectionProbeMode.Realtime; spiegel.refreshMode = ReflectionProbeRefreshMode.ViaScripting; spiegel.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
-            spiegel.resolution = 128; spiegel.size = Vector3.one * 20000; spiegel.cullingMask = 0;      // nur Himmel; Wald, Haeuser und Boden rechnet GTSpiegel.cginc am Ort des Autos dazu
+            spiegel.resolution = Grafik.Stufe >= 2 ? 256 : 128; spiegel.size = Vector3.one * 20000; spiegel.cullingMask = 0;      // nur Himmel; Wald, Haeuser und Boden rechnet GTSpiegel.cginc am Ort des Autos dazu
              spiegel.shadowDistance = 0; spiegel.nearClipPlane = 1; spiegel.farClipPlane = 900; spiegel.hdr = true; spiegel.importance = 10;
             strahlen = gameObject.AddComponent<Strahlen>(); strahlen.Init(this);
             Anwenden();
