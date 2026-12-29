@@ -41,7 +41,7 @@ namespace GT
             var prefab = Resources.Load<GameObject>("Cars/" + id);
             if (!prefab) return null;
             var g = Object.Instantiate(prefab, parent, false);
-            Paint(g.GetComponent<CarModel>(), id, livery);
+            Paint(g.GetComponent<CarModel>(), id, livery); Klarlack.An(g.GetComponent<CarModel>());
             foreach (var tr in g.GetComponentsInChildren<Transform>()) tr.gameObject.layer = 2;
             return g;
         }
@@ -75,7 +75,7 @@ namespace GT
             var inst = Object.Instantiate(prefab, root.transform, false);
             inst.name = "Optik";
             var model = inst.GetComponent<CarModel>();
-            Paint(model, id, livery);
+            Paint(model, id, livery); Klarlack.An(model);
             var car = root.AddComponent<RaceCar>();
             car.ApplyModel(model);
             car.ApplySpec(CarSpecs.Get(id), model);
@@ -101,6 +101,7 @@ namespace GT
                 car.wheels[i].visual = model.wheels[i];
                 car.wheels[i].knuckle = model.knuckles[i];
             }
+            Bremsen.An(car, model);
             if (model.steeringWheel) model.steeringWheel.gameObject.AddComponent<SteeringWheelVisual>().axis = model.steerAxis;
             return car;
         }

@@ -21,7 +21,10 @@ Shader "GT/Bau"
         void surf(Input IN, inout SurfaceOutputGT o)
         {
             half4 a = tex2D(_MainTex, IN.uv_MainTex) * _Color;
-            o.Albedo = a.rgb; o.Metallic = _Metallic; o.Smoothness = _Glossiness; o.Occlusion = 1;
+            // Verwitterung: Wolken im Farbton, Regenfahnen an senkrechten Flaechen, davon auch die Rauheit
+            float3 wp = IN.worldPos; half fleck = tex2D(_GTWetter, wp.xz / 7 + wp.y / 11).r, fahne = tex2D(_GTWetter, float2((wp.x + wp.z) / 2.3, wp.y / 40)).r;
+            half alt = 0.84 + 0.18 * fleck + 0.14 * (fahne - 0.5) * (1 - _Metallic);
+            o.Albedo = a.rgb * alt; o.Metallic = _Metallic; o.Smoothness = saturate(_Glossiness * (0.7 + 0.6 * fleck)); o.Occlusion = 1;
             o.Normal = normalize(half3((tex2D(_N, IN.uv_MainTex).xy * 2 - 1) * _Relief, 1));
             o.Ort = IN.worldPos; o.Hoch = max(0, IN.worldPos.y - tex2Dlod(_GTKarte, float4(saturate(GTuv(IN.worldPos)), 0, 0)).r); o.Durch = 0; o.Alpha = 1;
         }

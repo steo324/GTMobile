@@ -831,6 +831,7 @@ for _n,_k in {**GT3}.items(): CARS[_n]=lambda k=_k:gt(**k)
 for _n,_k in {**GT4}.items(): CARS[_n]=lambda k=_k:gt(gt4=True,**k)
 
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"innen.py"),encoding="utf-8").read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"innen_detail.py"),encoding="utf-8").read())
 for _n in INNEN: CARS[_n+"_Innen"]=lambda k=_n:innenraum(k)
 
 def shot(path):
@@ -847,5 +848,5 @@ for n,fn in CARS.items():
     ob=fn(); ms=[o for o in bpy.data.objects if o.type=='MESH']; bpy.context.view_layer.update()
     pts=[o.matrix_world@v.co for o in ms for v in o.data.vertices]; d=[max(p[i] for p in pts)-min(p[i] for p in pts) for i in range(3)]
     print('CAR',n,'LxBxH %.2f %.2f %.2f'%(d[1],d[0],d[2]),'Dreiecke',sum(tris(o) for o in ms),'Teile',len(ms))
-    bpy.ops.export_scene.gltf(filepath=f"{OUT}/{n}.glb",export_format='GLB',export_yup=True,export_animations=False,export_apply=False,export_image_format='NONE' if n.endswith('_KI') or any(o.get('tex')==False for o in ms) else 'AUTO')
+    bpy.ops.export_scene.gltf(filepath=f"{OUT}/{n}.glb",export_format='GLB',export_yup=True,export_animations=False,export_apply=False,export_vertex_color="ACTIVE" if n.endswith("_Innen") else "MATERIAL",export_active_vertex_color_when_no_material=False,export_image_format='NONE' if n.endswith('_KI') or any(o.get('tex')==False for o in ms) else 'AUTO')
     if os.environ.get('SHOT'): shot(os.environ['SHOT']+'/'+n)

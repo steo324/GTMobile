@@ -36,8 +36,11 @@ namespace GT
 
         public static readonly List<Lichter> Alle = new List<Lichter>();
         public RaceCar car; public Vector3 vorn, hinten; public Vector2 massV, massH; public bool kaputtL, kaputtR; public float brems, abstand;
-        Light strahl; readonly List<Material> glas = new List<Material>(); float glasAn = -1, glasBr = -1;
-        public int GlasDreiecke;
+        Light strahl; readonly List<Material> glas = new List<Material>(), klar = new List<Material>(); int klarStand = -1; float glasAn = -1, glasBr = -1;
+        public int GlasDreiecke, KlarDreiecke; public bool renner;
+        static readonly HashSet<string> Led = new HashSet<string> { "Orca", "Lynx", "Kometa", "Halcyon", "Raijin", "Nordwind" };
+        /// <summary>Rennwagen fahren auch am Tag mit Licht.</summary>
+        static readonly HashSet<string> Renner = new HashSet<string>(Led) { "P963", "Porsche992", "Isar", "Cinghiale", "Neckar", "Kea", "Titan", "Zenit", "Kaiju", "Falke", "Prototyp" };
         class Schale { public string pfad; public Mesh netz; public Texture tex; public Vector2 st, so; public bool voll; }
         static readonly Dictionary<string, List<Schale>> schalen = new Dictionary<string, List<Schale>>();
 
@@ -45,10 +48,10 @@ namespace GT
         /// Schneidet einmal je Modell die Glasflaechen der Rueckleuchten aus dem Autonetz und legt sie als leuchtende Schicht darueber.
         /// Haengt im Modell, verbiegt sich also bei Unfaellen mit und faellt mit dem Teil ab.
         /// </summary>
-        void Glas(CarModel model, string id)
+        void Glas(CarModel model, string id, bool front)
         {
-            var vor = Resources.Load<Material>("ShaderRefs/Ruecklicht"); if (!model || !vor) return;
-            string key = model.gameObject.name + "/" + id + "/" + model.GetComponentsInChildren<MeshFilter>().Length;
+            var vor = Resources.Load<Material>(front ? "ShaderRefs/Scheinwerfer" : "ShaderRefs/Ruecklicht"); if (!model || !vor) return;
+            string key = (front ? "v/" : "h/") + model.gameObject.name + "/" + id + "/" + model.GetComponentsInChildren<MeshFilter>().Length;
             if (!schalen.TryGetValue(key, out var liste))
             {
                 schalen[key] = liste = new List<Schale>();
@@ -58,21 +61,23 @@ namespace GT
                     var mats = re.sharedMaterials; Vector3[] vs = null, ns = null; Vector2[] us = null; var zu = transform.worldToLocalMatrix * mf.transform.localToWorldMatrix;
                     for (int u = 0; u < ms.subMeshCount && u < mats.Length; u++)
                     {
-                        string n = mats[u] ? mats[u].name : ""; bool ganz = n.StartsWith("Ruecklicht") || n.Contains("_Rear") && n.Contains("Emissive");
+                        string n = mats[u] ? mats[u].name : ""; bool ganz = front ? n.StartsWith("Licht") : n.StartsWith("Ruecklicht") || n.Contains("_Rear") && n.Contains("Emissive");
+                        if (front && (n.Contains("Headlight") || n.Contains("HEADLIGHT") || n.Contains("Light_Front"))) ganz = true;
                         if (!ganz && !n.Contains("Lights_and_Glass")) continue;
                         vs ??= ms.vertices; ns ??= ms.normals; us ??= ms.uv;
-                        var tr = ms.GetTriangles(u); var neu = new Dictionary<int, int>(); var v = new List<Vector3>(); var no = new List<Vector3>(); var uv = new List<Vector2>(); var ort = new List<Vector2>(); var t = new List<int>();
+                        var tr = ms.GetTriangles(u); var neu = new Dictionary<int, int>(); var v = new List<Vector3>(); var no = new List<Vector3>(); var uv = new List<Vector2>(); var ort = new List<Vector3>(); var t = new List<int>();
                         for (int k = 0; k < tr.Length; k += 3)
                         {
                             var m = zu.MultiplyPoint3x4((vs[tr[k]] + vs[tr[k + 1]] + vs[tr[k + 2]]) / 3);
-                            if (m.z > hinten.z + 0.30f || !ganz && (Mathf.Abs(Mathf.Abs(m.x) - hinten.x) > massH.x + 0.05f || Mathf.Abs(m.y - hinten.y) > massH.y + (id == "Kompakt" || id == "Mieze" ? 0.01f : 0.08f))) continue;
+                            if (front) { if (m.z < vorn.z - 0.45f || Mathf.Abs(Mathf.Abs(m.x) - vorn.x) > massV.x + (ganz ? 0.12f : 0.035f) || Mathf.Abs(m.y - vorn.y) > massV.y + (ganz ? 0.10f : 0.025f)) continue; }
+                            else if (m.z > hinten.z + 0.30f || !ganz && (Mathf.Abs(Mathf.Abs(m.x) - hinten.x) > massH.x + 0.05f || Mathf.Abs(m.y - hinten.y) > massH.y + (id == "Kompakt" || id == "Mieze" ? 0.01f : 0.08f))) continue;
                             for (int e = 0; e < 3; e++)
                             {
                                 int a = tr[k + e];
                                 if (!neu.TryGetValue(a, out int b))
                                 {
                                     neu[a] = b = v.Count; v.Add(vs[a]); no.Add(a < ns.Length ? ns[a] : Vector3.back); uv.Add(a < us.Length ? us[a] : Vector2.zero);
-                                    var w = zu.MultiplyPoint3x4(vs[a]); ort.Add(new Vector2(w.x - (w.x < 0 ? -hinten.x : hinten.x), w.y - hinten.y));
+                                    var w = zu.MultiplyPoint3x4(vs[a]); float se = m.x < 0 ? -1 : 1; if (front) ort.Add(new Vector3(w.x * se - vorn.x, w.y - vorn.y, se)); else ort.Add(new Vector2(w.x - (w.x < 0 ? -hinten.x : hinten.x), w.y - hinten.y));
                                 }
                                 t.Add(b);
                             }
@@ -88,7 +93,13 @@ namespace GT
             foreach (var s in liste)
             {
                 var eltern = s.pfad == "" ? model.transform : model.transform.Find(s.pfad); if (!eltern) continue;
-                var g = new GameObject("Ruecklichtglas"); g.transform.SetParent(eltern, false); g.AddComponent<MeshFilter>().sharedMesh = s.netz; GlasDreiecke += (int)s.netz.GetIndexCount(0) / 3;
+                var g = new GameObject(front ? "Scheinwerferglas" : "Ruecklichtglas"); g.transform.SetParent(eltern, false); g.AddComponent<MeshFilter>().sharedMesh = s.netz; int dn = (int)s.netz.GetIndexCount(0) / 3;
+                if (front)
+                {
+                    KlarDreiecke += dn; var mk = new Material(vor); mk.SetVector("_Halb", new Vector4(massV.x, massV.y, 0, 0)); bool alt = massV.x < massV.y * 1.35f || id == "Klassik" || id == "Knirps" || id == "Muscle" || id == "MuscleGT4"; mk.SetFloat("_Stil", Led.Contains(id) || id == "Porsche992" ? 2 : alt ? 1 : 0); klar.Add(mk);
+                    var rk = g.AddComponent<MeshRenderer>(); rk.sharedMaterial = mk; rk.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; rk.receiveShadows = false; rk.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; continue;
+                }
+                GlasDreiecke += dn;
                 var m = new Material(vor); if (s.tex) { m.mainTexture = s.tex; m.mainTextureScale = s.st; m.mainTextureOffset = s.so; }
                 m.SetFloat("_Voll", s.voll ? 1 : 0); m.SetVector("_Halb", new Vector4(massH.x, massH.y, 0, 0)); glas.Add(m);
                 var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = m; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
@@ -97,16 +108,18 @@ namespace GT
         static string Pfad(Transform t, Transform wurzel) { string p = ""; for (; t && t != wurzel; t = t.parent) p = p == "" ? t.name : t.name + "/" + p; return p; }
         public void GlasStellen(bool nacht)
         {
+            bool tagLicht = !nacht && renner; nacht |= Umwelt.Abend; int st = (nacht ? 1 : 0) + (tagLicht ? 8 : 0) + (kaputtL ? 2 : 0) + (kaputtR ? 4 : 0);
+            if (st != klarStand) { klarStand = st; foreach (var m in klar) { m.SetFloat("_An", nacht ? 1 : tagLicht ? 0.75f : 0); m.SetFloat("_Tag", 0.55f); m.SetVector("_Kaputt", new Vector4(kaputtL ? 1 : 0, kaputtR ? 1 : 0, 0, 0)); } }
             float an = nacht ? 0.36f : 0, br = brems * (nacht ? 1.3f : 1.5f); if (an == glasAn && br == glasBr) return;
             glasAn = an; glasBr = br; foreach (var m in glas) { m.SetFloat("_An", an); m.SetFloat("_Bremse", br); }
         }
-        void OnDestroy() { foreach (var m in glas) if (m) Destroy(m); }
+        void OnDestroy() { foreach (var m in glas) if (m) Destroy(m); foreach (var m in klar) if (m) Destroy(m); }
 
         public static Lichter An(RaceCar c, string id)
         {
             var l = c.gameObject.AddComponent<Lichter>(); l.car = c;
             if (!Orte.TryGetValue(id, out var o)) o = Orte["Kompakt"];
-            l.vorn = new Vector3(o[0], o[1] + Boden, o[2]); l.massV = new Vector2(o[3], o[4]); l.hinten = new Vector3(o[5], o[6] + Boden, o[7]); l.massH = new Vector2(o[8], o[9]); l.Glas(c.GetComponentInChildren<CarModel>(), id);
+            l.vorn = new Vector3(o[0], o[1] + Boden, o[2]); l.massV = new Vector2(o[3], o[4]); l.hinten = new Vector3(o[5], o[6] + Boden, o[7]); l.massH = new Vector2(o[8], o[9]); l.renner = Renner.Contains(id); l.Glas(c.GetComponentInChildren<CarModel>(), id, false); l.Glas(c.GetComponentInChildren<CarModel>(), id, true);
             return l;
         }
         public static bool Bekannt(string id) => Orte.ContainsKey(id);
@@ -116,7 +129,7 @@ namespace GT
         public void Treffer(Vector3 lp, float dv)
         {
             if (dv < 7f || lp.z < vorn.z - 0.9f) return;
-            float reich = 0.35f + dv * 0.02f;
+            float reich = Mathf.Min(0.35f + dv * 0.02f, vorn.x * 1.6f);      // eng stehende Lampen: ein Treffer aussen loescht nur eine Seite
             if (Mathf.Abs(lp.x + vorn.x) < reich) kaputtL = true;
             if (Mathf.Abs(lp.x - vorn.x) < reich) kaputtR = true;
         }
@@ -189,8 +202,10 @@ namespace GT
                 else l.AufAutos(false);
                 for (int s = -1; s <= 1; s += 2)
                 {
-                    if (nacht && !(s < 0 ? l.kaputtL : l.kaputtR)) Punkt(t.TransformPoint(s * l.vorn.x, l.vorn.y, l.vorn.z), vor, l.massV, new Color(1f, 0.95f, 0.85f), 1.9f, 1.5f, d);
-                    float rot = nacht ? 0.55f + 1.1f * l.brems : 0.95f * l.brems;
+                    // Abend und Rennwagen am Tag: Lampen an, aber kein Lichtkegel
+                    float hell = nacht ? 1.9f : Umwelt.Abend ? 1.2f : l.renner ? 0.55f : 0;
+                    if (hell > 0 && !(s < 0 ? l.kaputtL : l.kaputtR)) Punkt(t.TransformPoint(s * l.vorn.x, l.vorn.y, l.vorn.z), vor, l.massV, new Color(1f, 0.95f, 0.85f), hell, nacht ? 1.5f : 0.8f, d, l.KlarDreiecke > 0 && !l.car.fern ? Mathf.InverseLerp(30, 110, d) : 1);
+                    float rot = nacht || Umwelt.Abend ? 0.55f + 1.1f * l.brems : 0.95f * l.brems;
                     // nah leuchtet nur das Glas selbst; erst in der Ferne, wo es kaum noch Bildpunkte hat, hilft ein kleiner Lichtpunkt
                     rot *= l.GlasDreiecke > 0 && !l.car.fern ? Mathf.InverseLerp(30, 110, d) : 1;
                     if (rot > 0.02f) Punkt(t.TransformPoint(s * l.hinten.x, l.hinten.y, l.hinten.z), -vor, l.massH * 0.6f, new Color(1f, 0.035f, 0.02f), rot, 0.3f, d);
@@ -220,13 +235,14 @@ namespace GT
             p[lampen] = new Vector4(ort.x, ort.y, ort.z, staerke); f[lampen] = new Vector4(vor.x, vor.y, vor.z, breite); r[lampen++] = new Vector4(rechts.x, rechts.y, rechts.z, rot);
         }
         /// <summary>Leuchtflaeche in Lampengroesse und runder Schein darum, nur von vorn sichtbar.</summary>
-        void Punkt(Vector3 ort, Vector3 vor, Vector2 halb, Color farbe, float hell, float schein, float d)
+        void Punkt(Vector3 ort, Vector3 vor, Vector2 halb, Color farbe, float hell, float schein, float d, float kern = 1)
         {
             float w = Vector3.Dot((kam - ort).normalized, vor); if (w < 0.05f) return;
             float auf = Mathf.Clamp01(w * 4), blend = w * w * w;
-            var a = farbe * (hell * auf); a.a = 1; Quad(ort, halb.x * Mathf.Lerp(0.5f, 1, w) * 1.5f, halb.y * 1.6f, 0, a);
+            // kern 0: das Glas des Modells leuchtet selbst, dann nur ein schwacher Schein
+            var a = farbe * (hell * auf * kern); a.a = 1; if (kern > 0.01f) Quad(ort, halb.x * Mathf.Lerp(0.5f, 1, w) * 1.5f, halb.y * 1.6f, 0, a);
             // weit weg nicht kleiner als etwa zwei Bildpunkte, ganz nah nicht bildfuellend
-            float g = Mathf.Max(Mathf.Min(schein, 0.25f + d * 0.06f) * (0.45f + 0.55f * blend), d * 0.006f); a = farbe * (hell * auf * (0.18f + 0.55f * blend)); a.a = 1; Quad(ort, g, g, 1, a);
+            float g = Mathf.Max(Mathf.Min(schein, 0.25f + d * 0.06f) * (0.45f + 0.55f * blend), d * 0.006f); a = farbe * (hell * auf * (0.18f + 0.55f * blend) * (0.4f + 0.6f * kern)); a.a = 1; Quad(ort, g, g, 1, a);
         }
         void Quad(Vector3 ort, float b, float h, float art, Color c)
         {

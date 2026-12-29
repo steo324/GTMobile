@@ -31,6 +31,7 @@ Material:
     m_Floats:
     - _Flausch: 0
     - _Kachel: 6
+    - _Leucht: 0
     - _Metallic: 1
     - _Rauh: 0
     - _Tiefe: 0.5

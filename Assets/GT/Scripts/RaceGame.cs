@@ -94,6 +94,7 @@ namespace GT
             Grafik.Init(mobile, Arg(System.Environment.GetCommandLineArgs(), "-grafik"));
 
             trackIdx = Mathf.Clamp(PlayerPrefs.GetInt("gt.track", 0), 0, Tracks.All.Length - 1);
+            abend = PlayerPrefs.GetInt("gt.nacht", 0) == 2 || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-abend") >= 0;
             nacht = PlayerPrefs.GetInt("gt.nacht", 0) == 1 || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-nacht") >= 0;
             mode = PlayerPrefs.GetInt("gt.mode", 0);
             opponents = PlayerPrefs.GetInt("gt.opp", 5);
@@ -130,10 +131,10 @@ namespace GT
         string BestKey => BestKeyFor(Strecke.id);
 
         // ======================= Aufbau =======================
-        bool nacht; Gefuehl gefuehl; Nachbild nachbild;
+        bool nacht, abend; Gefuehl gefuehl; Nachbild nachbild;
         void BuildSession()
         {
-            umwelt.Zeit(nacht);
+            umwelt.Zeit(nacht, abend);
             foreach (var r in racers) if (r.car) Destroy(r.car.gameObject);
             racers.Clear(); order.Clear(); Teilchen.Leer();
             AiDriver.AllCars.Clear();
@@ -698,7 +699,7 @@ namespace GT
 
         void Starten()
         {
-                PlayerPrefs.SetInt("gt.track", trackIdx); PlayerPrefs.SetInt("gt.mode", mode); PlayerPrefs.SetInt("gt.nacht", nacht ? 1 : 0); PlayerPrefs.SetInt("gt.opp", opponents);
+                PlayerPrefs.SetInt("gt.track", trackIdx); PlayerPrefs.SetInt("gt.mode", mode); PlayerPrefs.SetInt("gt.nacht", nacht ? 1 : abend ? 2 : 0); PlayerPrefs.SetInt("gt.opp", opponents);
                 SichereFeld(); PlayerPrefs.SetInt("gt.verkehr", verkehrZahl); PlayerPrefs.SetInt("gt.laps", laps); PlayerPrefs.SetInt("gt.grid", gridChoice); PlayerPrefs.SetFloat("gt.ai", aiPace);
                 SaveCar();
                 mapMin = mapMax = Vector2.zero;
@@ -737,8 +738,9 @@ namespace GT
         {
             Kopf("TAGESZEIT");
             GUILayout.BeginHorizontal();
-            if (GUILayout.Toggle(!n, "Tag", btn)) n = false;
-            if (GUILayout.Toggle(n, "Nacht (mit Scheinwerfern)", btn)) n = true;
+            if (GUILayout.Toggle(!n && !abend, "Tag", btn) && (n || abend)) n = abend = false;
+            if (GUILayout.Toggle(!n && abend, "Abendsonne", btn) && (n || !abend)) { n = false; abend = true; }
+            if (GUILayout.Toggle(n, "Nacht", btn) && !n) { n = true; abend = false; }
             GUILayout.EndHorizontal();
             return n;
         }

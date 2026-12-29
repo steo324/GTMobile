@@ -34,7 +34,9 @@ Shader "GT/Boden"
             half n1 = tex2D(_GTWetter, q / 95).r, n2 = tex2D(_GTWetter, q.yx / 410 + 0.3).r;
             if (_Kies > 0.5)
             {
-                a = tex2D(_KiesA, q / 2.6); n = tex2D(_KiesN, q / 2.6);
+                // Steine mit Tiefe: Verschiebung mit dem Blick, nur nah
+                float3 wv = normalize(_WorldSpaceCameraPos - p); float2 k = q + wv.xz / (abs(wv.y) + 0.35) * 0.05 * saturate(1.3 - dist / 20) * (tex2D(_KiesN, q / 2.6).a - 0.6);
+                a = tex2D(_KiesA, k / 2.6); n = tex2D(_KiesN, k / 2.6);
                 a.rgb *= 0.8 + 0.4 * n1;
                 // geharkte Rillen
                 n.x += 0.10 * sin(dot(q, float2(0.8, 0.6)) * 9) * nah;

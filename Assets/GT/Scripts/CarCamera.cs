@@ -19,6 +19,7 @@ namespace GT
         const float ReturnDelay = 1.2f, HeadGap = 0.07f;
         float idle;
         Camera cam;
+        public static CarCamera Haupt;
         CarModel model; RaceCar modelOf;
         Vector3 smoothDir;
         public Vector3 g; public float wackeln, aktion = 1f;     // Fliehkraft und Erschuetterung aus Gefuehl.cs; aktion 0 = ruhige Kamera, 1 = aggressiv
@@ -26,7 +27,7 @@ namespace GT
         Vector3 pos;
 
         void Awake()
-        {
+        { Haupt = this;
             cam = GetComponent<Camera>();
             mode = (Mode)PlayerPrefs.GetInt("cam.mode", 0);
             fov = PlayerPrefs.GetFloat("cam.fov", fov);

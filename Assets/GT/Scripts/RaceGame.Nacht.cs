@@ -14,8 +14,19 @@ namespace GT
             foreach (bool na in System.Array.IndexOf(args, "-nurnacht") >= 0 ? new[] { true } : new[] { false })
             foreach (var s in CarSpecs.All)
             {
+                if (Arg(args, "-cars") != null && System.Array.IndexOf(Arg(args, "-cars").Split(','), s.id) < 0) continue;
                 nacht = na; carId = s.id; livery = 0; BuildSession(); for (int f = 0; f < 6; f++) yield return null;
-                var a = me.car.transform; var li = me.car.damage.lichter; L($"    {s.id}: Glas {li.GlasDreiecke} Dreiecke{(li.GlasDreiecke == 0 ? " FEHLER" : "")}");
+                var a = me.car.transform; var li = me.car.damage.lichter;
+                if (System.Array.IndexOf(args, "-vorn") >= 0)
+                {
+                    // Scheinwerfer (Glas aus dem Netz, Bild von schraeg vorn) und gluehende Bremsscheibe
+                    L($"    {s.id}: Klarglas {li.KlarDreiecke} Dreiecke{(li.KlarDreiecke == 0 ? " FEHLT" : "")}"); var br0 = me.car.GetComponent<Bremsen>(); me.car.inputLocked = true;
+                    if (li.KlarDreiecke == 0) foreach (var mr in me.car.GetComponentsInChildren<MeshRenderer>()) foreach (var mm in mr.sharedMaterials) if (mm) L($"      {mr.name}: {mm.name} {mm.shader.name}");
+                    cam.transform.position = a.TransformPoint(new Vector3(li.vorn.x + 0.45f, li.vorn.y + 0.28f, li.vorn.z + 1.0f)); cam.transform.LookAt(a.TransformPoint(new Vector3(li.vorn.x * 0.8f, li.vorn.y, li.vorn.z))); for (int f = 0; f < 10; f++) yield return null;
+                    ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"sl_{s.id}_{(na ? 1 : 0)}.png")); yield return null; yield return null; var rm = me.car.GetComponentInChildren<CarModel>().wheels[1].position; rm = a.InverseTransformPoint(rm);
+                    cam.transform.position = a.TransformPoint(new Vector3(rm.x + 1.15f, rm.y + 0.15f, rm.z + 0.45f)); cam.transform.LookAt(a.TransformPoint(rm)); for (int f = 0; f < 6; f++) { if (br0) for (int q = 0; q < 4; q++) br0.hitze[q] = 0.9f; yield return null; }
+                    ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"bs_{s.id}_{(na ? 1 : 0)}.png")); yield return null; yield return null; continue;
+                } L($"    {s.id}: Glas {li.GlasDreiecke} Dreiecke{(li.GlasDreiecke == 0 ? " FEHLER" : "")}");
                 if (liste && !na)
                 {
                     var summe = new System.Collections.Generic.Dictionary<string, float>();

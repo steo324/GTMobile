@@ -17,7 +17,7 @@ Shader "GT/Strasse"
         #pragma target 3.5
         #include "GTLicht.cginc"
         sampler2D _A, _N; half _Art; float _Halb, _Aussen;
-        struct Input { float3 worldPos; float2 m; float2 l; };
+        struct Input { float3 worldPos; float2 m; float2 l; float3 viewDir; };
         void vert(inout appdata_full v, out Input o) { UNITY_INITIALIZE_OUTPUT(Input, o); o.m = v.texcoord.xy; o.l = v.texcoord1.xy; }
         void dunst(Input IN, SurfaceOutputGT o, inout fixed4 c) { c.rgb = GTDunst(c.rgb, IN.worldPos); }
         float h1(float x) { return frac(sin(x * 127.1) * 43758.5453); }
@@ -26,7 +26,9 @@ Shader "GT/Strasse"
             float2 m = IN.m; float dist = distance(IN.worldPos, _WorldSpaceCameraPos);
             half nah = saturate(1.1 - dist / 110);
             float kachel = _Art > 1.5 ? 2.5 : 3.4;
-            half4 a = tex2D(_A, m / kachel), n = tex2D(_N, m / kachel);
+            // Splitt mit Tiefe: die Karte verschiebt sich mit dem Blick (Hoehe in _N.a), nur nah am Auto
+            float2 tief = 0; UNITY_BRANCH if (dist < 26 && _Art < 2.5) { float2 v = IN.viewDir.xy / (abs(IN.viewDir.z) + 0.35) * 0.028 * saturate(1.3 - dist / 20); tief = v * (tex2D(_N, m / kachel).a - 0.6); tief = (tief + v * (tex2D(_N, (m + tief) / kachel).a - 0.6)) * 0.5; }
+            half4 a = tex2D(_A, (m + tief) / kachel), n = tex2D(_N, (m + tief) / kachel);
             half3 c = a.rgb; half r = a.a; half2 xy = (n.xy * 2 - 1);
             half g1 = tex2D(_GTWetter, m / float2(37, 83)).r, g2 = tex2D(_GTWetter, m / float2(9, 23) + 0.4).r;
             float2 fw = fwidth(m);

@@ -78,6 +78,7 @@ MeshRenderer:
   - {fileID: 2100000, guid: 71cad67fd7c596a449f2e114898e9008, type: 2}
   - {fileID: 2100000, guid: fa89935137171e04cbe5eba42d39ad83, type: 2}
   - {fileID: 2100000, guid: ac6a1d6f9bf7334498ed4bac2eccbff3, type: 2}
+  - {fileID: 2100000, guid: f75f77e20b831a248abfc6ebf075894b, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

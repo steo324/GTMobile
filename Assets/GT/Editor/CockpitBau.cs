@@ -13,7 +13,7 @@ namespace GT.EditorTools
         static readonly Dictionary<string, (string t, float k, float r, float n, float f)> Art = new Dictionary<string, (string, float, float, float, float)>
         {
             ["Leder"] = ("Leder", 14f, 0, 0.75f, 0), ["Kunststoff"] = ("Kunststoff", 14f, 0, 0.7f, 0), ["Alcantara"] = ("Alcantara", 16f, 0, 0.55f, 1), ["Carbon"] = ("Carbon", 20f, -0.10f, 0.5f, 0),
-            ["Metall"] = ("Metall", 6f, 0, 0.5f, 0), ["Teppich"] = ("Teppich", 12f, 0, 1f, 0.5f), ["Gurt"] = ("Gurt", 20f, 0, 0.7f, 0), ["Glanz"] = ("Metall", 3f, -0.24f, 0.05f, 0), ["Spiegel"] = ("Metall", 1f, -0.32f, 0, 0),
+            ["Metall"] = ("Metall", 6f, 0, 0.5f, 0), ["Teppich"] = ("Teppich", 12f, 0, 1f, 0.5f), ["Gurt"] = ("Gurt", 20f, 0, 0.7f, 0), ["Glanz"] = ("Metall", 3f, -0.24f, 0.05f, 0), ["Spiegel"] = ("Metall", 1f, -0.32f, 0, 0), ["Licht"] = ("Kunststoff", 6f, 0, 0.1f, 0),
         };
 
         public static void Run()
@@ -48,7 +48,7 @@ namespace GT.EditorTools
             {
                 var t = n.Split('_'); if (t.Length < 3 || !Art.TryGetValue(t[1], out var a)) { Debug.LogError("[Cockpit] unbekanntes Material " + n); return src; }
                 m = new Material(sh); m.SetColor("_Color", src.GetColor("baseColorFactor").gamma); m.SetFloat("_Metallic", t[1] == "Metall" || t[1] == "Spiegel" ? 1 : 0); m.SetTexture("_Karte", AssetDatabase.LoadAssetAtPath<Texture2D>($"{Tex}/{a.t}.png"));
-                m.SetFloat("_Kachel", a.k); m.SetFloat("_Rauh", a.r); m.SetFloat("_Tiefe", a.n); m.SetFloat("_Flausch", a.f);
+                m.SetFloat("_Kachel", a.k); m.SetFloat("_Rauh", a.r); m.SetFloat("_Tiefe", a.n); m.SetFloat("_Flausch", a.f); m.SetFloat("_Leucht", t[1] == "Licht" ? 1 : 0);
             }
             string p = $"{Mats}/{n}.mat"; AssetDatabase.DeleteAsset(p); AssetDatabase.CreateAsset(m, p); return da[n] = m;
         }

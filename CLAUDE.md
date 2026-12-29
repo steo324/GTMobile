@@ -196,3 +196,10 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - `Landschaft.StadtKarte`: Häuser stehen als `y = 1000 + Höhe` in der Beleuchtungskarte.
 - Verkehr: `Bahn` (6 Highway-Spuren, 3 Ringstraßen in beide Richtungen; die Ringe kreuzen sich absichtlich nicht). `Track.minLat` hält die KI rechts der Mittelwand. Häuser liegen auf Ebene 10, die Kamera weicht ihnen aus.
 - Tests: `-part stadt`, `-part boden -stadt`, `-part ruckler -frei -stadt`; Bilder `-part stadtbild` (Fenster) → `shots/st_*.png`.
+
+## Innenräume, Lack, Licht (0.29)
+- `Tools/blender/innen_detail.py` (von build_cars.py nach innen.py geladen): Türtafeln per Strahl an die Hülle geschmiegt, Käfig am Dach, Konsole, Pedale, Lichtleisten; `verfeinern` rundet, `backen` schreibt Punktfarben (R Verdeckung, G Himmel, B Lichtleisten), die `Innen.shader` auswertet.
+- `Klarlack.An` tauscht nach dem Lackieren Lack → `GT/Lack` und Fenster → `GT/Scheibe` (Namen in `IstGlas`). Beide holen die Spiegelung aus `GTSpiegel.cginc`: Himmel aus der Sonde (nur Himmel, `cullingMask 0`), davor Wald, Häuser, Boden als Strahl über `_GTKarte`. `_GTSpiegelW`: x Schritte (sinkt mit `Grafik.Sparen`), y Fahrzeugauswahl mit Lichtwannen. Ab 60 m nur Himmel.
+- Scheinwerfer: `Lichter.Glas(…, front)` schneidet das Glas aus dem Modell, `Scheinwerfer.shader` rechnet das Innenleben (_Stil 0 Linsen, 1 Spiegel mit Riffelglas, 2 LED-Raster). Liste `Renner` fährt auch am Tag mit Licht. Prüfbilder: `-part nacht -ruecklicht -vorn [-nurnacht] [-abend] -cars A,B`.
+- Tageszeit: `nacht`, `abend` (PlayerPrefs gt.nacht 0/1/2, im Netz ein Byte). Lichtschein (Bloom) in `Nachbild` ab Stufe Hoch.
+- `Bremsen.cs`: gelochte, glühende Scheiben und Sättel, nur bis 35 m.

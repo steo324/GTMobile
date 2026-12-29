@@ -18,6 +18,9 @@ namespace GT
         Transform lenk; Quaternion lenk0; float temp = 40, tank = 0.85f;
         static readonly int Fahrt = Shader.PropertyToID("_GTFahrt"), Runde = Shader.PropertyToID("_GTRunde"), PlatzId = Shader.PropertyToID("_GTPlatz"), Lampe = Shader.PropertyToID("_GTLampe");
 
+        Transform glimm; readonly List<(Renderer r, Material[] an, Material[] aus)> helm = new List<(Renderer, Material[], Material[])>(); bool helmWeg;
+        static readonly int Ambi = Shader.PropertyToID("_GTAmbi"), Glimm = Shader.PropertyToID("_GTGlimm"), GlimmF = Shader.PropertyToID("_GTGlimmF");
+
         public bool Lesbar => displays > 0 || zeiger.Count > 0;
         public float LenkWinkel => lenk ? Quaternion.Angle(lenk0, lenk.localRotation) : 0;
 
@@ -34,6 +37,12 @@ namespace GT
                 for (int i = 0; i < ms.Length; i++) if (ms[i] && (ms[i].name.StartsWith("UCB_Interiors") || ms[i].name.StartsWith("Cockpit") || ms[i].name.StartsWith("Sitz") && id != "Hyper" && (spec.cls == "hyper" || spec.cls == "proto"))) { ms[i] = leer; neu = true; }
                 if (neu) r.sharedMaterials = ms;
             }
+            // Fahrer im Formelwagen: aus der Cockpitsicht steckt die Kamera im Helm, dort verschwinden Helm und Visier
+            foreach (var r in model.GetComponentsInChildren<Renderer>())
+            {
+                var an = r.sharedMaterials; if (!System.Array.Exists(an, m => m && m.name.StartsWith("Helm"))) continue;
+                c.helm.Add((r, an, System.Array.ConvertAll(an, m => m && (m.name.StartsWith("Helm") || m.name.StartsWith("Scheibe")) ? leer : m)));
+            }
             if (model.steeringWheel) foreach (var r in model.steeringWheel.GetComponentsInChildren<Renderer>()) r.enabled = false;
             var g = Instantiate(pf, model.transform, false); g.name = "Innenraum"; var t = g.transform; t.localPosition = model.innenOrt; t.localRotation = model.innenDreh; t.localScale = Vector3.one * model.innenMass;
             foreach (var tr in g.GetComponentsInChildren<Transform>()) c.lenkDisplay |= tr.name == "DISPLAY_LENK";
@@ -44,7 +53,11 @@ namespace GT
                 else if (n.StartsWith("ZEIGER_")) c.zeiger.Add(new Zeiger { t = tr, null0 = tr.localRotation, art = n.EndsWith("TACHO") ? 2 : n.EndsWith("DREH") ? 3 : n.EndsWith("TANK") ? 4 : 5 });
                 else if (tr.TryGetComponent<Renderer>(out var r)) c.Flaeche(r, n, spec);
             }
-            foreach (var tr in t.GetComponentsInChildren<Transform>()) tr.gameObject.layer = 2;
+            foreach (var tr in t.GetComponentsInChildren<Transform>())
+            {
+                tr.gameObject.layer = 2; if (tr.name.StartsWith("DISPLAY_LENK") || !c.glimm && (tr.name.StartsWith("DISPLAY_TAFEL") || tr.name.StartsWith("DREH"))) c.glimm = tr;
+                if (tr.TryGetComponent<Renderer>(out var q)) foreach (var m in q.sharedMaterials) if (m && m.name.StartsWith("I_Licht_") && !m.name.EndsWith("creme")) Shader.SetGlobalColor(Ambi, m.GetColor("_Color").linear);
+            }
             return c;
         }
 
@@ -87,6 +100,11 @@ namespace GT
         void LateUpdate()
         {
             if (!car) return; float dt = Time.deltaTime;
+            if (glimm) { var gr = glimm.position + (Camera.main ? (Camera.main.transform.position - glimm.position).normalized * 0.06f : Vector3.zero); Shader.SetGlobalVector(Glimm, new Vector4(gr.x, gr.y, gr.z, Umwelt.Nacht ? 1.3f : 0.12f)); Shader.SetGlobalColor(GlimmF, displays > 0 && zeiger.Count == 0 ? new Color(0.45f, 0.62f, 0.85f) : new Color(0.85f, 0.72f, 0.55f)); }
+            if (helm.Count > 0)
+            {
+                var cc = CarCamera.Haupt; bool weg = cc && cc.mode == CarCamera.Mode.Cockpit; if (weg != helmWeg) { helmWeg = weg; foreach (var h in helm) if (h.r) h.r.sharedMaterials = weg ? h.aus : h.an; }
+            }
             if (lenk) lenk.localRotation = lenk0 * Quaternion.AngleAxis(-car.steerIn * 190f, Vector3.forward);
             temp = Mathf.MoveTowards(temp, 88 + 8 * Mathf.Clamp01(car.rpm / car.limiterRpm - 0.6f), dt * 1.5f); tank = Mathf.Max(0.06f, tank - dt * car.throttleIn * 0.00035f);
             foreach (var z in zeiger)

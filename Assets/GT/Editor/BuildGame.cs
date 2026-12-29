@@ -52,7 +52,7 @@ namespace GT.EditorTools
             Mat("StandardEmission", "Standard", "_EMISSION");
             Mat("StandardNormal", "Standard", "_NORMALMAP");
             Mat("Fern", "GT/Fern"); Mat("Lack", "GT/Lack"); Mat("Anzeige", "GT/Anzeige"); Mat("Unsichtbar", "GT/Unsichtbar");
-            foreach (var n in new[] { "Boden", "Strasse", "Bau", "Pflanze", "Halm", "Himmel", "Kontakt", "Schein", "Ruecklicht", "Zaun", "Teilchen", "Spur", "Haus", "Schrift" }) Mat(n, "GT/" + n);
+            foreach (var n in new[] { "Boden", "Strasse", "Bau", "Pflanze", "Halm", "Himmel", "Kontakt", "Schein", "Ruecklicht", "Zaun", "Teilchen", "Spur", "Haus", "Schrift", "Bremse", "Scheinwerfer", "Scheibe" }) Mat(n, "GT/" + n);
             Mat("Wolken", "Hidden/GT/Wolken"); Mat("Strahlen", "Hidden/GT/Strahlen"); Mat("Nachbild", "Hidden/GT/Nachbild");
             AssetDatabase.DeleteAsset(dir + "/Terrain.mat");
             // Spiegelung (ReflectionProbe zur Laufzeit) braucht Unitys Wuerfel-Shader im Build

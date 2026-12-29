@@ -24,13 +24,34 @@ Shader "GT/Lack"
         Tags { "RenderType"="Opaque" "DisableBatching"="True" }
         Cull [_CullMode]
         CGPROGRAM
-        #pragma surface surf Standard fullforwardshadows vertex:vert nolightmap nodynlightmap nometa
+        #pragma surface surf Lack fullforwardshadows vertex:vert nolightmap nodynlightmap nometa
         #pragma multi_compile_local _ SPONSOR
         #pragma target 3.0
+        #include "GTSpiegel.cginc"
         sampler2D _DamageTex, _Aufkleber;
         fixed4 _Color, _Farbe2, _Farbe3; half _Metallic, _Glossiness, _Heil, _Muster; float4 _BodySize, _BodyMin, _Achsen;
 
-        struct Input { float4 rest; float3 restN; };
+        struct Input { float4 rest; float3 restN; float3 worldPos; };
+        struct SurfaceOutputLack { fixed3 Albedo; float3 Normal; half3 Emission; half Metallic; half Smoothness; half Occlusion; fixed Alpha; half Klar; float3 Ort; };
+
+        /// Grundlack wie Unitys Standard, darueber eine glatte Klarlackschicht mit eigener Spiegelung und scharfem Sonnenglanz
+        inline half4 LightingLack(SurfaceOutputLack s, float3 viewDir, UnityGI gi)
+        {
+            half omr; half3 spec, diff = DiffuseAndSpecularFromMetallic(s.Albedo, s.Metallic, spec, omr); float3 N = normalize(s.Normal);
+            half nv = saturate(dot(N, viewDir)), f = s.Klar * (0.065 + 0.935 * pow(1 - nv, 5));
+            half4 c = UNITY_BRDF_PBS(diff, spec, omr, s.Smoothness, N, viewDir, gi.light, gi.indirect); c.rgb *= 1 - f;
+            float nh = saturate(dot(N, normalize(gi.light.dir + viewDir))); half nl = saturate(dot(N, gi.light.dir) * 5);
+            c.rgb += gi.light.color * (nl * s.Klar * (0.3 + f) * (5.5 * pow(nh, 1500) + 0.22 * pow(nh, 80)));
+            #ifdef UNITY_PASS_FORWARDBASE
+            UNITY_BRANCH if (s.Klar > 0.02) c.rgb += GTSpiegel(s.Ort, reflect(-viewDir, N), 0.03) * (f * 1.2);
+            #endif
+            c.a = 1; return c;
+        }
+        inline void LightingLack_GI(SurfaceOutputLack s, UnityGIInput data, inout UnityGI gi)
+        {
+            Unity_GlossyEnvironmentData g = UnityGlossyEnvironmentSetup(s.Smoothness, data.worldViewDir, s.Normal, lerp(unity_ColorSpaceDielectricSpec.rgb, s.Albedo, s.Metallic));
+            gi = UnityGlobalIllumination(data, s.Occlusion, s.Normal, g);
+        }
 
         static const float3 Ref = float3(0.30, -0.90, 0.31);
 
@@ -106,7 +127,7 @@ Shader "GT/Lack"
         }
         #endif
 
-        void surf (Input IN, inout SurfaceOutputStandard o)
+        void surf (Input IN, inout SurfaceOutputLack o)
         {
             float3 pos = IN.rest.xyz * _BodySize.xyz;
             float crumple = saturate(IN.rest.w);
@@ -146,7 +167,8 @@ Shader "GT/Lack"
                 float3 T = normalize(cross(IN.restN, Ref) + 1e-5), B = cross(normalize(IN.restN), T);
                 o.Normal = normalize(float3(-float2(dot(g, T), dot(g, B)) * crumple * 0.9, 1));
             }
-            o.Albedo = col; o.Metallic = metal; o.Smoothness = gloss;
+            o.Albedo = col; o.Metallic = metal; o.Smoothness = min(gloss, 0.8); o.Occlusion = 1; o.Ort = IN.worldPos;
+            o.Klar = saturate((_Glossiness - 0.25) * 4) * (1 - scuff * 0.9) * (1 - primer) * (1 - bare);
         }
         ENDCG
     }

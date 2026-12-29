@@ -123,8 +123,19 @@ namespace GT
             // im Cockpit nur ganz wenig Unschaerfe, sonst verschwimmt der Innenraum
             float w = menue || frei || !Unschaerfe ? 0 : 0.4f * tempo * (innen ? 0.012f : cam.mode == CarCamera.Mode.Verfolger || cam.mode == CarCamera.Mode.Weit ? 0.055f : 0.045f) + (Unschaerfe && !menue && !frei ? (innen ? 0.002f : 0.005f) * cam.wackeln * tempo : 0);
             mat.SetVector("_Werte", new Vector4(w, (0.26f + 0.06f * tempo) * (innen ? 0.6f : 1), 1.16f, Umwelt.Nacht ? 0.16f : 0.34f));
-            mat.SetVector("_Mitte", innen ? new Vector4(0.5f, 0.56f, 0, 0) : new Vector4(0.5f, 0.55f, 0, 0));
+            mat.SetVector("_Mitte", new Vector4(0.5f, innen ? 0.56f : 0.55f, Schein ? (Umwelt.Abend ? 0.40f : Umwelt.Nacht ? 0.45f : 0.32f) : 0, 0));
         }
-        void OnRenderImage(RenderTexture a, RenderTexture b) { if (mat) Graphics.Blit(a, b, mat); else Graphics.Blit(a, b); }
+        /// <summary>Lichtschein um Sonne, Lampen und Glanzpunkte ab Stufe Hoch: vier kleine Bilder hinunter und wieder hinauf.</summary>
+        static bool Schein => Grafik.Stufe >= 2 && Grafik.Sparen < 2;
+        readonly RenderTexture[] kl = new RenderTexture[5];
+        void OnRenderImage(RenderTexture a, RenderTexture b)
+        {
+            if (!mat) { Graphics.Blit(a, b); return; }
+            if (!Schein) { Graphics.Blit(a, b, mat, 0); return; }
+            var f = SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.RGB111110Float) ? RenderTextureFormat.RGB111110Float : RenderTextureFormat.Default; int w = a.width / 4, h = a.height / 4;
+            for (int i = 0; i < kl.Length; i++) { kl[i] = RenderTexture.GetTemporary(Mathf.Max(4, w >> i), Mathf.Max(4, h >> i), 0, f); kl[i].filterMode = FilterMode.Bilinear; kl[i].wrapMode = TextureWrapMode.Clamp; Graphics.Blit(i == 0 ? a : kl[i - 1], kl[i], mat, i == 0 ? 1 : 2); }
+            for (int i = kl.Length - 1; i > 0; i--) Graphics.Blit(kl[i], kl[i - 1], mat, 3);
+            mat.SetTexture("_Glanz", kl[0]); Graphics.Blit(a, b, mat, 0); for (int i = 0; i < kl.Length; i++) RenderTexture.ReleaseTemporary(kl[i]);
+        }
     }
 }

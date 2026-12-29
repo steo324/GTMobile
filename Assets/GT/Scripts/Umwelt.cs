@@ -7,15 +7,17 @@ namespace GT
     public class Umwelt : MonoBehaviour
     {
         /// <summary>Tageszeit: nachts ist die "Sonne" der Mond. Umschalten mit Zeit() vor dem Streckenaufbau, weil die Beleuchtung dabei berechnet wird.</summary>
-        public static bool Nacht;
+        public static bool Nacht, Abend;
+        static readonly Vector3 zurSonneAbend = -(Quaternion.Euler(10.5f, -38f, 0) * Vector3.forward);
+        static readonly Color sonneAbend = new Color(1.80f, 0.93f, 0.40f), himmelAbend = new Color(0.33f, 0.36f, 0.48f), randAbend = new Color(0.60f, 0.47f, 0.37f);
         static readonly Vector3 zurSonneTag = -(Quaternion.Euler(27f, -38f, 0) * Vector3.forward), zumMond = -(Quaternion.Euler(33f, 128f, 0) * Vector3.forward);
-        public static Vector3 ZurSonne => Nacht ? zumMond : zurSonneTag;
+        public static Vector3 ZurSonne => Nacht ? zumMond : Abend ? zurSonneAbend : zurSonneTag;
         // lineare Werte
         static readonly Color sonneTag = new Color(1.42f, 1.27f, 1.02f), himmelTag = new Color(0.33f, 0.43f, 0.62f), randTag = new Color(0.46f, 0.52f, 0.58f);
-        public static Color SonneFarbe => Nacht ? new Color(0.085f, 0.110f, 0.160f) : sonneTag;
-        public static Color Himmel => Nacht ? new Color(0.022f, 0.030f, 0.052f) : himmelTag;
-        public static Color Rand => Nacht ? new Color(0.020f, 0.026f, 0.040f) : randTag;
-        public static Color Dunst => Nacht ? new Color(0.0085f, 0.0125f, 0.0230f) : new Color(0.50f, 0.60f, 0.70f);
+        public static Color SonneFarbe => Nacht ? new Color(0.085f, 0.110f, 0.160f) : Abend ? sonneAbend : sonneTag;
+        public static Color Himmel => Nacht ? new Color(0.022f, 0.030f, 0.052f) : Abend ? himmelAbend : himmelTag;
+        public static Color Rand => Nacht ? new Color(0.020f, 0.026f, 0.040f) : Abend ? randAbend : randTag;
+        public static Color Dunst => Nacht ? new Color(0.0085f, 0.0125f, 0.0230f) : Abend ? new Color(0.62f, 0.47f, 0.34f) : new Color(0.50f, 0.60f, 0.70f);
         public static Unity.Mathematics.float3 V(Color c) => new Unity.Mathematics.float3(c.r, c.g, c.b);
         const float WetterKachel = 10500f, Bedeckung = 0.50f;
         const int Kacheln = 8;
@@ -42,19 +44,20 @@ namespace GT
             cb = new CommandBuffer { name = "Wolken" };
             var g = new GameObject("Spiegelung"); g.transform.SetParent(transform, false); spiegel = g.AddComponent<ReflectionProbe>();
             spiegel.mode = ReflectionProbeMode.Realtime; spiegel.refreshMode = ReflectionProbeRefreshMode.ViaScripting; spiegel.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
-            spiegel.resolution = 128; spiegel.size = Vector3.one * 20000; spiegel.cullingMask = 1 << 4; spiegel.shadowDistance = 0; spiegel.nearClipPlane = 1; spiegel.farClipPlane = 900; spiegel.hdr = false; spiegel.importance = 10;
+            spiegel.resolution = 128; spiegel.size = Vector3.one * 20000; spiegel.cullingMask = 0;      // nur Himmel; Wald, Haeuser und Boden rechnet GTSpiegel.cginc am Ort des Autos dazu
+             spiegel.shadowDistance = 0; spiegel.nearClipPlane = 1; spiegel.farClipPlane = 900; spiegel.hdr = true; spiegel.importance = 10;
             strahlen = gameObject.AddComponent<Strahlen>(); strahlen.Init(this);
             Anwenden();
         }
         static float Staerke => SonneFarbe.maxColorComponent;
-        static float Dichte => Nacht ? 0.00125f : 0.00072f;
+        static float Dichte => Nacht ? 0.00125f : Abend ? 0.00095f : 0.00072f;
         bool sonneStudio;
 
-        /// <summary>Tag oder Nacht einstellen; der Himmel wird neu gezeichnet, wenn sich etwas aendert.</summary>
-        public void Zeit(bool nacht)
+        /// <summary>Tag, Abend oder Nacht einstellen; der Himmel wird neu gezeichnet, wenn sich etwas aendert.</summary>
+        public void Zeit(bool nacht, bool abend = false)
         {
-            if (nacht == Nacht) return;
-            Nacht = nacht; Farben(); sonneStudio = false; zeit = 0; groesse = 0;
+            abend &= !nacht; if (nacht == Nacht && abend == Abend) return;
+            Nacht = nacht; Abend = abend; Farben(); sonneStudio = false; zeit = 0; groesse = 0;
             if (strahlen) strahlen.Neu();
             if (wolken != null) Anwenden();
         }
@@ -63,7 +66,7 @@ namespace GT
             SonneStellen(ZurSonne, SonneFarbe);
             RenderSettings.fogDensity = Dichte; RenderSettings.fogColor = Dunst.gamma; QualitySettings.pixelLightCount = 4;
             Shader.SetGlobalVector("_GTHimmel", Himmel); Shader.SetGlobalVector("_GTRand", Rand); Shader.SetGlobalVector("_GTDunst", new Vector4(Dunst.r, Dunst.g, Dunst.b, Dichte)); Shader.SetGlobalVector("_GTSonne", ZurSonne);
-            Shader.SetGlobalVector("_SonneFarbe", SonneFarbe); Shader.SetGlobalVector("_GTGrund", Nacht ? new Vector4(0.003f, 0.005f, 0.005f, 1) : new Vector4(0.10f, 0.13f, 0.06f, 1)); Shader.SetGlobalFloat("_GTNacht", Nacht ? 1 : 0);
+            Shader.SetGlobalVector("_SonneFarbe", SonneFarbe); Shader.SetGlobalVector("_GTGrund", Nacht ? new Vector4(0.003f, 0.005f, 0.005f, 1) : new Vector4(0.10f, 0.13f, 0.06f, 1)); Shader.SetGlobalFloat("_GTNacht", Nacht ? 1 : 0); Shader.SetGlobalFloat("_GTAbend", Abend ? 1 : 0);
         }
         void SonneStellen(Vector3 zu, Color f)
         {
@@ -143,6 +146,7 @@ namespace GT
             }
             // nachts im Cockpit: schwaches Licht der Instrumente, sonst sieht man den Innenraum nicht
             var km = Camera.main; if (Nacht && !studio && km && km.nearClipPlane < 0.1f) { var i = new Color(0.075f, 0.085f, 0.105f); oben += i; seite += i; unten += i * 1.6f; }
+            Shader.SetGlobalVector("_GTSpiegelW", new Vector4(stufe <= 0 ? 0 : Mathf.Max(0, stufe + 2 - 2 * Grafik.Sparen), studio ? 1 : 0, 0, 0));
             float k = sofort ? 1 : 1 - Mathf.Exp(-Time.unscaledDeltaTime * 8);
             RenderSettings.ambientSkyColor = Color.Lerp(RenderSettings.ambientSkyColor, oben.gamma, k); RenderSettings.ambientEquatorColor = Color.Lerp(RenderSettings.ambientEquatorColor, seite.gamma, k); RenderSettings.ambientGroundColor = Color.Lerp(RenderSettings.ambientGroundColor, unten.gamma, k);
             zeit = Mathf.Lerp(zeit <= 0 ? 1 : zeit, wolke, k); sonne.intensity = (studio ? sonneTag.r : Staerke) * zeit;
@@ -152,7 +156,7 @@ namespace GT
         float Wolkenschatten(Vector3 p)
         {
             if (wetter == null) { var t = Landschaft.Bild("Wolkenkarte"); if (!t || !t.isReadable) return 1; wetter = t.GetPixels(); wn = t.width; }
-            var s = ZurSonne; float x = (p.x + s.x / s.y * (1300 - p.y) + versatz.x) / WetterKachel, z = (p.z + s.z / s.y * (1300 - p.y) + versatz.y) / WetterKachel;
+            var s = ZurSonne; s.y = Mathf.Max(s.y, 0.2f); float x = (p.x + s.x / s.y * (1300 - p.y) + versatz.x) / WetterKachel, z = (p.z + s.z / s.y * (1300 - p.y) + versatz.y) / WetterKachel;
             float w = wetter[(int)(Mathf.Repeat(z, 1) * wn) % wn * wn + (int)(Mathf.Repeat(x, 1) * wn) % wn].r;
             return 1 - 0.55f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1 - Bedeckung - 0.02f, 1 - Bedeckung + 0.16f, w));
         }

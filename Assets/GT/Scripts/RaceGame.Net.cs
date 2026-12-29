@@ -29,7 +29,7 @@ namespace GT
         void OpenNet()
         {
             single = (trackIdx, mode, laps, opponents, nacht);
-            net = new NetSession { track = trackIdx, laps = laps, ai = 2, nacht = nacht };
+            net = new NetSession { track = trackIdx, laps = laps, ai = 2, nacht = nacht, abend = abend };
             net.OnGone = NetGone;
             netMsg = ""; netIp = PlayerPrefs.GetString("net.ip", "");
             if (!net.StartSearch()) netMsg = net.error;
@@ -83,7 +83,7 @@ namespace GT
             if (net.phase != NetSession.Phase.Lobby && builtSeq != net.seq && net.entries.Exists(e => e.id == net.myId))
             {
                 netRace = true; builtSeq = net.seq; netClock = 0;
-                trackIdx = net.track; mode = 0; laps = net.laps; nacht = net.nacht;
+                trackIdx = net.track; mode = 0; laps = net.laps; nacht = net.nacht; abend = net.abend;
                 mapMin = mapMax = Vector2.zero;
                 BuildSession();
                 goTime = net.goTime; net.me.loaded = net.seq; loadStart = Time.realtimeSinceStartup;
@@ -208,14 +208,14 @@ namespace GT
             {
                 Kopf("STRECKE");
                 int neu = StreckenWahl(net.track); if (neu != net.track) { net.track = neu; net.laps = Tracks.All[neu].runden; }
-                net.nacht = TagNacht(net.nacht);
+                net.nacht = TagNacht(net.nacht); net.abend = abend;
                 net.laps = Stepper("Runden", net.laps, 1, 15);
                 net.ai = Stepper("KI-Gegner", net.ai, 0, 6);
                 if (GUILayout.Button(net.entries.Count < 2 ? "Noch niemand da – trotzdem starten" : $"▶  Rennen mit {net.entries.Count} Spielern starten", btn)) { SaveCar(); net.HostStart(CarSpecs.Get(carId).cls, AiNames); }
                 string ips = string.Join("  oder  ", net.Local);
                 GUILayout.Label(ips == "" ? "Kein WLAN gefunden." : "Deine Adresse, falls die anderen dich nicht finden: " + ips, small);
             }
-            else GUILayout.Label($"{Tracks.All[net.track].name}{(net.nacht ? " bei Nacht" : "")}, {net.laps} Runden, {net.ai} KI-Gegner. Der Gastgeber startet das Rennen.", label);
+            else GUILayout.Label($"{Tracks.All[net.track].name}{(net.nacht ? " bei Nacht" : net.abend ? " am Abend" : "")}, {net.laps} Runden, {net.ai} KI-Gegner. Der Gastgeber startet das Rennen.", label);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Steuerung", btn)) Go(Page.Controls);
             if (GUILayout.Button("Optionen", btn)) Go(Page.Options);

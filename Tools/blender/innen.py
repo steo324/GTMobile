@@ -3,10 +3,10 @@
 # Lenkrad, Sitze, Instrumente, Schalter und Gurte sind neu. Materialname: I_<Textur>_<Farbe>.
 # Bewegliche Knoten: LENK (dreht um Y), ZEIGER_x (dreht um Y, Null = oben), DISPLAY/TACHO/DREH/TANK/TEMP (Flaechen mit UV).
 IF={'schwarz':(.018,.018,.020),'anthrazit':(.045,.046,.050),'grau':(.13,.13,.14),'hell':(.42,.40,.37),'rot':(.42,.018,.018),'blau':(.015,.06,.32),'gelb':(.75,.48,.02),'gruen':(.02,.32,.05),'orange':(.80,.19,.015),
-    'braun':(.15,.055,.022),'tan':(.36,.19,.085),'weiss':(.72,.72,.72),'alu':(.62,.63,.65),'dunkel':(.10,.10,.11),'chrom':(.85,.85,.86),'rosa':(.72,.13,.30),'creme':(.62,.50,.36),'holz':(.17,.06,.018)}
+    'braun':(.15,.055,.022),'tan':(.36,.19,.085),'weiss':(.72,.72,.72),'alu':(.62,.63,.65),'dunkel':(.10,.10,.11),'chrom':(.85,.85,.86),'rosa':(.72,.13,.30),'creme':(.62,.50,.36),'holz':(.17,.06,.018),'eis':(.45,.75,1.)}
 def imat(n):
     _,tex,f=n.split('_'); m=bpy.data.materials.new(n); m.use_nodes=True; p=m.node_tree.nodes['Principled BSDF']; p.inputs['Base Color'].default_value=(*IF[f],1); p.inputs['Metallic'].default_value=1 if tex in('Metall','Spiegel') else 0
-    p.inputs['Roughness'].default_value={'Leder':.5,'Kunststoff':.62,'Alcantara':.93,'Carbon':.26,'Metall':.34,'Teppich':.96,'Gurt':.72,'Glanz':.12,'Spiegel':.03}[tex]; m.use_backface_culling=True; m.diffuse_color=(*IF[f],1); MATS[n]=m; return m
+    p.inputs['Roughness'].default_value={'Leder':.5,'Kunststoff':.62,'Alcantara':.93,'Carbon':.26,'Metall':.34,'Teppich':.96,'Gurt':.72,'Glanz':.12,'Spiegel':.03,'Licht':.5}[tex]; m.use_backface_culling=True; m.diffuse_color=(*IF[f],1); MATS[n]=m; return m
 _mat=mat
 def mat(n): return MATS[n] if n in MATS else imat(n) if n.startswith('I_') else _anzeige(n) if n.startswith('A_') else _mat(n)
 def _anzeige(n): m=bpy.data.materials.new(n); m.use_backface_culling=True; m.diffuse_color=(.1,.5,.8,1); MATS[n]=m; return m
@@ -215,6 +215,15 @@ def innenraum(id):
             k=len(P); P+=[q.matrix_world@v.co for v in q.data.vertices]
             for p in q.data.polygons:
                 if not q.data.materials[p.material_index].name.startswith(('Cockpit','Sitz','Glas')): F.append(tuple(k+i for i in p.vertices))
+    gp=[];gf=[]; kp=[];kf=[]      # Scheiben (Kante der Seitenwaende) und Karosserie ohne Scheiben (Lichtrechnung)
+    for q in al:
+        if q.name.startswith(('STEER','WHEEL','TEIL')): continue
+        for A,B,gl in ((gp,gf,True),(kp,kf,False)):
+            k=len(A); A+=[q.matrix_world@v.co for v in q.data.vertices]
+            for p in q.data.polygons:
+                n=q.data.materials[p.material_index].name; g=n.startswith('Glas') or 'Transperent' in n or 'Glass' in n or n.startswith('Scheibe') and id!='Formel'
+                if g==gl and not n.startswith(('Cockpit','Sitz','Helm','Innen')) and 'Interiors' not in n and not (id=='Formel' and n.startswith('Scheibe')): B.append(tuple(k+i for i in p.vertices))
+    if id=='Formel': F=kf; P=kp
     for q in al: bpy.data.objects.remove(q)
     T=BVHTree.FromPolygons(P,F)
     def nach_vorn(x,z,y=None):
@@ -283,4 +292,7 @@ def innenraum(id):
             for q in o[k0:-2]:
                 if q and q.name.split('.')[0] in('ar','af','dr','ta','sl','kn') or q and min(v.co.z for v in q.data.vertices)>.36: q.data.transform(Matrix.Translation((0,0,dz)))
             for q in knoten[n0:]: q.matrix_world=Matrix.Translation((0,0,dz))@q.matrix_world
-    o=[q for q in o if q]; k=join(o,'INNEN'); print('INNEN',id,'Neigung %.0f R %.3f Mitte %.2f %.2f %.2f'%(math.degrees(neig),R,*C),'Sitze',len(sitze)); return [k]+knoten
+    o+=detail(id,art,ak,C,R,T,zhab,P,BVHTree.FromPolygons(gp,gf) if gf else None,sitze)
+    if zhab: verfeinern(sch)
+    o=[q for q in o if q]; k=join(o,'INNEN'); bpy.context.view_layer.update(); nl=backen(k,[(kp,kf)]); backen(L,[k,(kp,kf)]); print('LICHT',nl,'Ecken',len(k.data.vertices))
+    print('INNEN',id,'Neigung %.0f R %.3f Mitte %.2f %.2f %.2f'%(math.degrees(neig),R,*C),'Sitze',len(sitze)); return [k]+knoten
