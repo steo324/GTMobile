@@ -44,7 +44,8 @@ namespace GT
             if (cam) { cam.g = g; cam.wackeln = Mathf.Clamp01(curb * 0.75f + rau * 0.55f + stoss) + Mathf.Clamp01((tempo - 35) / 50f) * 0.09f; }
             ruettler.Dauer(pause || Time.timeScale == 0 ? 0 : Mathf.Max(curb, rau * 0.45f), tempo, dt);
         }
-        void OnApplicationPause(bool p) { if (p) ruettler.Aus(); }
+        void OnApplicationPause(bool p) { if (p) { ruettler.Aus(); Lernen.Sichern(); } }
+        void OnApplicationQuit() => Lernen.Sichern();
         void OnApplicationFocus(bool f) { if (!f) ruettler.Aus(); }
         void OnDestroy() => ruettler.Aus();
         public void Probe() => ruettler.Stoss(0.8f);

@@ -203,3 +203,20 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - Scheinwerfer: `Lichter.Glas(…, front)` schneidet das Glas aus dem Modell, `Scheinwerfer.shader` rechnet das Innenleben (_Stil 0 Linsen, 1 Spiegel mit Riffelglas, 2 LED-Raster). Liste `Renner` fährt auch am Tag mit Licht. Prüfbilder: `-part nacht -ruecklicht -vorn [-nurnacht] [-abend] -cars A,B`.
 - Tageszeit: `nacht`, `abend` (PlayerPrefs gt.nacht 0/1/2, im Netz ein Byte). Lichtschein (Bloom) in `Nachbild` ab Stufe Hoch.
 - `Bremsen.cs`: gelochte, glühende Scheiben und Sättel, nur bis 35 m.
+
+## Fahrstil der KI und Lernen (0.30)
+
+- `AiDriver.Taktik.cs`: Charakter je Fahrer (`wild` = Härte des Feldes aus dem Menü, `mut`, `ruhe`), Angriffe (0 innen, 1 außen, 2 Konter, 3 Finte), eine Abwehrbewegung je Kurve,
+  Tagesform, Fahrfehler (0 zu spät gebremst, 1 zu früh, 2 Scheitel verpasst, 3 verschaltet, 4 Zucker). `wild = 0` = altes Verhalten (Autopilot, Verkehr, freie Fahrt).
+- Bremsen gegen Massenunfälle, nicht wegnehmen: Geduld nach dem Start (`seitStart`), im Pulk (`dicht`) und bei langsamen Autos voraus (`unfall`); auf Ovalen über 180 km/h kein Extratempo (`sanft`). Rücksicht im Zweikampf:
+  `freieBahn`, Zurückstecken in der Kurve, in schnellen Kurven nahe der Ideallinie, Verbremsen nur ohne Auto davor. Ohne das wurde das Spielerauto 7-mal in 10 Rennen abgeräumt (vorher 0).
+  Nach Änderungen beides vergleichen: `-track 0 -car Porsche992 -stil -1` gegen `-stil 1`, je 5 Läufe, „Reset Du“ und „Ausfall“ zählen.
+- `Lernen.cs`: Linie und Tempo aus gültigen Runden des Spielers, dazu Erfolgsquote der Angriffe je 120 m (auch Überholungen des Spielers, `SpielerBeobachten`). Nur lokal in
+  `persistentDataPath/lernen`, nichts davon verlassen lassen. Tempo wirkt nur nach oben (höchstens 3,5 %), außer die gelernte Linie ist enger als die Ideallinie (`Enge`); wo KI-Autos von der Bahn kommen, wird es zurückgenommen (`halt`). Im Mehrspieler aus.
+  Selbsttests lesen und schreiben die Daten nicht (`NurSpeicher`).
+- Rennen haben im Spiel einen zufälligen Startwert, im Selbsttest einen festen. Messen: `-part wild -track N -car X -gegner G -stil -1,0,1,2 [-saat S] [-ohnelernen]` (−1 = alte KI).
+  Ausfälle schwanken stark: immer mehrere Saaten vergleichen. Menübild: `-part feldbild -was fahrstil`.
+- Die KI lernt auch ohne Runden des Spielers aus eigenen Abflügen (Wunsch des Users): `AiDriver.Lehre` → `Lernen.Abflug/Sauber/Vorsicht`, je 120 m höchstens 7 % langsamer, für alle Autos der Strecke
+  gemeinsam. Nur echte Abflüge zählen (über 2,5 m neben der Bahn); mit Kurbs als Fehler wurde das Feld grundlos langsam. Messen: `-part selbst -track 0 -car P963 -rennen 5`.
+- Massenunfälle auf dem Superoval: `gefahr` ist die gelbe Flagge (Sicht 260 m, langsames Auto voraus gemessen am Solltempo an dessen Stelle). Ohne sie 14 statt 2 Ausfälle in 8 Rennen
+  (`-part wild -track 5 -gegner 25`, 8 Saaten). Auf Ovalen über 180 km/h keine Fahrfehler mit einem Auto dicht dahinter.

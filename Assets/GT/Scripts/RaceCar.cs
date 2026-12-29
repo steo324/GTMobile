@@ -213,7 +213,7 @@ namespace GT
             return 0;
         }
 
-        public float EngineTorque(float rpm) => dmgPower * (fahrer && fahrer.active ? fahrer.kraft : 1f) * RawTorque(rpm);
+        public float EngineTorque(float rpm) => dmgPower * (fahrer && fahrer.active ? fahrer.kraft * (1 + 0.07f * fahrer.Druck) : 1f) * RawTorque(rpm);
 
         float RawTorque(float rpm)
         {

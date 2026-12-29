@@ -8,7 +8,7 @@ namespace GT
     /// weicht langsameren Autos aus bzw. ueberholt innen/aussen, bremst hinter Autos ohne Platz ab und
     /// setzt sich zurueck, wenn er festhaengt oder auf dem Dach liegt.
     /// </summary>
-    public class AiDriver : MonoBehaviour
+    public partial class AiDriver : MonoBehaviour
     {
         public RaceCar car;
         public Track track;
@@ -58,9 +58,11 @@ namespace GT
             float hw = track.halfWidth - 1.5f;
 
             // ---- Verkehr: Autos vor uns ----
-            float wantLane = lineError * Mathf.Sin(Time.time * 0.07f + wobblePhase);
+            float wantLane = uebung + lineError * Mathf.Sin(Time.time * 0.07f + wobblePhase);
             float speedCap = float.MaxValue;
-            float myLat = quer, sog = 0, grenzL = -99f, grenzR = 99f; bool eng = false, spielerNah = false, frei = true, entgegen = false, reise = gegenverkehr && !verkehr; float weit = reise ? 200f : 95f;
+            float myLat = quer, sog = 0, grenzL = -99f, grenzR = 99f; bool eng = false, spielerNah = false, frei = true, entgegen = false, reise = gegenverkehr && !verkehr; float weit = reise ? 200f : wild > 0 && tempo > 45f ? 260f : 95f; gefahr = 999f;
+            float seitlich = wild > 0 ? 2.6f : 2.35f;
+            vorn = hinten = null; dicht = 0; vornAb = hintenAb = 99f;
             foreach (var o in AllCars)
             {
                 if (!o || (object)o == car || !o.isActiveAndEnabled) continue;
@@ -83,6 +85,7 @@ namespace GT
                     float laengs = Vector3.Dot(o.rb.linearVelocity, track.Forward(oi)); if (laengs < -3f) entgegen = true;
                     if (Mathf.Abs(oLat - myLat) < 2.4f) { float vo = Mathf.Max(0, laengs), rest = ahead - 8f - speed * 0.25f; speedCap = Mathf.Min(speedCap, rest > 0 ? Mathf.Sqrt(vo * vo + 2 * 5.5f * rest) : vo * 0.9f); }
                 }
+                if (wild > 0) Merke(o, ahead, oLat, closing);
                 if (ahead < -6f || ahead > Mathf.Max(45f, closing * 3f)) continue;
                 if (gegenverkehr && !kennt) closing = speed - Vector3.Dot(o.rb.linearVelocity, track.Forward(oi));
                 if (speed > 28f && ahead > 4f && Mathf.Abs(oLat - myLat) < 2f) sog = Mathf.Max(sog, 1f - (ahead - 4f) / 60f);
@@ -107,18 +110,19 @@ namespace GT
                         wantLane = targetLat - track.lineOffset[idx];
                     }
                     // zu dicht und kein Platz: Tempo anpassen
-                    float gapWant = 6f + (o.brakeIn > 0.2f && AllCars.Count > 12 ? speed * 0.1f : 0) + speed * Mathf.Lerp(0.15f, 0.07f, haerte);   // Abstand haelt mit dem Tempo mit (weniger Auffahrunfaelle in Bremszonen)
+                    float gapWant = 6f + (o.brakeIn > 0.2f && AllCars.Count > 12 ? speed * 0.1f : 0) + speed * Mathf.Lerp(0.15f, 0.07f, haerte); if (art >= 0) gapWant *= 0.65f;   // Abstand haelt mit dem Tempo mit (weniger Auffahrunfaelle in Bremszonen)
                     if (ahead > 0 && ahead < gapWant + 8f && Mathf.Abs(oLat - myLat) < 2.2f)
                         speedCap = Mathf.Min(speedCap, Mathf.Max(0f, oSpeed + (ahead - gapWant) * 0.6f));
                 }
                 // seitlich daneben: Spur halten, nicht hineinlenken
                 if (ahead > -6f && ahead < 6f + Mathf.Max(0, closing) * 0.5f && Mathf.Abs(oLat - myLat) > 0.9f)
                 {
-                    if (oLat > myLat) grenzR = Mathf.Min(grenzR, oLat - 2.35f); else grenzL = Mathf.Max(grenzL, oLat + 2.35f);
+                    if (oLat > myLat) grenzR = Mathf.Min(grenzR, oLat - seitlich); else grenzL = Mathf.Max(grenzL, oLat + seitlich);
                 }
                 if (ahead > -5f && ahead < 5f && Mathf.Abs(oLat - myLat) < 2.3f)
                     wantLane += Mathf.Sign(myLat - oLat) * 0.5f;
             }
+            if (!verkehr && !gegenverkehr) Taktik(dt, speed, hw, ref wantLane, ref speedCap);
             // Stau aufloesen: wer im grossen Feld verkeilt steht, faehrt kurz durch andere KI-Autos hindurch (nie neben dem Spieler)
             if (AllCars.Count > 12 && !gegenverkehr)
             {
@@ -168,7 +172,7 @@ namespace GT
             // ---- Tempo ----
             int ahead2 = track.Wrap(idx + Mathf.RoundToInt((2f + speed * 0.2f) / track.spacing));
             car.slipstream = Mathf.MoveTowards(car.slipstream, sog, dt * 1.5f);
-            float vt = Mathf.Min(V[idx], V[ahead2]) * pace;
+            float vt = Mathf.Min(Soll(idx), Soll(ahead2));
             if (car.slipstream > 0.2f && Mathf.Abs(track.lineK[idx]) < 0.0045f && Mathf.Abs(track.lineK[ahead2]) < 0.0045f) vt += car.slipstream * 6f;     // im Windschatten geht mehr als das Endtempo
             // abseits der Linie langsamer (engerer Radius)
             vt *= 1f - Mathf.Clamp01(Mathf.Abs(lane) / 6f) * 0.08f;
@@ -203,7 +207,7 @@ namespace GT
             for (float dd = 6f; dd < reach; dd += 6f)
             {
                 int j = track.Wrap(idx + Mathf.RoundToInt(dd / track.spacing));
-                float vj = V[j] * pace;
+                float vj = Soll(j);
                 if (vj < speed) aNeed = Mathf.Max(aNeed, (speed * speed - vj * vj) / (2f * Mathf.Max(1f, dd - speed * 0.15f)));
             }
             float err = vt - speed;
@@ -212,6 +216,9 @@ namespace GT
             else if (err > -1.2f) { car.throttleIn = 0.15f; car.brakeIn = 0; }
             else { car.throttleIn = 0; car.brakeIn = Mathf.Clamp01(0.25f + (-err - 1.2f) * 0.18f); }
             car.clutchIn = 0; car.handbrakeIn = 0;
+            if (wild > 0) { TaktikPedale(dt, speed); Lehre(speed); }
+            if (lernGewicht > 0 && Mathf.Abs(myLat) > track.halfWidth + 0.8f && speed > 15f && !(ausserhalb)) Lernen.ZuSchnell(track, idx);
+            ausserhalb = Mathf.Abs(myLat) > track.halfWidth + 0.8f;
             dbgVt = vt; dbgCap = speedCap;
             if (verlust != null)
             {
@@ -256,6 +263,7 @@ namespace GT
             if (stuckTimer > 4f * eile) Respawn("steht"); else if (upsideTimer > 2f) Respawn("Dach"); else if (offTimer > 5f * eile) Respawn("neben Strecke");
         }
 
+        bool ausserhalb; public float uebung;      // Test: fester Versatz zur Ideallinie
         public float[] verlust;       // Messung: verlorene Zeit nach Grund (Bremsen, Traktion, Motor, Vorsicht, Teilgas, Rollen)
         static readonly float[] VorLenk = { 1f, 0.4f, 0.7f, 0.25f }, RueckLenk = { 1f, 0f, -0.6f, 0.4f };
         public bool rettung;          // nur das Auto des Spielers (Autopilot, Auslaufrunde) wird automatisch zurueckgesetzt
@@ -273,7 +281,7 @@ namespace GT
         public void Bereit()
         {
             aus = false; if (geist) Geist(false); car.handbrakeIn = 0; anker = car.transform.position;
-            festTimer = stauTimer = stuckTimer = upsideTimer = offTimer = reverseTimer = wantGoTimer = 0; unstickTries = 0; lane = 0;
+            festTimer = stauTimer = stuckTimer = upsideTimer = offTimer = reverseTimer = wantGoTimer = 0; unstickTries = 0; lane = 0; TaktikNeu();
         }
         public float letzterReset = -99;
         public bool geist; float stauTimer; Collider[] kasten;

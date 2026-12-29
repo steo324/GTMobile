@@ -13,7 +13,8 @@ namespace GT
             Application.LogCallback cb = (m, s, t) => { if ((t == LogType.Error || t == LogType.Exception) && fehler++ < 5) L("    Meldung: " + m + " " + s); }; Application.logMessageReceived += cb;
             IEnumerator Bild(string n, int w = 12) { for (int f = 0; f < w; f++) yield return null; ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"n_{n}.png")); yield return null; yield return null; }
             CarCamera.Mode altC = cam.mode; int altT = trackIdx; mapMin = mapMax = Vector2.zero; cam.autoReturn = false;
-            if (Arg(args, "-was") != "frei")
+            if (Arg(args, "-was") == "fahrstil") { mode = 0; menuOpen = true; page = Page.Main; selfTest = false; foreach (int y in new[] { 500, 900, 1300 }) { scroll = new Vector2(0, y); yield return Bild("stil" + y); } menuOpen = false; Time.timeScale = 1; }
+            else if (Arg(args, "-was") != "frei")
             {
                 trackIdx = 5; mode = 0; multi = true; multiKlassen.Clear(); foreach (var k in new[] { "hyper", "proto", "gt3", "gt4" }) multiKlassen.Add(k); opponents = 60; laps = 1; gridChoice = 1; aiPace = 1; autopilot = true; BuildSession(); selfTest = false; menuOpen = false;
                 cam.mode = CarCamera.Mode.Weit; cam.Snap(); yield return Bild("start");

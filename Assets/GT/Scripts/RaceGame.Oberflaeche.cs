@@ -125,7 +125,7 @@ namespace GT
         }
 
         /// <summary>Beim Seitenwechsel sichern, was auf der alten Seite eingestellt wurde.</summary>
-        void Verlassen() { if (page == Page.Controls) input.Save(); if (page == Page.Kamera) { cam.yaw = cam.pitch = 0; cam.Save(); } PlayerPrefs.Save(); }
+        void Verlassen() { Lernen.Sichern(); if (page == Page.Controls) input.Save(); if (page == Page.Kamera) { cam.yaw = cam.pitch = 0; cam.Save(); } PlayerPrefs.Save(); }
 
         /// <summary>Grosse Taste mit Symbol. haupt = gelb.</summary>
         bool Knopf(Rect r, string text, string bild, bool haupt)

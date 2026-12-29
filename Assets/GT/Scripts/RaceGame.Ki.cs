@@ -28,6 +28,89 @@ namespace GT
             return k;
         }
 
+        // ======================= Fahrstil und Lernen =======================
+        int wildStufe = 1; bool lernTest; static readonly string[] Stile = { "Fair", "Hart", "Wild" };
+        float WildWert => selfTest && Arg(System.Environment.GetCommandLineArgs(), "-stil") == "-1" ? 0 : wildStufe == 0 ? 0.35f : wildStufe == 1 ? 0.8f : 1.35f;
+        void FahrstilWahl()
+        {
+            Kopf("FAHRSTIL DER GEGNER");
+            GUILayout.BeginHorizontal(); for (int i = 0; i < Stile.Length; i++) if (GUILayout.Toggle(wildStufe == i, Stile[i], btn)) wildStufe = i; GUILayout.EndHorizontal();
+            GUILayout.Label(wildStufe == 0 ? "Wenige Angriffe, viel Abstand, selten Fehler." : wildStufe == 1 ? "Greifen an, machen die Tür zu und leisten sich unter Druck Fehler." : "Gehen in jede Lücke, probieren alles aus und verschätzen sich oft.", small);
+            GUILayout.BeginHorizontal(); if (GUILayout.Button("Von mir lernen: " + (Lernen.An ? "An" : "Aus"), btn)) Lernen.An = !Lernen.An;
+            string id = Tracks.All[trackIdx].id; int n = Lernen.Runden(id); if (n > 0 && GUILayout.Button("Gelerntes löschen", btn)) Lernen.Vergessen(id); GUILayout.EndHorizontal();
+            GUILayout.Label(!Lernen.An ? "Die Gegner fahren nur nach eigenem Können." : n == 0 ? "Auf dieser Strecke gibt es noch keine Runde von dir. Fahr eine gültige Runde, dann übernehmen die Gegner Linie und Tempo. Aus ihren eigenen Abflügen lernen sie immer." : $"Aus {n} {(n == 1 ? "Runde" : "Runden")} von dir gelernt. Die Daten bleiben auf deinem Gerät.", small);
+        }
+
+        /// <summary>"-part selbst -track N -car X [-rennen 6]": dieselbe Strecke immer wieder; lernt die KI aus ihren Abfluegen?</summary>
+        IEnumerator SelbstTest(string[] args, System.Action<bool> done)
+        {
+            trackIdx = int.TryParse(Arg(args, "-track"), out int nt) ? nt : 0; opponents = 12; laps = 1; mode = 0; multi = false; gridChoice = 1; aiPace = 1; wildStufe = 1; autopilot = true; mapMin = mapMax = Vector2.zero; Lernen.Vergessen(Tracks.All[trackIdx].id);
+            int rennen = int.TryParse(Arg(args, "-rennen"), out int nr) ? nr : 6;
+            for (int k = 0; k < rennen; k++)
+            {
+                Random.InitState(100 + k); BuildSession(); while (state == State.Countdown) yield return null; float t0 = Time.time; int raus = 0; var neben = new HashSet<Racer>();
+                while (Time.time - t0 < track.idealLap * 1.7f + 60) { bool alle = true; foreach (var r in racers) { alle &= r.finished || r.Aus; bool d = Mathf.Abs(track.Lateral(r.car.transform.position, r.idx)) > track.halfWidth + 5; if (d && neben.Add(r)) raus++; else if (!d) neben.Remove(r); } if (alle) break; yield return null; }
+                int ausf = 0; float beste = 1e9f; foreach (var r in racers) { if (r.Aus) ausf++; else if (r.finished) beste = Mathf.Min(beste, r.finishTime); }
+                L($"SELBST {Tracks.All[trackIdx].id} Rennen {k + 1}: Abfluege {raus}, Ausfaelle {ausf}, Siegerzeit {Fmt(beste)}, vorsichtig bei:{Lernen.VorsichtText(track)}");
+            }
+            Lernen.Vergessen(Tracks.All[trackIdx].id); autopilot = false; done(true);
+        }
+
+        /// <summary>Ueberholt der Spieler ein KI-Auto, merkt sich die KI Stelle und Seite und versucht es dort selbst.</summary>
+        readonly Dictionary<Racer, float> vorMir = new Dictionary<Racer, float>();
+        void SpielerBeobachten()
+        {
+            if (!Lernen.An || autopilot || netRace || mode != 0) return;
+            foreach (var r in racers)
+            {
+                if (r == me || r.Aus || r.verkehr) continue; float ab = track.Delta(me.idx, r.idx) * track.spacing;
+                if (Mathf.Abs(ab) > 30) { vorMir.Remove(r); continue; }
+                if (vorMir.TryGetValue(r, out float alt) && alt > 2 && ab < -2)
+                {
+                    int s = Lernen.Stelle(track, me.idx); float k = 0; for (int i = -20; i <= 20; i += 4) k += track.lineK[track.Wrap(me.idx + i)];
+                    float q = track.Lateral(me.car.transform.position, me.idx) - track.Lateral(r.car.transform.position, r.idx); Lernen.Ergebnis(track, s, q * k >= 0 ? 0 : 1, 1, 2); vorMir[r] = ab;
+                }
+                else if (Mathf.Abs(ab) > 2) vorMir[r] = ab;
+            }
+        }
+
+        // ======================= Messung =======================
+        /// <summary>"-part wild -track N [-gegner 12] [-runden 2] [-stil 0,1,2]": wie lebendig ist das Rennen? Platzwechsel, Angriffe, Fehler, Ausfaelle, Streuung der Runden; danach lernt die KI eine absichtlich andere Linie.</summary>
+        IEnumerator WildTest(string[] args, System.Action<bool> done)
+        {
+            bool ok = true; trackIdx = int.TryParse(Arg(args, "-track"), out int nt) ? nt : 0; opponents = int.TryParse(Arg(args, "-gegner"), out int ng) ? ng : 12; laps = int.TryParse(Arg(args, "-runden"), out int nr) ? nr : 2;
+            mode = 0; gridChoice = 1; multi = false; mapMin = mapMax = Vector2.zero; Lernen.An = false; aiPace = 1; autopilot = true; int saat = int.TryParse(Arg(args, "-saat"), out int sa) ? sa : 7;
+            foreach (var st in (Arg(args, "-stil") ?? "-1,0,1,2").Split(','))
+            {
+                int s = int.Parse(st); wildStufe = Mathf.Max(0, s); Random.InitState(saat); AiDriver.Angriffe = AiDriver.Gelungen = AiDriver.Fehler = AiDriver.Abwehr = 0; BuildSession();
+                if (s < 0) foreach (var r in racers) { r.ai.wild = 0; r.ai.lernGewicht = 0; }
+                while (state == State.Countdown) yield return null; float t0 = Time.time, naechst = 0; int wechsel = 0, raus = 0; var rang = new Dictionary<Racer, int>(); var neben = new HashSet<Racer>();
+                while (Time.time - t0 < laps * track.idealLap * 1.7f + 75) 
+                {
+                    if (Time.time > naechst) { naechst = Time.time + 0.5f; foreach (var r in racers) { if (rang.TryGetValue(r, out int a) && r.pos < a && Time.time - t0 > 12) wechsel += a - r.pos; rang[r] = r.pos; bool d = Mathf.Abs(track.Lateral(r.car.transform.position, r.idx)) > track.halfWidth + 1; if (d && neben.Add(r)) { raus++; if (raus <= 8) L($"      raus {raus}: t {Time.time - t0:0.0} {r.name} P{r.pos} bei {r.idx * track.spacing:0} m, {r.car.speedKmh:0} km/h, {r.ai.TaktikText}"); } else if (!d) neben.Remove(r); } }
+                    bool alle = true; foreach (var r in racers) alle &= r.finished || r.Aus; if (alle) break; yield return null;
+                }
+                int ausf = 0, fertig = 0; float summe = 0, best = 1e9f, schaden = 0, schlecht = 0; foreach (var r in racers) { if (r.Aus) ausf++; if (r.finished) fertig++; if (r.bestLap > 0) { best = Mathf.Min(best, r.bestLap); schlecht = Mathf.Max(schlecht, r.bestLap); } if (r.car.damage) schaden += r.car.damage.total; summe += r.ai.resets; }
+                bool gut = fertig + ausf == racers.Count && ausf <= Mathf.Max(1, racers.Count / (s == 2 ? 3 : 5)) && (s < 1 || AiDriver.Angriffe > 5 && AiDriver.Fehler > 2); ok &= gut;
+                L($"WILD {(s < 0 ? "alt " : Stile[s]),-5} {Tracks.All[trackIdx].id,-11} Platzwechsel {wechsel}, Angriffe {AiDriver.Angriffe} (gelungen {AiDriver.Gelungen}), Abwehr {AiDriver.Abwehr}, Fehler {AiDriver.Fehler}, neben der Bahn {raus}, im Ziel {fertig}, Ausfaelle {ausf}, Schaden {schaden / racers.Count:0.00}, Runden {Fmt(best)} bis {Fmt(schlecht)} {(gut ? "OK" : "FEHLER")}");
+            }
+            if (System.Array.IndexOf(args, "-ohnelernen") < 0) yield return LernTest(b => ok &= b);
+            autopilot = false; done(ok);
+        }
+        IEnumerator LernTest(System.Action<bool> fertig)
+        {
+            // Lehrer: das Auto des Spielers faehrt mit festem Versatz und etwas schneller; danach muss eine KI ihm auf diese Linie folgen
+            Lernen.An = true; Lernen.Vergessen(Strecke.id); mode = 1; autopilot = lernTest = true; BuildSession(); float Mittel(Racer r, ref int n, ref float su, float ziel) { if (r.lap >= 1) { n++; su += Mathf.Abs(track.Lateral(r.car.transform.position, r.idx) - track.lineOffset[r.idx] - ziel); } return n > 0 ? su / n : 0; }
+            me.ai.active = true; me.ai.lineError = 0; me.ai.uebung = 0.9f; int n0 = 0, n1 = 0; float s0 = 0, s1 = 0, t0 = Time.time, q0 = 0, q1 = 0;
+            while (Lernen.Runden(Strecke.id) == 0 && Time.time - t0 < track.idealLap * 7) { if (Time.time - t0 > track.idealLap * 2.5f && me.ai.uebung > 0) me.ai.uebung = -0.6f; yield return null; }      // rechts kein Platz: links versuchen
+            int gelernt = Lernen.Runden(Strecke.id); lernTest = false; BuildSession(); me.ai.active = true; me.ai.uebung = 0; me.ai.lernGewicht = 1; t0 = Time.time;
+            while (me.lap < 2 && Time.time - t0 < track.idealLap * 3) { float zq = Lernen.Quer(track, me.idx); q0 = Mittel(me, ref n0, ref s0, 0); q1 = Mittel(me, ref n1, ref s1, zq); yield return null; }
+            bool gut = gelernt > 0 && q0 > 0.2f && q1 < q0 * 0.7f && me.lastLap > 0 && me.lastLap < track.idealLap * 1.2f + 6 && me.ai.resets == 0;
+            L($"LERNEN {Strecke.id}: gelernt {gelernt} Runde, Schueler faehrt im Mittel {q0:0.00} m neben der Ideallinie und {q1:0.00} m neben der gelernten Linie, Runde {Fmt(me.lastLap)} {(gut ? "OK" : "FEHLER")}");
+            string rund = Lernen.Rundreise(track); if (rund != null) { gut = false; L("  FEHLER Speichern: " + rund); } else L("      Speichern und Laden OK");
+            Lernen.Vergessen(Strecke.id); mode = 0; fertig(gut);
+        }
+
         class Platz { public string auto; public bool ich; public string klasse; public int nr; }
 
         /// <summary>Startaufstellung: Mehrklassenrennen nach Tempo der Klassen, der Spieler steht innerhalb seiner Klasse am gewaehlten Platz.</summary>

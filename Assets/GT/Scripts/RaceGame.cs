@@ -100,7 +100,8 @@ namespace GT
             opponents = PlayerPrefs.GetInt("gt.opp", 5);
             laps = PlayerPrefs.GetInt("gt.laps", 3);
             gridChoice = PlayerPrefs.GetInt("gt.grid", 1);
-            aiPace = PlayerPrefs.GetFloat("gt.ai", 0.9f); LadeFeld();
+            aiPace = PlayerPrefs.GetFloat("gt.ai", 0.9f); LadeFeld(); wildStufe = Mathf.Clamp(PlayerPrefs.GetInt("gt.wild", 1), 0, 2); Lernen.An = PlayerPrefs.GetInt("gt.lernen", 1) == 1;
+            { var ca = System.Environment.GetCommandLineArgs(); Lernen.NurSpeicher = System.Array.IndexOf(ca, "-selftest") >= 0 || System.Array.IndexOf(ca, "-screenshots") >= 0; }
             LoadCar(); LadeFrei();
             LoadSimcade();
 
@@ -155,7 +156,7 @@ namespace GT
             float[] Profile(string id) { if (!profiles.TryGetValue(id, out var p)) profiles[id] = p = CarSpecs.Get(id).Profile(track, stark.mu, stark.bremse); return p; }
             var plaetze = netRace ? null : Aufstellung(total, Profile);
 
-            var rnd = new System.Random(1234 + trackIdx);
+            var rnd = new System.Random(selfTest || netRace ? 1234 + trackIdx : System.Environment.TickCount);      // jedes Rennen andere Charaktere
             int ai = 0;
             for (int g = 0; g < total; g++)
             {
@@ -190,6 +191,7 @@ namespace GT
                     r.car.kiGrip = stark.grip; r.ai.kraft = stark.kraft; r.ai.haerte = Mathf.InverseLerp(0.7f, 1f, aiPace);
                     r.ai.basePace = stark.pace * (1f - stark.streuung * (float)rnd.NextDouble());
                     r.ai.lineError = (0.2f + 0.8f * (float)rnd.NextDouble()) * Mathf.Lerp(1f, 0.4f, r.ai.haerte);
+                    if (!r.remote && mode == 0) r.ai.Charakter(rnd, WildWert, Lernen.An && !netRace ? 0.9f : 0);
                     ai++;
                 }
                 racers.Add(r);
@@ -322,7 +324,7 @@ namespace GT
                 case State.Finished:
                     if (frei) { FreiUpdate(); break; }
                     foreach (var r in racers) TrackRacer(r);
-                    UpdateOrder();
+                    UpdateOrder(); SpielerBeobachten();
                     if (state == State.Finished) resultsTimer += Time.deltaTime;
                     break;
             }
@@ -334,12 +336,14 @@ namespace GT
             if (r.remote) { TrackRemote(r, n); return; }
             int prev = r.idx;
             r.idx = track.Nearest(r.car.transform.position, r.idx, 25);
+            if (r.player && r.lap >= 1 && (!autopilot || lernTest)) Lernen.Punkt(track, r.idx, track.Lateral(r.car.transform.position, r.idx), r.car.rb.linearVelocity.magnitude);
             if (prev > n * 3 / 4 && r.idx < n / 4)
             {
                 r.lap++;
                 float now = Time.time;
                 if (r.lap == 1)
                 {
+                    if (r.player) Lernen.RundeNeu(track);
                     if (mode == 1) { r.lapStart = now; r.lapInvalid = false; }
                 }
                 else
@@ -349,6 +353,7 @@ namespace GT
                     r.lapStart = now;
                     r.lastLap = lt;
                     bool valid = !r.lapInvalid;
+                    if (r.player && Lernen.An && (!autopilot || lernTest) && !frei) { var k100 = KiStaerke(1, simcade || netRace); if (Lernen.RundeFertig(track, CarSpecs.Get(carId).Profile(track, k100.mu, k100.bremse), lt, track.idealLap, valid) && selfTest) L("      Runde gelernt: " + Lernen.Text(track)); }
                     if (valid && (r.bestLap < 0 || lt < r.bestLap)) { r.bestLap = lt; if (r.split != null) r.bestSplit = (float[])r.split.Clone(); }
                     if (r.split != null) System.Array.Clear(r.split, 0, r.split.Length);
                     if (r.player)
@@ -700,6 +705,7 @@ namespace GT
         void Starten()
         {
                 PlayerPrefs.SetInt("gt.track", trackIdx); PlayerPrefs.SetInt("gt.mode", mode); PlayerPrefs.SetInt("gt.nacht", nacht ? 1 : abend ? 2 : 0); PlayerPrefs.SetInt("gt.opp", opponents);
+                PlayerPrefs.SetInt("gt.wild", wildStufe); PlayerPrefs.SetInt("gt.lernen", Lernen.An ? 1 : 0);
                 SichereFeld(); PlayerPrefs.SetInt("gt.verkehr", verkehrZahl); PlayerPrefs.SetInt("gt.laps", laps); PlayerPrefs.SetInt("gt.grid", gridChoice); PlayerPrefs.SetFloat("gt.ai", aiPace);
                 SaveCar();
                 mapMin = mapMax = Vector2.zero;
@@ -725,6 +731,7 @@ namespace GT
                 FeldWahl();
                 laps = Stepper("Runden", laps, 1, 15);
                 aiPace = Stepper("KI-Stärke %", Mathf.RoundToInt(aiPace * 100f), 70, 110) / 100f;
+                FahrstilWahl();
                 Kopf("STARTPLATZ");
                 GUILayout.BeginHorizontal();
                 for (int i = 0; i < GridNames.Length; i++) if (GUILayout.Toggle(gridChoice == i, GridNames[i], btn)) gridChoice = i;
@@ -937,6 +944,8 @@ namespace GT
             if (part == "boden") yield return BodenTest(r => fail |= !r);
             if (part == "schleuder") CarDamage.RestAus = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-ohnerest") >= 0; if (part == "schleuder") yield return SchleuderTest(r => fail |= !r);
             if (part == "ki") yield return KiTest(args, r => fail |= !r);
+            if (part == "selbst") yield return SelbstTest(args, r => fail |= !r);
+            if (part == "wild") yield return WildTest(args, r => fail |= !r);
             if (part == "kamera") yield return CameraTest(r => fail |= !r);
             if (part == "lack") yield return LackBilder(carId, r => fail |= !r);
             if (part == "zaun") yield return ZaunBilder(r => fail |= !r);
