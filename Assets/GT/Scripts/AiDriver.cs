@@ -58,7 +58,7 @@ namespace GT
             float hw = track.halfWidth - 1.5f;
 
             // ---- Verkehr: Autos vor uns ----
-            float wantLane = uebung + lineError * Mathf.Sin(Time.time * 0.07f + wobblePhase);
+            float wantLane = StartSpur(uebung + lineError * Mathf.Sin(Time.time * 0.07f + wobblePhase), hw);
             float speedCap = float.MaxValue;
             float myLat = quer, sog = 0, grenzL = -99f, grenzR = 99f; bool eng = false, spielerNah = false, frei = true, entgegen = false, reise = gegenverkehr && !verkehr; float weit = reise ? 200f : wild > 0 && tempo > 45f ? 260f : 95f; gefahr = 999f;
             float seitlich = wild > 0 ? 2.6f : 2.35f;
@@ -173,6 +173,8 @@ namespace GT
             int ahead2 = track.Wrap(idx + Mathf.RoundToInt((2f + speed * 0.2f) / track.spacing));
             car.slipstream = Mathf.MoveTowards(car.slipstream, sog, dt * 1.5f);
             float vt = Mathf.Min(Soll(idx), Soll(ahead2));
+            // Endtempo ist keine Grenze, an der man lupft: wo die Strecke frei ist, bleibt das Gas ganz offen
+            bool offen = !verkehr && !gegenverkehr && V[idx] > Endtempo - 0.5f && V[ahead2] > Endtempo - 0.5f && fehler < 0; if (offen) vt += 12f;
             if (car.slipstream > 0.2f && Mathf.Abs(track.lineK[idx]) < 0.0045f && Mathf.Abs(track.lineK[ahead2]) < 0.0045f) vt += car.slipstream * 6f;     // im Windschatten geht mehr als das Endtempo
             // abseits der Linie langsamer (engerer Radius)
             vt *= 1f - Mathf.Clamp01(Mathf.Abs(lane) / 6f) * 0.08f;
@@ -185,7 +187,7 @@ namespace GT
             // (Untergrenze: diese Regeln wirken relativ zum aktuellen Tempo und duerfen nicht bis zum Stillstand herunterregeln)
             float floorV = Mathf.Max(12f, V[idx] * pace * 0.6f);
             bool onTrack = Mathf.Abs(myLat) < track.halfWidth + 0.5f;
-            if (onTrack && outside > 0.8f) vt = Mathf.Min(vt, Mathf.Max(floorV, speed * (1f - Mathf.Clamp01((outside - 0.8f) * 0.04f) - (car.frontSlip > 0.95f ? 0.02f : 0f))));
+            if (onTrack && outside > 0.8f && (car.frontSlip > 0.6f || !offen)) vt = Mathf.Min(vt, Mathf.Max(floorV, speed * (1f - Mathf.Clamp01((outside - 0.8f) * 0.04f) - (car.frontSlip > 0.95f ? 0.02f : 0f))));
             // Streckenrand: nahe am Rand und weiter nach aussen unterwegs -> vom Gas
             float latV = Vector3.Dot(vel, track.right[idx]);
             float edge = track.halfWidth - Mathf.Abs(myLat);
@@ -195,7 +197,8 @@ namespace GT
             float overshoot = Mathf.Abs(predLat) - (track.halfWidth - 0.6f);
             if (onTrack && predLat * myLat > 0 && driftV * Mathf.Sign(myLat) > 0.3f && (overshoot > 0f || edge < 0.9f))
             {
-                if (overshoot > 0f) vt = Mathf.Min(vt, Mathf.Max(floorV, speed * (1f - Mathf.Clamp01(overshoot * 0.03f))));
+                if (offen && car.frontSlip < 0.6f) { }                      // Vollgaskurve mit Reserve: lenken genuegt
+                else if (overshoot > 0f) vt = Mathf.Min(vt, Mathf.Max(floorV, speed * (1f - Mathf.Clamp01(overshoot * 0.03f))));
                 else vt = Mathf.Min(vt, speed + 0.5f);   // nur nicht weiter beschleunigen
                 steerDeg -= Mathf.Sign(myLat) * Mathf.Clamp(overshoot * 1.5f, 0f, 3f);
                 car.steerIn = Mathf.Clamp(steerDeg / car.maxSteerDeg, -1f, 1f);
@@ -212,7 +215,7 @@ namespace GT
             }
             float err = vt - speed;
             if (aNeed > aCap * 0.62f) { car.throttleIn = 0; car.brakeIn = Mathf.Clamp01(aNeed / (aCap * 0.8f)); }
-            else if (err > 0) { car.throttleIn = Mathf.Clamp01(0.35f + err * 0.4f); car.brakeIn = 0; }
+            else if (err > 0) { car.throttleIn = Mathf.Clamp01(0.35f + err * (verkehr ? 0.4f : 0.65f)); car.brakeIn = 0; }
             else if (err > -1.2f) { car.throttleIn = 0.15f; car.brakeIn = 0; }
             else { car.throttleIn = 0; car.brakeIn = Mathf.Clamp01(0.25f + (-err - 1.2f) * 0.18f); }
             car.clutchIn = 0; car.handbrakeIn = 0;
@@ -263,6 +266,7 @@ namespace GT
             if (stuckTimer > 4f * eile) Respawn("steht"); else if (upsideTimer > 2f) Respawn("Dach"); else if (offTimer > 5f * eile) Respawn("neben Strecke");
         }
 
+        float endtempo; float[] endVon; float Endtempo { get { if (endVon != V) { endVon = V; endtempo = 0; foreach (float v in V) endtempo = Mathf.Max(endtempo, v); } return endtempo; } }
         bool ausserhalb; public float uebung;      // Test: fester Versatz zur Ideallinie
         public float[] verlust;       // Messung: verlorene Zeit nach Grund (Bremsen, Traktion, Motor, Vorsicht, Teilgas, Rollen)
         static readonly float[] VorLenk = { 1f, 0.4f, 0.7f, 0.25f }, RueckLenk = { 1f, 0f, -0.6f, 0.4f };

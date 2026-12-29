@@ -220,3 +220,11 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
   gemeinsam. Nur echte Abflüge zählen (über 2,5 m neben der Bahn); mit Kurbs als Fehler wurde das Feld grundlos langsam. Messen: `-part selbst -track 0 -car P963 -rennen 5`.
 - Massenunfälle auf dem Superoval: `gefahr` ist die gelbe Flagge (Sicht 260 m, langsames Auto voraus gemessen am Solltempo an dessen Stelle). Ohne sie 14 statt 2 Ausfälle in 8 Rennen
   (`-part wild -track 5 -gegner 25`, 8 Saaten). Auf Ovalen über 180 km/h keine Fahrfehler mit einem Auto dicht dahinter.
+
+## KI schneller (0.31)
+
+- Auslöser: Video des Users (P963, Superoval, 60 Gegner, von P31 auf P1). Seine Runde 46,4 s; Maßstab für 100 %: KI allein 44,96 s (`-part ki -car P963 -track 5`).
+- Skala: 90 % = frühere 100 %, 100 % = Ideallinienzeit, bis 120 % (`KiStaerke`, darüber Abflüge). „Wild“ rechnet 4 % dazu. Lernen vergleicht mit 90 %, damit alte Lerndaten passen.
+- `offen` in `AiDriver`: wo das Profil am Endtempo liegt, bleibt das Gas ganz offen; dort bremsen weder die Untersteuer- noch die Randregel, solange die Vorderreifen Reserve haben.
+- Start: `StartSpur` fächert das Feld auf. Beschleunigende Autos sind keine gelbe Flagge. Messen: `-part wild -track 5 -car P963 -gegner 60 -feldspur`
+  (erste Runde von P30: vorher 1:09, danach 0:56 bis 1:10, je nach Zwischenfall).

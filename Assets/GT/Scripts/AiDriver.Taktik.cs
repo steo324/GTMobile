@@ -27,7 +27,7 @@ namespace GT
             lernGewicht = lernen > 0 ? lernen * (0.15f + 0.85f * R()) : 0; bisFehler = Pause() * R();
         }
         float Pause() => Mathf.Lerp(38, 130, ruhe) / Mathf.Max(0.3f, wild) * Random.Range(0.6f, 1.5f);
-        void TaktikNeu() { art = fehler = abwehrKurve = -1; frust = 0; form = 1; ziel = null; abwehrt = false; reaktion = wild > 0 ? Random.Range(0.02f, 0.12f + 0.3f * (1 - ruhe)) : 0; }
+        void TaktikNeu() { startSpur = seitStart = 0; art = fehler = abwehrKurve = -1; frust = 0; form = 1; ziel = null; abwehrt = false; reaktion = wild > 0 ? Random.Range(0.02f, 0.12f + 0.3f * (1 - ruhe)) : 0; }
 
         /// <summary>Solltempo an Punkt j mit Tagesform, Mut im Angriff und dem, was der Spieler dort schneller kann.</summary>
         float Soll(int j)
@@ -45,8 +45,17 @@ namespace GT
             return V[j] * f;
         }
 
+        public string TaktikKurz => $"a{art}f{fehler}d{dicht}g{gefahr:0}";
         public string TaktikText => $"Angriff {letzteArt} vor {Time.time - angriffSeit:0.0} s{(art >= 0 ? " laeuft" : "")}, Fehler {letzterFehler} vor {Time.time - fehlerSeit:0.0} s, lern {lernGewicht:0.0}, Schaden {(car.damage ? car.damage.total : 0):0.00}, dicht {dicht}, Spur {lane:0.0}, Gier {car.rb.angularVelocity.y:0.0}";
-        float seitStart; int letzteArt = -1, letzterFehler = -1; float angriffSeit = -99, fehlerSeit = -99;
+        /// <summary>Start: das Feld faechert auf und nutzt die ganze Breite, statt in zwei Schlangen hintereinander zu warten.</summary>
+        float StartSpur(float normal, float hw)
+        {
+            if (wild <= 0 || seitStart < 0.3f || seitStart > 14f || AllCars.Count < 5 || hw < 4f) return normal;
+            if (startSpur == 0) { int g = Mathf.Max(0, AllCars.IndexOf(car)); startSpur = (g / 2 % 2 == 0 ? 0.35f : 0.92f) * (quer >= 0 ? 1 : -1); }
+            if (track.def.oval == 0 && Kurve(Mathf.Max(50, tempo * 2.2f), out _, out _) != 0) return normal;
+            return startSpur * hw - track.lineOffset[idx];
+        }
+        float seitStart, startSpur; int letzteArt = -1, letzterFehler = -1; float angriffSeit = -99, fehlerSeit = -99;
         /// <summary>Aus eigenen Abfluegen lernen: wo es daneben ging, faehrt das ganze Feld kuenftig etwas langsamer hinein.</summary>
         void Lehre(float speed)
         {
@@ -62,7 +71,8 @@ namespace GT
         void Merke(RaceCar o, float ahead, float oLat, float naeher)
         {
             if (ahead > -25f && ahead < 25f) dicht++;
-            if (ahead > 8f && ahead < gefahr && Mathf.Abs(oLat) < track.halfWidth + 4 && o.rb.linearVelocity.magnitude < V[track.Wrap(idx + Mathf.RoundToInt(ahead / track.spacing))] * 0.45f) gefahr = ahead;      // langsam fuer die Stelle, an der es ist
+            if (ahead > 8f && ahead < gefahr && !(o.throttleIn > 0.5f && o.gear > 0 && seitStart < 40f) &&      // beim Start beschleunigen alle: das ist kein Unfall
+                    Mathf.Abs(oLat) < track.halfWidth + 4 && o.rb.linearVelocity.magnitude < V[track.Wrap(idx + Mathf.RoundToInt(ahead / track.spacing))] * 0.45f) gefahr = ahead;      // langsam fuer die Stelle, an der es ist
             if (ahead > 1.5f && ahead < vornAb) { vorn = o; vornAb = ahead; vornQuer = oLat; }
             else if (ahead < -3f && -ahead < hintenAb) { hinten = o; hintenAb = -ahead; hintenNaeher = -naeher; }
         }
@@ -90,7 +100,7 @@ namespace GT
             // ---- Angriff ----
             // im Pulk Geduld: nicht zu viert nebeneinander, und nicht vor jemanden ziehen, der von hinten angeflogen kommt
             bool oval = track.def.oval != 0; if (car.inputLocked) seitStart = 0; else seitStart += dt;
-            bool unfall = vorn && vornAb < 25f + speed * 1.8f && vorn.rb.linearVelocity.magnitude < V[idx] * 0.55f && speed > 15f;      // da steht oder schleicht einer
+            bool unfall = vorn && vornAb < 25f + speed * 1.8f && vorn.rb.linearVelocity.magnitude < V[idx] * 0.55f && speed > 15f && !(vorn.throttleIn > 0.5f && seitStart < 40f);      // da steht oder schleicht einer
             bool pulk = dicht > (oval ? 6 : 4) || unfall || seitStart < (oval ? 18f : AllCars.Count > 12 ? 14f : 6f), vonHinten = hinten && hintenNaeher > 2f && hintenAb < 5f + hintenNaeher * 1.6f;
             bool dran = vorn && vornAb < 9f + speed * 0.32f && !vonHinten && !unfall && !(pulk && (wild < 1 || speed > 55f));
             frust = Mathf.Max(0, frust + (dran ? dt * (0.5f + mut) : -dt * 0.7f));

@@ -151,7 +151,7 @@ namespace GT
             if (selfTest) L($"{def.name}: {track.length:0} m, {mySpec.name}, Ideallinie {Fmt(track.idealLap)}, Aufbau {Time.realtimeSinceStartup - t0:0.0} s");
 
             // jedes Modell bekommt sein eigenes Tempoprofil, passend zur KI-Staerke
-            var stark = KiStaerke(aiPace, simcade || netRace);
+            var stark = KiStaerke(aiPace + (mode == 0 && wildStufe == 2 ? 0.04f : 0), simcade || netRace);
             var profiles = new Dictionary<string, float[]>();
             float[] Profile(string id) { if (!profiles.TryGetValue(id, out var p)) profiles[id] = p = CarSpecs.Get(id).Profile(track, stark.mu, stark.bremse); return p; }
             var plaetze = netRace ? null : Aufstellung(total, Profile);
@@ -353,7 +353,7 @@ namespace GT
                     r.lapStart = now;
                     r.lastLap = lt;
                     bool valid = !r.lapInvalid;
-                    if (r.player && Lernen.An && (!autopilot || lernTest) && !frei) { var k100 = KiStaerke(1, simcade || netRace); if (Lernen.RundeFertig(track, CarSpecs.Get(carId).Profile(track, k100.mu, k100.bremse), lt, track.idealLap, valid) && selfTest) L("      Runde gelernt: " + Lernen.Text(track)); }
+                    if (r.player && Lernen.An && (!autopilot || lernTest) && !frei) { var k100 = KiStaerke(0.9f, simcade || netRace); if (Lernen.RundeFertig(track, CarSpecs.Get(carId).Profile(track, k100.mu, k100.bremse), lt, track.idealLap, valid) && selfTest) L("      Runde gelernt: " + Lernen.Text(track)); }
                     if (valid && (r.bestLap < 0 || lt < r.bestLap)) { r.bestLap = lt; if (r.split != null) r.bestSplit = (float[])r.split.Clone(); }
                     if (r.split != null) System.Array.Clear(r.split, 0, r.split.Length);
                     if (r.player)
@@ -730,7 +730,7 @@ namespace GT
             {
                 FeldWahl();
                 laps = Stepper("Runden", laps, 1, 15);
-                aiPace = Stepper("KI-Stärke %", Mathf.RoundToInt(aiPace * 100f), 70, 110) / 100f;
+                aiPace = Stepper("KI-Stärke %", Mathf.RoundToInt(aiPace * 100f), 70, 120) / 100f;
                 FahrstilWahl();
                 Kopf("STARTPLATZ");
                 GUILayout.BeginHorizontal();

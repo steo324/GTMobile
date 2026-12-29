@@ -22,6 +22,8 @@ namespace GT
         public struct Staerke { public float grip, mu, bremse, pace, kraft, streuung; }
         Staerke KiStaerke(float s, bool sim)
         {
+            // Anzeige 90 % = fruehere 100 % (Rundenzeiten eines guten Spielers), 100 % faehrt an der Ideallinienzeit, 120 % darueber (mehr fuehrt zu Abfluegen) (User 2026-12: "noch zu schlecht")
+            s = s < 0.9f ? Mathf.LerpUnclamped(0.82f, 1f, (s - 0.7f) / 0.2f) : s < 1.1f ? 1 + (s - 0.9f) * 0.9f : 1.18f + Mathf.Min(s - 1.1f, 0.1f) * 0.4f;
             float t = Mathf.InverseLerp(0.7f, 1f, s), u = Mathf.Max(0, s - 1f);
             var k = new Staerke { grip = Mathf.Lerp(0.98f, 1.12f, t) + u * 0.8f, bremse = Mathf.Lerp(0.70f, 0.77f, t) + u * 0.3f, pace = Mathf.Lerp(0.84f, 1f, t), kraft = 1 + 0.02f * t + u * 0.6f, streuung = Mathf.Lerp(0.03f, 0.012f, t) };
             k.mu = 1.385f * k.grip; if (!sim) { k.grip /= 1.10f; k.mu /= 1.10f; }      // gegen das Fahrmodell "Simulation" ohne den Reifenbonus
@@ -85,8 +87,18 @@ namespace GT
                 int s = int.Parse(st); wildStufe = Mathf.Max(0, s); Random.InitState(saat); AiDriver.Angriffe = AiDriver.Gelungen = AiDriver.Fehler = AiDriver.Abwehr = 0; BuildSession();
                 if (s < 0) foreach (var r in racers) { r.ai.wild = 0; r.ai.lernGewicht = 0; }
                 while (state == State.Countdown) yield return null; float t0 = Time.time, naechst = 0; int wechsel = 0, raus = 0; var rang = new Dictionary<Racer, int>(); var neben = new HashSet<Racer>();
+                bool feldSpur = System.Array.IndexOf(args, "-feldspur") >= 0; float spurT = 0, spurP = 0;
                 while (Time.time - t0 < laps * track.idealLap * 1.7f + 75) 
                 {
+                    if (feldSpur && Time.time - t0 > 11 && Time.time - t0 < 19 && Time.time > spurP)
+                    {
+                        spurP = Time.time + 0.3f; foreach (int p in new[] { 1, 30 }) { var r = racers.Find(q => q.pos == p); if (r == null) continue; var c = r.car; int i = r.idx;
+                        L($"      SPUR P{p} t {Time.time - t0:0.0} {i * track.spacing:0} m {c.speedKmh:0} vt {r.ai.dbgVt * 3.6f:0} soll {r.ai.profile[i] * 3.6f:0} quer {track.Lateral(c.transform.position, i):0.0} linie {track.lineOffset[i]:0.0} gas {c.throttleIn:0.00} br {c.brakeIn:0.00} lenk {c.steerIn:0.00} slip {c.frontSlip:0.0} G{c.gear} {c.rpm:0} {r.ai.TaktikText}"); }
+                    }
+                    if (feldSpur && Time.time > spurT && Time.time - t0 < track.idealLap * 1.3f)
+                    {
+                        spurT = Time.time + 4; string z = $"      FELD t {Time.time - t0:0}:"; foreach (int p in new[] { 1, 5, 10, 20, 30, 45, 60 }) { var r = racers.Find(q => q.pos == p); if (r == null) continue; z += $" P{p} {r.car.speedKmh:0}/vt{r.ai.dbgVt * 3.6f:0}/cap{(r.ai.dbgCap > 999 ? 0 : r.ai.dbgCap * 3.6f):0}/{r.ai.TaktikKurz}"; } L(z);
+                    }
                     if (Time.time > naechst) { naechst = Time.time + 0.5f; foreach (var r in racers) { if (rang.TryGetValue(r, out int a) && r.pos < a && Time.time - t0 > 12) wechsel += a - r.pos; rang[r] = r.pos; bool d = Mathf.Abs(track.Lateral(r.car.transform.position, r.idx)) > track.halfWidth + 1; if (d && neben.Add(r)) { raus++; if (raus <= 8) L($"      raus {raus}: t {Time.time - t0:0.0} {r.name} P{r.pos} bei {r.idx * track.spacing:0} m, {r.car.speedKmh:0} km/h, {r.ai.TaktikText}"); } else if (!d) neben.Remove(r); } }
                     bool alle = true; foreach (var r in racers) alle &= r.finished || r.Aus; if (alle) break; yield return null;
                 }

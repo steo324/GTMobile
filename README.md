@@ -65,6 +65,6 @@ Gebäude und Bepflanzung sind vereinfacht und nicht nachgebaut. Das Spiel hat ke
 | Leder, Alcantara, Carbon, Metall, Kunststoff, Teppich, Gurt | selbst erzeugt (`Tools/blender/innen_texturen.py`) | – |
 | Zeichen der Displays (`Zeichen.png`) | Schrift [Inter](https://rsms.me/inter/), The Inter Project Authors | SIL Open Font License 1.1 |
 
-## Gegner (0.30)
+## Gegner (0.31)
 
-Fahrstil „Fair“, „Hart“ oder „Wild“. Die Gegner greifen an, verteidigen und machen Fehler. Sie lernen aus eigenen Abflügen und aus gültigen Runden des Spielers (abschaltbar, Daten bleiben auf dem Gerät).
+KI-Stärke 70 bis 120 % (100 % = Ideallinienzeit), Fahrstil „Fair“, „Hart“ oder „Wild“. Die Gegner greifen an, verteidigen und machen Fehler. Sie lernen aus eigenen Abflügen und aus gültigen Runden des Spielers (abschaltbar, Daten bleiben auf dem Gerät).
