@@ -15,7 +15,7 @@ def mat(n):
          'Beige':((.55,.42,.26),0,.8),'Streifen':((.02,.03,.12),.1,.3),'Scheibe':((.03,.04,.055),.2,.06),'Reifen':((.018,.018,.018),0,.85),
          'Felge':((.42,.43,.45),.85,.3),'FelgeDunkel':((.07,.07,.075),.7,.35),'Bremse':((.3,.3,.31),.8,.45),'Zange':((.6,.05,.03),.2,.4),
          'Licht':((.9,.9,.85),.1,.15),'Ruecklicht':((.5,.0,.01),.1,.2),'Innen':((.035,.035,.04),0,.85),'Cockpit':((.035,.035,.04),0,.85),'Sitz':((.10,.10,.11),0,.9),
-         'Creme':((.86,.70,.50),0,.5),'Tiger':((.16,.05,.015),0,.5),'Auge':((.22,.62,.10),0,.12),'Pupille':((.006,.006,.006),0,.08),'Nase':((.42,.12,.09),0,.35),'Ohr':((.62,.33,.22),0,.7),'Rosa':((.85,.16,.36),0,.45),'Helm':((.85,.65,.05),.1,.25),'Glas':((.05,.07,.09),0,.05)}[n]
+         'Creme':((.86,.70,.50),0,.5),'Tiger':((.16,.05,.015),0,.5),'Auge':((.22,.62,.10),0,.12),'Pupille':((.006,.006,.006),0,.08),'Nase':((.42,.12,.09),0,.35),'Ohr':((.62,.33,.22),0,.7),'Rosa':((.85,.16,.36),0,.45),'Beere':((.42,.01,.13),0,.3),'Wange':((.90,.09,.20),0,.5),'Helm':((.85,.65,.05),.1,.25),'Glas':((.05,.07,.09),0,.05)}[n]
     m = bpy.data.materials.new(n); m.use_nodes = True
     p = m.node_tree.nodes['Principled BSDF']
     p.inputs['Base Color'].default_value = (*t[0], .35 if n == 'Glas' else 1)
@@ -663,7 +663,7 @@ def lynx():        # LMP2: hohe Nase, spitze Kotfluegel
 
 # ======================= GT3 und GT4: Rennumbauten der vorhandenen Strassenautos =======================
 from mathutils.bvhtree import BVHTree
-MOD=os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../Assets/GT/CarModels'))
+MOD=os.environ.get("MOD") or os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../Assets/GT/CarModels'))
 def gt(basis,gt4=False,gross=1.05,breit=1.06,flach=.94,lang=1.0,backe=.05,rim=.70,speichen=10,fluegel=None,schlitze='lamellen',finne=False,dachhutze=False,auspuff='seite',canards=2,schwan=True,reifen=1.0,weg=(),heckfluegel_y=0,sy=0):
     """Strassenauto -> Rennwagen: breiter, flacher, Kotfluegelbacken, Slicks, Splitter, Diffusor, Fluegel, Kaefig."""
     bpy.ops.import_scene.gltf(filepath=f"{MOD}/{basis}.glb"); bpy.context.view_layer.update(); teileobj={}; rad={}
@@ -821,7 +821,8 @@ GT4={'BoxerGT4':dict(basis='Boxer',gross=1.03,flach=.97,breit=1.02,backe=.03,spe
  'RossoGT4':dict(basis='Rosso',gross=1.0,flach=.98,breit=1.02,backe=.02,speichen=6,schlitze='nase',auspuff='heck',schwan=True,reifen=1.03)}
 
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"gt3.py"),encoding="utf-8").read())
-CARS={'Isar':isar,'Cinghiale':cinghiale,'Neckar':neckar,'Kea':kea,'P963':p963,'Kometa':kometa,'Halcyon':halcyon,'Raijin':raijin,'Nordwind':nordwind,'Orca':orca,'Lynx':lynx,'Maunz':maunz,'Mieze':mieze,'Formel':formel,'Prototyp':prototyp,'Hyper':hyper,'Porsche992_KI':porsche_ki,
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"flauschi.py"),encoding="utf-8").read())
+CARS={'Flauschi':flauschi,'Isar':isar,'Cinghiale':cinghiale,'Neckar':neckar,'Kea':kea,'P963':p963,'Kometa':kometa,'Halcyon':halcyon,'Raijin':raijin,'Nordwind':nordwind,'Orca':orca,'Lynx':lynx,'Maunz':maunz,'Mieze':mieze,'Formel':formel,'Prototyp':prototyp,'Hyper':hyper,'Porsche992_KI':porsche_ki,
  'Kompakt':lambda:zhab('sigil_07',True), 'Sport':lambda:zhab('saba_v12_95',True), 'KompaktCup':lambda:zhab('asti_stradale_89',True,{'UCB_BOTTOM':'UCB_BOTTOM_Asti'}),
  'Roadster':lambda:zhab('roadster_00'), 'Muscle':lambda:zhab('palomino_special_67'), 'MuscleS':lambda:zhab('duke_69'), 'Limousine':lambda:zhab('kiri_94_racemod'),
  'Coupe':lambda:zhab('jdm_sport_99'), 'Tuner':lambda:zhab('tozzo_98_tuned',drop=('TrimStock',)), 'Mittelmotor':lambda:zhab('nfr_90'),
@@ -839,7 +840,7 @@ def shot(path):
     l=link(bpy.data.objects.new('s',bpy.data.lights.new('s','SUN'))); l.data.energy=3.5; l.rotation_euler=(.6,.3,-.6)
     bpy.ops.mesh.primitive_plane_add(size=60)
     cam=link(bpy.data.objects.new('c',bpy.data.cameras.new('c'))); sc.camera=cam; cam.data.lens=62; sc.render.engine='BLENDER_EEVEE'; sc.render.resolution_x=800; sc.render.resolution_y=460
-    for t,loc in (('v',(4.6,-6.4,2.3)),('h',(-4.8,6.4,2.6))):
+    for t,loc in (('v',tuple(map(float,os.environ.get('SICHT','4.6,-6.4,2.3').split(',')))),('h',(-4.8,6.4,2.6))):
         cam.location=loc; cam.rotation_euler=(Vector((0,0,.45))-cam.location).to_track_quat('-Z','Y').to_euler(); sc.render.filepath=f"{path}_{t}.png"; bpy.ops.render.render(write_still=True)
 
 for n,fn in CARS.items():

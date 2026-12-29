@@ -21,7 +21,7 @@ namespace GT
         {
             BahnenBauen(); verkehrRnd = new System.Random(77);
             var ter = track.root.GetComponentInChildren<Terrain>(); var tp = ter.transform.position; var ts = ter.terrainData.size; freiGrenze = new Rect(tp.x + 40, tp.z + 40, ts.x - 80, ts.z - 80);
-            var arten = new List<CarSpec>(); foreach (var k in new[] { "strasse", "strasse", "muscle", "sport" }) arten.AddRange(CarSpecs.InClass(k));
+            var arten = new List<CarSpec>(); foreach (var k in new[] { "strasse", "strasse", "muscle", "sport" }) arten.AddRange(CarSpecs.FuerKi(k));
             for (int i = 0; i < VerkehrAnzahl; i++)
             {
                 string id = arten[verkehrRnd.Next(arten.Count)].id; int liv = i % 9 == 4 ? CarSpawner.KiLivery(id, livery, i) : verkehrRnd.Next(12);

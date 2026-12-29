@@ -15,7 +15,7 @@ namespace GT
     /// </summary>
     public class CarSpec
     {
-        public string id, name, cls, info;
+        public string id, name, cls, info; public bool nurSpieler;      // nurSpieler: faehrt nie als KI oder Verkehr
         public float kw, limiter, mass, front;      // Leistung, Drehzahlgrenze, Masse, Lastanteil Vorderachse
         public float drive;                         // Antriebsanteil hinten: 1 Heck, 0 Front, dazwischen Allrad
         public float downforce, drag, grip;         // Abtrieb/Luftwiderstand je (m/s)^2, Grip relativ zum GT3-Slick
@@ -205,12 +205,17 @@ namespace GT
             new CarSpec { id = "Nordwind", t100 = 2.7f, name = "Nordwind LMDh", cls = "hyper", kw = 512, limiter = 8400, mass = 1045, front = 0.47f, drive = 1, cyl = 8, gears = 7,
                 downforce = 3.38f, drag = 0.58f, grip = 1.07f, vFirst = 105, ai = 1.05f, stiff = 1.5f, cgY = 0.24f, idle = 1500, color = C(0.90f, 0.90f, 0.90f),
                 info = "V8-Biturbo mit Hybridhilfe an der Hinterachse. Ruhig, berechenbar, gnadenlos schnell." },
+            new CarSpec { id = "Flauschi", nurSpieler = true, t100 = 2.3f, name = "Flauschi LMH", cls = "hyper", kw = 512, limiter = 9000, mass = 1040, front = 0.47f, drive = 0.90f, cyl = 6, gears = 7,
+                downforce = 3.38f, drag = 0.58f, grip = 1.07f, vFirst = 105, ai = 1.05f, stiff = 1.5f, cgY = 0.23f, idle = 1500, color = C(1.00f, 0.46f, 0.68f),
+                info = "Katzen-Hypercar mit großen Augen, Ohren und Schleife. Nur für dich: Die KI fährt es nie. Schnurrt bis 9000 Umdrehungen." },
             new CarSpec { id = "Formel", t100 = 2.5f, name = "Monoposto F", cls = "formel", kw = 500, limiter = 12000, mass = 780, front = 0.46f, drive = 1, cyl = 10, gears = 8,
                 downforce = 3.5f, drag = 0.72f, grip = 1.10f, vFirst = 100, ai = 1.03f, stiff = 1.6f, cgY = 0.20f, idle = 3000, color = C(0.85f, 0.05f, 0.04f),
                 info = "Einsitzer mit freistehenden Rädern. Bremst und lenkt so hart, dass dir die Strecke kürzer vorkommt." },
         };
 
         public static CarSpec Get(string id) { foreach (var s in All) if (s.id == id) return s; return id == "Porsche992" ? All[0] : Get("Porsche992"); }
+        /// <summary>Autos einer Klasse, die die KI fahren darf.</summary>
+        public static List<CarSpec> FuerKi(string cls) { var l = InClass(cls); l.RemoveAll(s => s.nurSpieler); return l; }
         public static CarClass Class(string id) { foreach (var c in Classes) if (c.id == id) return c; return Classes[0]; }
         public static List<CarSpec> InClass(string cls) { var l = new List<CarSpec>(); foreach (var s in All) if (s.cls == cls) l.Add(s); return l; }
     }

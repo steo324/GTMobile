@@ -67,6 +67,11 @@ namespace GT
                 cam.seatFwd = cam.seatUp = 0;
                 T($"Sitz {s.id}", good && Mathf.Abs(cam.Eye().y - m.eye.y) < 0.041f, $"Auge {cam.Eye().y:0.00} m, einstellbar {low:0.00}-{high:0.00}, Dach {m.RoofAt(0):0.00}");
             }
+            // Autos nur fuer den Spieler tauchen bei keinem Gegner auf, egal welches Auto er selbst faehrt
+            {
+                bool m0 = multi; multi = false; int ki = 0, falsch = 0, ich = 0; foreach (var s in CarSpecs.All) { carId = s.id; foreach (var p in Aufstellung(61, null)) if (p.ich) ich += p.auto == s.id ? 1 : 0; else { ki++; if (CarSpecs.Get(p.auto).nurSpieler) falsch++; } }
+                multi = m0; T("Nur fuer Spieler", falsch == 0 && ich == CarSpecs.All.Length, $"{ki} Gegner geprueft, {falsch} falsch");
+            }
             // Curb: rattert, wackelt und loest die Vibration aus; auf Asphalt ist wieder Ruhe
             {
                 int k = 0, seite = 0; for (int i = 0; i < track.N; i++) for (int s = 0; s < 2; s++) { bool gut = true; for (int o = 0; o < 6; o++) gut &= track.kerb[s][track.Wrap(i + o)]; if (gut && Mathf.Abs(track.Delta(0, i)) > 60) { k = i; seite = s; } }

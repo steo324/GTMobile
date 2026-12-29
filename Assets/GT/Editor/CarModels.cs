@@ -70,7 +70,7 @@ namespace GT.EditorTools
             // Id nicht mit "Porsche" beginnen lassen: FindPieces behandelt diese Namen gesondert
             Own("P963", 5.07f, 0.353f, "\"Porsche 963 LMDh Hypercar\" von kilianhoffmann13 (sketchfab.com/kilianhoffmann13), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht und verändert"),
             // Le-Mans-Hypercars und LMP2: eigene Entwuerfe
-            Own("Kometa", 5.23f, 0.35f, "eigenes Modell"), Own("Halcyon", 5.24f, 0.35f, "eigenes Modell"), Own("Raijin", 5.18f, 0.35f, "eigenes Modell"), Own("Nordwind", 5.19f, 0.35f, "eigenes Modell"),
+            Own("Flauschi", 5.24f, 0.35f, "eigenes Modell"), Own("Kometa", 5.23f, 0.35f, "eigenes Modell"), Own("Halcyon", 5.24f, 0.35f, "eigenes Modell"), Own("Raijin", 5.18f, 0.35f, "eigenes Modell"), Own("Nordwind", 5.19f, 0.35f, "eigenes Modell"),
             Own("Orca", 4.96f, 0.345f, "eigenes Modell"), Own("Lynx", 4.95f, 0.345f, "eigenes Modell"),
             // GT3: eigene Entwuerfe (Tools/blender/gt3.py)
             Own("Isar", 5.03f, 0.350f, "eigenes Modell"), Own("Cinghiale", 4.72f, 0.350f, "eigenes Modell"), Own("Neckar", 4.77f, 0.342f, "eigenes Modell"), Own("Kea", 4.78f, 0.350f, "eigenes Modell"),

@@ -21,7 +21,7 @@ namespace GT
             ["Knirps"] = new[] { .50f, .60f, 1.44f, .075f, .075f, .455f, .535f, -1.48f, .03f, .03f }, ["Porsche992"] = new[] { .66f, .64f, 1.72f, .10f, .06f, .55f, .635f, -2.12f, .24f, .035f },
             ["Hyper"] = new[] { .635f, .655f, 2.10f, .16f, .03f, .57f, .965f, -1.54f, .24f, .025f }, ["Prototyp"] = new[] { .76f, .455f, 2.11f, .11f, .08f, .72f, .49f, -2.43f, .15f, .02f },
             ["Formel"] = new[] { .10f, .40f, 2.30f, .04f, .03f, .025f, .26f, -2.30f, .025f, .04f }, ["Maunz"] = new[] { .715f, .52f, .95f, .08f, .07f, .53f, .835f, -1.24f, .10f, .08f },
-            ["P963"] = new[] { .65f, .41f, 2.39f, .19f, .045f, .95f, .985f, -2.38f, .015f, .15f }, ["Halcyon"] = new[] { .82f, .6f, 2.24f, .08f, .16f, .78f, .49f, -2.5f, .06f, .15f }, ["Kometa"] = new[] { .7f, .52f, 2.16f, .14f, .09f, .6f, .52f, -2.5f, .24f, .04f },
+            ["P963"] = new[] { .65f, .41f, 2.39f, .19f, .045f, .95f, .985f, -2.38f, .015f, .15f }, ["Halcyon"] = new[] { .82f, .6f, 2.24f, .08f, .16f, .78f, .49f, -2.5f, .06f, .15f }, ["Flauschi"] = new[] { .661f, .685f, 2.03f, .05f, .035f, .62f, .54f, -2.5f, .23f, .055f }, ["Kometa"] = new[] { .7f, .52f, 2.16f, .14f, .09f, .6f, .52f, -2.5f, .24f, .04f },
             ["Lynx"] = new[] { .77f, .55f, 2.08f, .09f, .12f, .68f, .49f, -2.4f, .18f, .07f }, ["Nordwind"] = new[] { .75f, .56f, 2.18f, .13f, .09f, .7f, .46f, -2.5f, .17f, .08f },
             ["Orca"] = new[] { .7f, .5f, 2.06f, .11f, .09f, .66f, .5f, -2.38f, .14f, .03f }, ["Raijin"] = new[] { .7f, .52f, 2.12f, .13f, .1f, .61f, .52f, -2.54f, .19f, .09f },
             ["BoxerGT4"] = new[] { .615f, .604f, 1.823f, .113f, .072f, .62f, .707f, -1.844f, .134f, .062f }, ["Falke"] = new[] { .622f, .598f, 1.885f, .124f, .046f, .541f, .717f, -2.204f, .227f, .052f },
@@ -38,7 +38,7 @@ namespace GT
         public RaceCar car; public Vector3 vorn, hinten; public Vector2 massV, massH; public bool kaputtL, kaputtR; public float brems, abstand;
         Light strahl; readonly List<Material> glas = new List<Material>(), klar = new List<Material>(); int klarStand = -1; float glasAn = -1, glasBr = -1;
         public int GlasDreiecke, KlarDreiecke; public bool renner;
-        static readonly HashSet<string> Led = new HashSet<string> { "Orca", "Lynx", "Kometa", "Halcyon", "Raijin", "Nordwind" };
+        static readonly HashSet<string> Led = new HashSet<string> { "Flauschi", "Orca", "Lynx", "Kometa", "Halcyon", "Raijin", "Nordwind" };
         /// <summary>Rennwagen fahren auch am Tag mit Licht.</summary>
         static readonly HashSet<string> Renner = new HashSet<string>(Led) { "P963", "Porsche992", "Isar", "Cinghiale", "Neckar", "Kea", "Titan", "Zenit", "Kaiju", "Falke", "Prototyp" };
         class Schale { public string pfad; public Mesh netz; public Texture tex; public Vector2 st, so; public bool voll; }

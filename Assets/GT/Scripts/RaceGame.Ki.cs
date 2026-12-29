@@ -133,12 +133,12 @@ namespace GT
             if (multi) foreach (var c in CarSpecs.Classes) if (multiKlassen.Contains(c.id) && c.id != spec.cls) klassen.Add(c.id);
             if (klassen.Count > total) klassen.RemoveRange(total, klassen.Count - total);
             var schnell = new Dictionary<string, float>();
-            foreach (var k in klassen) { float b = 1e9f; if (klassen.Count > 1) foreach (var s in CarSpecs.InClass(k)) b = Mathf.Min(b, track.LapTime(profil(s.id))); schnell[k] = b; }
+            foreach (var k in klassen) { float b = 1e9f; if (klassen.Count > 1) foreach (var s in CarSpecs.FuerKi(k)) b = Mathf.Min(b, track.LapTime(profil(s.id))); schnell[k] = b; }
             klassen.Sort((a, b) => schnell[a].CompareTo(schnell[b]));
             int ai = 0;
             for (int i = 0; i < klassen.Count; i++)
             {
-                int n = total / klassen.Count + (i < total % klassen.Count ? 1 : 0); bool meine = klassen[i] == spec.cls; int ich = meine ? Mein(n) : -1; var autos = CarSpecs.InClass(klassen[i]); int k = 0;
+                int n = total / klassen.Count + (i < total % klassen.Count ? 1 : 0); bool meine = klassen[i] == spec.cls; int ich = meine ? Mein(n) : -1; var autos = CarSpecs.FuerKi(klassen[i]); int k = 0;
                 for (int j = 0; j < n; j++)
                 {
                     if (j == ich) { liste.Add(new Platz { auto = carId, ich = true, klasse = klassen[i], nr = -1 }); continue; }

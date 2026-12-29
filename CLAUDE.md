@@ -239,3 +239,9 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - Streckendetails: `TrackBuilder.Details.cs` (Boxen, Tribünen, Banden, Dörfer, Stadtmöbel), Bausteine in `TrackBuilder.Teile.cs`. Menschen liegen auf Ebene 11 und werden je Stufe nur bis 160–700 m gezeichnet (`LeuteWeite`).
   Prüfen im Fenster: `-part details -track N` oder `-karte N` (nichts auf der Fahrbahn, Bildzeit mit und ohne).
 - Matter Lack auf dem Handy: Android nutzt die Unity-Stufe „Medium“, dort waren Echtzeit-Reflexionssonden aus. `Grafik.Anwenden` schaltet sie ein. Am PC nachstellen mit `-screen-quality Medium`; Grafikfehler vom Handy immer zuerst so prüfen.
+
+## Flauschi LMH (0.33)
+
+- Katzen-Hypercar auf Wunsch des Users nach einem Hello-Kitty-Auto: eigene Figur (keine geschützte), `Tools/blender/flauschi.py` auf Basis von `lmp()`. Ansicht von vorn: `SICHT=1.6,-7.4,1.7`.
+- `CarSpec.nurSpieler`: solche Autos fährt die KI nie. Gegner und Verkehr immer über `CarSpecs.FuerKi` auswählen, nicht `InClass`. Geprüft in `-part kamera`.
+- `MOD=<Ordner>` lässt `build_cars.py` Innenräume aus Modellen außerhalb von `Assets` bauen.
