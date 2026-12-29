@@ -10,7 +10,7 @@ namespace GT
 
         IEnumerator BodenTest(System.Action<bool> done)
         {
-            mode = 2; verkehrZahl = 0; mapMin = mapMax = Vector2.zero; autopilot = false; BuildSession(); yield return new WaitForSeconds(0.5f);
+            mode = 2; freiKarte = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-stadt") >= 0 ? 1 : 0; verkehrZahl = 0; mapMin = mapMax = Vector2.zero; autopilot = false; BuildSession(); yield return new WaitForSeconds(0.5f);
             testDrive = true; me.ai.active = false; const int Maske = ~(1 << 2); var ter = track.root.GetComponentInChildren<Terrain>(); var tp = ter.transform.position; var ts = ter.terrainData.size;
             float H(float x, float z) => ter.SampleHeight(new Vector3(x, 0, z)) + tp.y;
             int n = 0, loch = 0, steil = 0; float maxSteil = 0; Vector3 wo = default;

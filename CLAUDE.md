@@ -187,3 +187,12 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - Lage der Touch-Felder nur in `RaceInput.ZoneRaw(zone, Breite)`; `-part drift` prüft 120 Anordnungen auf Überlappung.
 - Drift-Taste: `RaceCar.Simcade.cs` (`driftIn`, `DriftHalten`): weniger Grip hinten, Lenkung gibt den Winkel vor (bis 42 Grad), Loslassen stabilisiert. Gilt in beiden Fahrmodellen, nur für das Spielerauto. Test `-part drift` (alle Autos).
 - `Teilchen.cs` + `Teilchen.shader`/`Spur.shader`: Qualm, Staub, Funken, Feuer und Reifenspuren laufen auf der Grafikkarte (Ringspeicher, ein Zeichenaufruf je Art). Ohne StructuredBuffer im Eckenschritt (`Teilchen.Geht`) bleiben die alten Partikelsysteme, dann ohne Spuren. `Lichtfaden`: TrailRenderer (Rücklicht nachts, Flügelwirbel). Bilder: `-part effekte -grafik 2` (braucht ein Fenster) → `shots/fx_*.png`.
+
+## Stadt & Highway (0.28)
+
+- Zweite freie Welt `Tracks.FreiStadt` (`stadt = true`), gewählt über `freiKarte` (0 Landstraße, 1 Stadt). Tests müssen `freiKarte` selbst setzen, sonst gilt die gespeicherte Wahl.
+- `TrackBuilder.Stadt.cs`: `Stadtplan` (Raster, Blöcke, Ringe) und Bau von Häusern, Laternen, Mittelwand, Brücken, Tunnel, Schildern. `TrackBuilder.Park` ist der ebene Platz der geladenen Welt (Stuntpark oder ganze Stadt).
+- `Haus.shader`: eine Fassade für alles, die Art steht in uv2.y (0–3 Häuser, 4 Beton, 5 Dach, 6 Gehweg, 7 Markierung, 8 Lampe, 9 Schild, 10 Blinklicht, 11 Tunnel). Räume hinter den Fenstern werden im Shader gerechnet, Reichweite `_GTRaum` je Grafikstufe.
+- `Landschaft.StadtKarte`: Häuser stehen als `y = 1000 + Höhe` in der Beleuchtungskarte.
+- Verkehr: `Bahn` (6 Highway-Spuren, 3 Ringstraßen in beide Richtungen; die Ringe kreuzen sich absichtlich nicht). `Track.minLat` hält die KI rechts der Mittelwand. Häuser liegen auf Ebene 10, die Kamera weicht ihnen aus.
+- Tests: `-part stadt`, `-part boden -stadt`, `-part ruckler -frei -stadt`; Bilder `-part stadtbild` (Fenster) → `shots/st_*.png`.

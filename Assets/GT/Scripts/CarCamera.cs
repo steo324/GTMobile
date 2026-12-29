@@ -126,12 +126,15 @@ namespace GT
                     Vector3 dir = Quaternion.AngleAxis(yaw, Vector3.up) * smoothDir;
                     float el = Mathf.Atan2(height, dist) + pitch * Mathf.Deg2Rad, len = Mathf.Sqrt(dist * dist + height * height);
                     Vector3 target = t.position - dir * (Mathf.Cos(el) * len) + Vector3.up * (Mathf.Sin(el) * len);
+                    // Haeuser, Bruecken und Tunnel der Stadt: vor der Wand bleiben
+                    Vector3 kopf0 = t.position + Vector3.up * 1.3f, weg0 = target - kopf0; float wand = 1; if (Physics.SphereCast(kopf0, 0.35f, weg0.normalized, out var hw, weg0.magnitude, 1 << TrackBuilder.HausEbene)) { wand = Mathf.Max(0.12f, hw.distance / weg0.magnitude); target = kopf0 + weg0 * wand; }
                     // nicht in den Boden
                     if (Physics.Raycast(target + Vector3.up * 5f, Vector3.down, out var hit, 10f, ~(1 << 2)))
                         target.y = Mathf.Max(target.y, hit.point.y + 0.8f);
                     // beim Umsehen (auch in der Pause) direkt folgen
                     bool free = yaw != 0 || pitch != 0;
                     pos = Time.timeScale == 0 ? target : Vector3.Lerp(pos, target, 1f - Mathf.Exp(-Time.deltaTime * (free ? 25f : 12f)));
+                    if (wand < 1) { var zuA = pos - kopf0; if (zuA.sqrMagnitude > (target - kopf0).sqrMagnitude) pos = kopf0 + zuA.normalized * (target - kopf0).magnitude; }
                     transform.position = pos;
                     // gerade nach vorn blickt die Kamera voraus, zur Seite gedreht aufs Auto
                     float ahead = 5f * Mathf.Clamp01(1f - Mathf.Abs(yaw) / 60f) * Mathf.Clamp01(1f - Mathf.Abs(pitch) / 40f);

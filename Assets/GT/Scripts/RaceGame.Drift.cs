@@ -33,7 +33,7 @@ namespace GT
             T("GPU-Teilchen", Teilchen.Geht, SystemInfo.graphicsDeviceName); int fehler = 0; Application.LogCallback cb = (m, s, t) => { if ((t == LogType.Error || t == LogType.Exception) && fehler++ < 5) L("    Meldung: " + m); }; Application.logMessageReceived += cb;
             foreach (bool n in new[] { false, true })
             {
-                nacht = n; mode = 2; verkehrZahl = 0; mapMin = mapMax = Vector2.zero; autopilot = false; BuildSession(); testDrive = true; me.ai.active = false; var c = me.car; cam.mode = CarCamera.Mode.Verfolger; selfTest = false; menuOpen = false; int g0 = Teilchen.Gesamt, s0 = Teilchen.SpurGesamt, f0 = Lichtfaden.Aktiv;
+                nacht = n; mode = 2; freiKarte = 0; verkehrZahl = 0; mapMin = mapMax = Vector2.zero; autopilot = false; BuildSession(); testDrive = true; me.ai.active = false; var c = me.car; cam.mode = CarCamera.Mode.Verfolger; selfTest = false; menuOpen = false; int g0 = Teilchen.Gesamt, s0 = Teilchen.SpurGesamt, f0 = Lichtfaden.Aktiv;
                 Setz(c, new Vector3(-60, TrackBuilder.ParkHoehe + 0.4f, -120), Quaternion.Euler(0, 90, 0), Vector3.right * 24); cam.Snap(); float t0 = Time.time; int bild = 0;
                 while (Time.time - t0 < 7f)
                 {

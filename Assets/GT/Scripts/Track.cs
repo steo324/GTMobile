@@ -24,6 +24,7 @@ namespace GT
         public Vector2[] bankVonBis;      // nur in diesen Abschnitten (m), sonst ueberall
         public float wiese = 14f, kies = 30f;            // Auslauf bis zur Mauer
         public bool frei;                 // offene Welt: Landstrasse ohne Mauern, Curbs und Boxen
+        public bool stadt;                // offene Welt mit Stadt neben der Start-Geraden, die Strasse ist ein Highway
     }
 
     public static class Tracks
@@ -37,6 +38,19 @@ namespace GT
                 new Vector3(0, 10, 0), new Vector3(250, 10, 0), new Vector3(400, 10, 0), new Vector3(650, 13, -50), new Vector3(880, 24, -230), new Vector3(980, 38, -500), new Vector3(890, 52, -760),
                 new Vector3(660, 60, -880), new Vector3(430, 52, -820), new Vector3(290, 44, -960), new Vector3(80, 46, -1110), new Vector3(-200, 58, -1080), new Vector3(-420, 67, -930), new Vector3(-650, 60, -980),
                 new Vector3(-900, 45, -900), new Vector3(-1050, 31, -660), new Vector3(-960, 22, -430), new Vector3(-1080, 16, -220), new Vector3(-900, 12, -20), new Vector3(-620, 10, 22), new Vector3(-380, 10, 0), new Vector3(-150, 10, 0),
+            },
+        };
+
+        /// <summary>Stadt mit Highway. Zwischen x = -900 und 900 ist die Strasse gerade und eben, rechts davon liegt die Stadt (Stadtplan).</summary>
+        public static readonly TrackDef FreiStadt = new TrackDef
+        {
+            id = "stadt", name = "Stadt & Highway", forest = 0.55f, width = 24f, grass = new Color(0.32f, 0.46f, 0.20f), berge = true, frei = true, stadt = true,
+            pts = new[]
+            {
+                new Vector3(-600, 10, 0), new Vector3(-300, 10, 0), new Vector3(0, 10, 0), new Vector3(300, 10, 0), new Vector3(600, 10, 0), new Vector3(900, 10, 0), new Vector3(1300, 12, 40), new Vector3(1750, 17, 70), new Vector3(2200, 25, -90),
+                new Vector3(2560, 33, -470), new Vector3(2720, 40, -980), new Vector3(2800, 42, -1520), new Vector3(2690, 38, -2130), new Vector3(2320, 31, -2660), new Vector3(1740, 25, -2900), new Vector3(1180, 24, -2780), new Vector3(700, 28, -2540), new Vector3(200, 36, -2620),
+                new Vector3(-300, 44, -2900), new Vector3(-880, 47, -3110), new Vector3(-1480, 42, -2980), new Vector3(-1970, 34, -2600), new Vector3(-2230, 28, -2060), new Vector3(-2200, 24, -1500), new Vector3(-2330, 20, -950), new Vector3(-2230, 15, -420),
+                new Vector3(-1880, 12, -70), new Vector3(-1420, 10, 15), new Vector3(-900, 10, 0),
             },
         };
 
@@ -351,7 +365,9 @@ namespace GT
         }
 
         /// <summary>Fahrspur fuer den Verkehr: dieselbe Strasse, rechts gefahren, auf Wunsch in Gegenrichtung.</summary>
-        public Track Spur(bool gegen)
+        public Track Spur(bool gegen) => Spur(gegen, halfWidth * 0.5f);
+        public float minLat = -99;       // Highway: links davon steht die Mittelwand
+        public Track Spur(bool gegen, float versatz, float links = -99)
         {
             var t = (Track)MemberwiseClone();
             if (gegen)
@@ -360,7 +376,7 @@ namespace GT
                 t.center = new List<Vector3>(center); t.center.Reverse(); t.right = new List<Vector3>(); for (int i = N - 1; i >= 0; i--) t.right.Add(-right[i]);
                 t.curvature = R(curvature, -1); t.tan = R(tan, -1); t.kuppe = R(kuppe, 1); t.steig = R(steig, -1); t.wall = new[] { R(wall[1], 1), R(wall[0], 1) };
             }
-            t.lineOffset = new float[N]; for (int i = 0; i < N; i++) t.lineOffset[i] = halfWidth * 0.5f;
+            t.lineOffset = new float[N]; for (int i = 0; i < N; i++) t.lineOffset[i] = versatz; t.minLat = links;
             t.Auswerten(); return t;
         }
 

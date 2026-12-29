@@ -76,6 +76,7 @@ namespace GT
                 int oi = kennt ? of.idx : track.Nearest(oOrt, idx, reise ? 110 : 48);
                 float ahead = track.Delta(idx, oi) * track.spacing;
                 float oLat = kennt ? of.quer : track.Lateral(oOrt, oi);
+                if (track.minLat > -90 && oLat < track.minLat - 1.6f) continue;      // jenseits der Mittelwand
                 if (reise && ahead > 0)
                 {
                     // Landstrasse: Gegenverkehr frueh sehen und so bremsen, dass es hinter dem Vordermann reicht
@@ -91,7 +92,7 @@ namespace GT
                 if (Mathf.Abs(latGap) < 2.4f && (closing > -0.5f || ahead < 8f))
                 {
                     // Platz links/rechts vom anderen Auto?
-                    float roomL = (oLat - 2.4f) - (-hw), roomR = hw - (oLat + 2.4f);
+                    float roomL = (oLat - 2.4f) - Mathf.Max(-hw, track.minLat), roomR = hw - (oLat + 2.4f);
                     // Ueberholen nur auf Geraden beginnen bzw. fortsetzen, wenn schon daneben
                     bool straight = Mathf.Abs(track.lineK[idx]) < 0.004f && Mathf.Abs(track.lineK[track.Wrap(idx + 20)]) < 0.005f;
                     // langsames/stehendes Auto vor uns: auch in Kurven vorbei (sonst staut sich das ganze Feld)
@@ -129,7 +130,7 @@ namespace GT
             if (verkehr) { wantLane = 0; grenzL = -99f; grenzR = 99f; if (speedCap < 5f) festTimer = 0; }      // Alltagsverkehr bleibt auf seiner Spur und wartet hinter Hindernissen
             if (grenzL > grenzR) { eng = true; grenzL = grenzR = (grenzL + grenzR) * 0.5f; }      // dazwischen eingeklemmt: Mitte halten und zurueckfallen
             if (grenzL > -90f || grenzR < 90f) wantLane = Mathf.Clamp(wantLane, grenzL - track.lineOffset[idx], grenzR - track.lineOffset[idx]);
-            float laneMin = -hw - track.lineOffset[idx], laneMax = hw - track.lineOffset[idx];
+            float laneMin = Mathf.Max(-hw, track.minLat) - track.lineOffset[idx], laneMax = hw - track.lineOffset[idx];
             wantLane = Mathf.Clamp(wantLane, laneMin, laneMax);
             bool draengt = track.lineOffset[idx] + lane < grenzL || track.lineOffset[idx] + lane > grenzR;
             lane = Mathf.MoveTowards(lane, wantLane, (1.2f + speed * 0.03f) * (draengt ? 2.5f : 1f) * dt);

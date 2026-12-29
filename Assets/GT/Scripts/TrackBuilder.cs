@@ -18,6 +18,7 @@ namespace GT
 
         public static Track Build(TrackDef def)
         {
+            Park = def.stadt ? Stadtplan.Rand : Stuntpark;
             var t = Track.Sample(def);
             t.root = new GameObject("Strecke " + def.name);
             t.ComputeRacingLine();
@@ -137,7 +138,7 @@ namespace GT
                     {
                         float lat = ws < 0 ? -hw + 2f * hw * c / cols : ws == 1 ? (c == 9 ? mauer + 0.1f : -hw + hw * c / 4f) : c == 0 ? -mauer - 0.1f : -hw + hw * (c - 1) / 4f;
                         v.Add(P(t, i, lat, Crown(t, Mathf.Clamp(lat, -hw, hw))));
-                        uv.Add(new Vector2(lat, i * t.spacing)); uv2.Add(new Vector2(lat - t.lineOffset[w], brems[w]));
+                        uv.Add(new Vector2(lat, i * t.spacing)); uv2.Add(t.def.stadt ? new Vector2(30, 0) : new Vector2(lat - t.lineOffset[w], brems[w]));      // Highway: keine Rennspur aus Gummi
                     }
                 }
                 Strip(tri, end - start, cols + 1);
@@ -414,7 +415,7 @@ namespace GT
                             h = Mathf.Lerp(roadH[idx] - 0.3f, g, f);
                         }
                     }
-                    if (t.def.frei) h = ParkGelaende(wx, wz, h);
+                    if (t.def.frei) h = ParkGelaende(wx, wz, h, t.def.stadt ? 170 : 75);
                     heights[z, x] = Mathf.Clamp01((h - baseY) / height);
                 }
             td.SetHeights(0, 0, heights);

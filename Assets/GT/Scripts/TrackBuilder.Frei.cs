@@ -7,11 +7,12 @@ namespace GT
     public static partial class TrackBuilder
     {
         // Stuntpark: ebene Asphaltflaeche innen neben der Start-Geraden
-        public static readonly Rect Park = Rect.MinMaxRect(-90, -243, 210, -5.6f);
+        static readonly Rect Stuntpark = Rect.MinMaxRect(-90, -243, 210, -5.6f);
+        public static Rect Park = Stuntpark;                                    // ebener Platz der geladenen Welt: Stuntpark oder Stadt
         public const float ParkHoehe = 9.915f;
         public static float ZumPark(float x, float z) { float dx = Mathf.Max(0, Mathf.Max(Park.xMin - x, x - Park.xMax)), dz = Mathf.Max(0, Mathf.Max(Park.yMin - z, z - Park.yMax)); return Mathf.Sqrt(dx * dx + dz * dz); }
         /// <summary>Gelaende rund um den Park einebnen.</summary>
-        static float ParkGelaende(float x, float z, float h) { float d = ZumPark(x, z); if (d > 75) return h; float f = Mathf.InverseLerp(4, 75, d); return Mathf.Lerp(ParkHoehe - 0.45f, h, f * f * (3 - 2 * f)); }
+        static float ParkGelaende(float x, float z, float h, float weit) { float d = ZumPark(x, z); if (d > weit) return h; float f = Mathf.InverseLerp(4, weit, d); return Mathf.Lerp(ParkHoehe - 0.45f, h, f * f * (3 - 2 * f)); }
 
         static void Flaeche(List<Vector3> v, List<Vector2> uv, List<int> tri, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 aussen, Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud)
         {
@@ -20,8 +21,23 @@ namespace GT
             if (Vector3.Dot(n, aussen) >= 0) tri.AddRange(new[] { s, s + 1, s + 2, s, s + 2, s + 3 }); else tri.AddRange(new[] { s, s + 2, s + 1, s, s + 3, s + 2 });
         }
 
+        static void Schanze(Track t, Material beton, Vector3 ort, float dreh, float b, float l, float h, float form = 1.6f)
+        {
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>(); var q = Quaternion.Euler(0, dreh, 0); const int n = 14; float hb = b / 2;
+            Vector3 W(float x, float y, float z) => ort + q * new Vector3(x, y, z); float Y(int i) => h * Mathf.Pow(i / (float)n, form);
+            for (int i = 0; i < n; i++)
+            {
+                float z0 = l * i / n, z1 = l * (i + 1) / n, y0 = Y(i), y1 = Y(i + 1);
+                Flaeche(v, uv, tri, W(-hb, y0, z0), W(-hb, y1, z1), W(hb, y1, z1), W(hb, y0, z0), Vector3.up, new Vector2(0, z0 / 4), new Vector2(0, z1 / 4), new Vector2(b / 4, z1 / 4), new Vector2(b / 4, z0 / 4));
+                foreach (int s in new[] { -1, 1 }) Flaeche(v, uv, tri, W(s * hb, 0, z0), W(s * hb, y0, z0), W(s * hb, y1, z1), W(s * hb, 0, z1), q * Vector3.right * s, new Vector2(z0 / 4, 0), new Vector2(z0 / 4, y0 / 4), new Vector2(z1 / 4, y1 / 4), new Vector2(z1 / 4, 0));
+            }
+            Flaeche(v, uv, tri, W(-hb, 0, l), W(-hb, h, l), W(hb, h, l), W(hb, 0, l), q * Vector3.forward, Vector2.zero, new Vector2(0, h / 4), new Vector2(b / 4, h / 4), new Vector2(b / 4, 0));
+            MakeMesh(t, "Schanze", v, uv, tri, beton, SurfaceType.Concrete, true);
+        }
+
         static void BuildFrei(Track t)
         {
+            if (t.def.stadt) { BuildStadt(t); return; }
             // Mittellinie: Gegenverkehr
             var weiss = Mats.BauFarbe(new Color(0.88f, 0.88f, 0.85f), 0.3f); var strich = new MeshBatch();
             for (int i = 0; i + 1 < t.N; i += 5) strich.Box(P(t, i, 0, 0.004f), new Vector3(0.14f, 0.012f, 3.4f), Quaternion.LookRotation(t.Forward(i), t.Up(i)), weiss, Vector2.one);
@@ -39,19 +55,7 @@ namespace GT
 
             // Schanzen: Ort, Richtung (Grad), Breite, Laenge, Hoehe
             var beton = Mats.Bau(Tex.Concrete(), 0.15f, new Color(0.95f, 0.62f, 0.25f)); Vector3 O(float x, float z) => new Vector3(x, ParkHoehe - 0.02f, z);
-            void Schanze(Vector3 ort, float dreh, float b, float l, float h, float form = 1.6f)
-            {
-                var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>(); var q = Quaternion.Euler(0, dreh, 0); const int n = 14; float hb = b / 2;
-                Vector3 W(float x, float y, float z) => ort + q * new Vector3(x, y, z); float Y(int i) => h * Mathf.Pow(i / (float)n, form);
-                for (int i = 0; i < n; i++)
-                {
-                    float z0 = l * i / n, z1 = l * (i + 1) / n, y0 = Y(i), y1 = Y(i + 1);
-                    Flaeche(v, uv, tri, W(-hb, y0, z0), W(-hb, y1, z1), W(hb, y1, z1), W(hb, y0, z0), Vector3.up, new Vector2(0, z0 / 4), new Vector2(0, z1 / 4), new Vector2(b / 4, z1 / 4), new Vector2(b / 4, z0 / 4));
-                    foreach (int s in new[] { -1, 1 }) Flaeche(v, uv, tri, W(s * hb, 0, z0), W(s * hb, y0, z0), W(s * hb, y1, z1), W(s * hb, 0, z1), q * Vector3.right * s, new Vector2(z0 / 4, 0), new Vector2(z0 / 4, y0 / 4), new Vector2(z1 / 4, y1 / 4), new Vector2(z1 / 4, 0));
-                }
-                Flaeche(v, uv, tri, W(-hb, 0, l), W(-hb, h, l), W(hb, h, l), W(hb, 0, l), q * Vector3.forward, Vector2.zero, new Vector2(0, h / 4), new Vector2(b / 4, h / 4), new Vector2(b / 4, 0));
-                MakeMesh(t, "Schanze", v, uv, tri, beton, SurfaceType.Concrete, true);
-            }
+            void Schanze(Vector3 ort, float dreh, float b, float l, float h, float form = 1.6f) => TrackBuilder.Schanze(t, beton, ort, dreh, b, l, h, form);
             Schanze(O(-30, -75), 90, 8, 14, 1.5f); Schanze(O(30, -75), -90, 9, 18, 1.4f, 1f);                       // kleiner Sprung mit Landehang
             Schanze(O(150, -150), -90, 9, 22, 3.2f); Schanze(O(66, -150), 90, 11, 28, 3f, 1f);                       // grosser Sprung
             Schanze(O(-70, -195), 90, 8, 16, 2f, 1f); Schanze(O(-28, -195), -90, 8, 16, 2f, 1f);                     // Tafelberg

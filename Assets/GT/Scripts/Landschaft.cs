@@ -109,7 +109,21 @@ namespace GT
             if (t.def.frei)      // Stuntpark: Asphalt, keine Pflanzen
                 for (int z = 0; z < res; z++) for (int x = 0; x < res; x++)
                     { float d = TrackBuilder.ZumPark(ecke.x + (x + 0.5f) * zelle, ecke.y + (z + 0.5f) * zelle); if (d < 12) { var k = karte[z * res + x]; if (d < 1) k.x = TrackBuilder.ParkHoehe; k.y = Mathf.Min(k.y, d < 1 ? -1 : d); k.z = 0.3f; karte[z * res + x] = k; } }
+            if (t.def.stadt) StadtKarte(t);
             bloecke.Dispose(); pkt.Dispose(); recht.Dispose(); wand.Dispose(); hh.Dispose();
+        }
+        /// <summary>Haeuser (y = 1000 + Hoehe), Parks und Tunnel eintragen; an Bruecken waechst nichts.</summary>
+        void StadtKarte(Track t)
+        {
+            void Rechteck(Rect r, System.Func<float4, float4> f)
+            {
+                int x0 = Mathf.Max(0, Mathf.CeilToInt((r.xMin - ecke.x) / zelle - 0.5f)), x1 = Mathf.Min(res - 1, Mathf.FloorToInt((r.xMax - ecke.x) / zelle - 0.5f)), z0 = Mathf.Max(0, Mathf.CeilToInt((r.yMin - ecke.y) / zelle - 0.5f)), z1 = Mathf.Min(res - 1, Mathf.FloorToInt((r.yMax - ecke.y) / zelle - 0.5f));
+                for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) karte[z * res + x] = f(karte[z * res + x]);
+            }
+            foreach (var s in TrackBuilder.Sperren) Rechteck(new Rect(s.x - s.z, s.y - s.z, s.z * 2, s.z * 2), k => { k.z = Mathf.Max(k.z, 0.3f); return k; });
+            foreach (var h in TrackBuilder.Kloetze) Rechteck(h.r, k => { k.y = 1000 + h.h; k.z = 1; return k; });
+            for (int i = 0; i < Stadtplan.NX; i++) for (int j = 0; j < Stadtplan.NZ; j++) if (Stadtplan.Was(i, j) == Stadtplan.Art.Park) { var b = Stadtplan.Block(i, j); Rechteck(new Rect(b.x + 5, b.y + 5, b.width - 10, b.height - 10), k => new float4(Stadtplan.H + Stadtplan.Stufe, 15, 0, 0)); }
+            for (int i = TrackBuilder.Tunnel.x; i < TrackBuilder.Tunnel.y; i += 2) { var c = t.center[t.Wrap(i)]; Rechteck(new Rect(c.x - 11, c.z - 11, 22, 22), k => { k.y = 1007; k.z = 1; return k; }); }
         }
 
         const int Block = 64; bool lang; NativeArray<int> nah;
@@ -234,6 +248,7 @@ namespace GT
                         for (int s = 0; s < n; s++) { Setzen("Stein" + (1 + ((StabilerHash((int)((x - ecke.x) / Parzelle) + "s" + (int)((z - ecke.y) / Parzelle)) & 0xffff) + s % 2) % 6), x + (Rand01(rnd) - 0.5f) * 4, z + (Rand01(rnd) - 0.5f) * 4, 0.12f, true); steine++; }
                     }
                 }
+            if (t.def.stadt) { int nr = 0; foreach (var b in TrackBuilder.Stadtbaeume) { Setzen(nr++ % 4 == 0 ? "Buche" : "Birke", b.x, b.z, 0, false); Bestand(b.x, b.z, 4.6f, 0.6f); baeume++; } }
             foreach (var kv in sammeln)
             {
                 var a = arten[kv.Key.Item2]; var l = kv.Value;
@@ -315,7 +330,7 @@ namespace GT
         /// <summary>Hindernis ueber dem Boden (Hoehe) und wie viel es verdeckt (0..1).</summary>
         static void Hindernis(float4 k, out float hoch, out float dicht)
         {
-            bool haus = k.z > 0.5f && k.y > 16; dicht = haus ? 1 : k.w * 0.8f; hoch = haus ? HausHoehe : KronenHoehe * math.smoothstep(0.05f, 0.5f, k.w);
+            bool haus = k.z > 0.5f && k.y > 16; dicht = haus ? 1 : k.w * 0.8f; hoch = haus ? (k.y > 900 ? k.y - 1000 : HausHoehe) : KronenHoehe * math.smoothstep(0.05f, 0.5f, k.w);
         }
 
         [BurstCompile]

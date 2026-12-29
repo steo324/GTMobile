@@ -291,7 +291,7 @@ namespace GT
                 if (input.ShiftUp) me.car.Shift(1);
                 if (input.ShiftDown) me.car.Shift(-1);
                 if (input.CameraNext) cam.Next();
-                if (input.ResetCar && state == State.Racing && !me.finished) { me.ai.idx = me.idx; me.ai.Respawn(); me.lapInvalid = true; Msg(frei ? "Zurück auf der Straße und repariert" : "Zurückgesetzt und repariert – Runde ungültig", 2f); }
+                if (input.ResetCar && state == State.Racing && !me.finished) { if (!StadtZurueck()) { me.ai.idx = me.idx; me.ai.Respawn(); } me.lapInvalid = true; Msg(frei ? "Zurück auf der Straße und repariert" : "Zurückgesetzt und repariert – Runde ungültig", 2f); }
                 if (!netRace && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) PlaceGrid();
             }
             bool camPage = menuOpen && page == Page.Kamera;
@@ -630,7 +630,12 @@ namespace GT
             }
             GUI.color = Color.white; GUI.DrawTexture(r, kartenBild);
             var sf = Map(track.center[0]);
-            if (frei) { var a = Map(new Vector3(TrackBuilder.Park.xMin, 0, TrackBuilder.Park.yMax)); Fill(new Rect(a.x, a.y, TrackBuilder.Park.width * s, TrackBuilder.Park.height * s), new Color(0.95f, 0.55f, 0.2f, 0.7f)); }
+            if (Stadt)
+            {
+                var st = new Color(0.9f, 0.9f, 0.9f, 0.55f); var ra = Stadtplan.Rand; var a = Map(new Vector3(ra.xMin, 0, ra.yMax)); Fill(new Rect(a.x, a.y, ra.width * s, ra.height * s), new Color(0.95f, 0.55f, 0.2f, 0.35f));
+                foreach (float x in Stadtplan.SX) { a = Map(new Vector3(x, 0, ra.yMax)); Fill(new Rect(a.x - 0.5f, a.y, 1, ra.height * s), st); } foreach (float z in Stadtplan.SZ) { a = Map(new Vector3(ra.xMin, 0, z)); Fill(new Rect(a.x, a.y - 0.5f, ra.width * s, 1), st); }
+            }
+            else if (frei) { var a = Map(new Vector3(TrackBuilder.Park.xMin, 0, TrackBuilder.Park.yMax)); Fill(new Rect(a.x, a.y, TrackBuilder.Park.width * s, TrackBuilder.Park.height * s), new Color(0.95f, 0.55f, 0.2f, 0.7f)); }
             else Fill(new Rect(sf.x - 4, sf.y - 4, 8, 8), Color.black);
             foreach (var rc in racers)
             {
@@ -923,6 +928,8 @@ namespace GT
             if (part != "") runs = new int[0][];
             if (part == "feldbild") yield return FeldBilder(args, r => fail |= !r);
             if (part == "frei") yield return FreiTest(r => fail |= !r);
+            if (part == "stadt") yield return StadtTest(r => fail |= !r);
+            if (part == "stadtbild") yield return StadtBilder(args, r => fail |= !r);
             if (part == "drift") yield return DriftTest(r => fail |= !r);
             if (part == "effekte") yield return EffektBilder(r => fail |= !r);
             if (part == "boden") yield return BodenTest(r => fail |= !r);

@@ -33,6 +33,7 @@ if [ "${T:-feld}" = feld ]; then
   for x in Kometa:5:60:2 Orca:0:60:1 Porsche992:1:60:1; do IFS=: read c t g r <<< "$x"; go multi_${c}_$t -car $c -track $t -gegner $g -runden $r -multi; done
   for c in Porsche992 Kompakt Rallye; do go frei_$c -part frei -car $c; done
   for c in Porsche992 P963; do go boden_$c -part boden -car $c; done      # ganze Karte: nirgends durchfallen
+  for c in Porsche992 Kompakt P963; do go stadt_$c -part stadt -car $c; done; go bodenstadt -part boden -car Porsche992 -stadt
 fi
 if [ -z "$T" ] || [ "$T" = kamera ]; then go kamera -part kamera; go drift -part drift; fi
 # Mehrspieler: drei Spiele in Echtzeit auf einem PC (nur 127.0.0.1)

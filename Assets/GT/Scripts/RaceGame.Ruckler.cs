@@ -13,7 +13,7 @@ namespace GT
             QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; Time.captureDeltaTime = 0; Grafik.Auto = false;
             if (int.TryParse(Arg(System.Environment.GetCommandLineArgs(), "-track"), out int nt)) trackIdx = nt;
             if (int.TryParse(Arg(System.Environment.GetCommandLineArgs(), "-gegner"), out int ng)) opponents = ng; else opponents = 7;
-            mode = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-frei") >= 0 ? 2 : 0; mapMin = mapMax = Vector2.zero; CarDamage.Level = 2;
+            mode = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-frei") >= 0 ? 2 : 0; freiKarte = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-stadt") >= 0 ? 1 : 0; mapMin = mapMax = Vector2.zero; CarDamage.Level = 2;
             FahrTakt.Aus = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-einzeln") >= 0;
             BuildSession(); menuOpen = false; cam.mode = CarCamera.Mode.Verfolger; cam.enabled = true; cam.Snap();
             autopilot = true; me.ai.active = true;

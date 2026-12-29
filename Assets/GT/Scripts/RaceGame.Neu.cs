@@ -26,7 +26,7 @@ namespace GT
             }
             else
             {
-                mode = 2; verkehrZahl = 20; autopilot = true; selfTest = true; BuildSession(); selfTest = false; menuOpen = false; cam.mode = CarCamera.Mode.Verfolger; cam.Snap(); yield return Bild("strasse", 60);
+                mode = 2; freiKarte = 0; verkehrZahl = 20; autopilot = true; selfTest = true; BuildSession(); selfTest = false; menuOpen = false; cam.mode = CarCamera.Mode.Verfolger; cam.Snap(); yield return Bild("strasse", 60);
                 cam.enabled = false; var ct = cam.transform; ct.position = new Vector3(-150, 75, 60); ct.LookAt(new Vector3(70, 5, -130)); yield return Bild("park");
                 ct.position = new Vector3(120, 13, -40); ct.LookAt(new Vector3(60, 11, -160)); yield return Bild("schanzen"); int i = track.N * 2 / 5; ct.position = track.center[i] + Vector3.up * 3; ct.LookAt(track.center[i + 25] + Vector3.up); yield return Bild("huegel");
                 ct.position = track.center[i] + Vector3.up * 40 + track.right[i] * 50; ct.LookAt(track.center[i + 50]); yield return Bild("oben"); cam.enabled = true;

@@ -8,28 +8,27 @@ namespace GT
     public partial class RaceGame
     {
         bool frei; int sitzung, verkehrZahl = 12;      // frei: die laufende Sitzung ist freie Fahrt (mode ist die Auswahl im Menue)
-        TrackDef Strecke => frei ? Tracks.Frei : Tracks.All[trackIdx];
+        TrackDef Strecke => frei ? (freiKarte == 1 ? Tracks.FreiStadt : Tracks.Frei) : Tracks.All[trackIdx];
         Terrain gelaende; public int gehoben;
         Track spurHin, spurHer; Rect freiGrenze; System.Random verkehrRnd;
         float vMaxHeute, driftPunkte, driftPause, driftBest, sprungBest, luft, naechsteRunde; Vector3 absprung; bool imPark;
         readonly List<Vector4> stammNah = new List<Vector4>(); CapsuleCollider[] staemme;
 
-        void LadeFrei() { verkehrZahl = Mathf.Clamp(PlayerPrefs.GetInt("gt.verkehr", 12), 0, 30); driftBest = PlayerPrefs.GetFloat("gt.drift", 0); sprungBest = PlayerPrefs.GetFloat("gt.sprung", 0); }
+        void LadeFrei() { freiKarte = Mathf.Clamp(PlayerPrefs.GetInt("gt.freikarte", 1), 0, 1); verkehrZahl = Mathf.Clamp(PlayerPrefs.GetInt("gt.verkehr", 12), 0, 30); driftBest = PlayerPrefs.GetFloat("gt.drift", 0); sprungBest = PlayerPrefs.GetFloat("gt.sprung", 0); }
 
         /// <summary>Verkehr aufstellen: Serienautos auf der rechten Spur, in beiden Richtungen.</summary>
         void FreiAufbauen()
         {
-            spurHin = track.Spur(false); spurHer = track.Spur(true); verkehrRnd = new System.Random(77);
+            BahnenBauen(); verkehrRnd = new System.Random(77);
             var ter = track.root.GetComponentInChildren<Terrain>(); var tp = ter.transform.position; var ts = ter.terrainData.size; freiGrenze = new Rect(tp.x + 40, tp.z + 40, ts.x - 80, ts.z - 80);
             var arten = new List<CarSpec>(); foreach (var k in new[] { "strasse", "strasse", "muscle", "sport" }) arten.AddRange(CarSpecs.InClass(k));
-            var hin = spurHin.SpeedProfile(0.45f, vMax: 25f, bremse: 0.5f); var her = spurHer.SpeedProfile(0.45f, vMax: 25f, bremse: 0.5f);
             for (int i = 0; i < verkehrZahl; i++)
             {
-                bool gegen = i % 2 == 1; string id = arten[verkehrRnd.Next(arten.Count)].id; int liv = CarSpawner.KiLivery(id, livery, i);
+                string id = arten[verkehrRnd.Next(arten.Count)].id; int liv = CarSpawner.KiLivery(id, livery, i);
                 var r = new Racer { verkehr = true, livery = liv, color = new Color(0.3f, 0.75f, 1f), name = "Verkehr " + (i + 1), klasse = CarSpecs.Get(id).cls };
                 r.car = CarSpawner.Build(id, liv, r.name, true); r.car.gameObject.AddComponent<AudioSource>(); var au = r.car.gameObject.AddComponent<CarAudio>(); au.car = r.car; au.spatial = true; r.car.gameObject.AddComponent<CarDust>().car = r.car;
                 r.car.automatic = true; r.car.steerAssist = false; r.car.abs = 1; r.car.tc = 2;
-                var a = r.ai = r.car.gameObject.AddComponent<AiDriver>(); a.car = r.car; r.car.fahrer = a; a.track = gegen ? spurHer : spurHin; a.profile = gegen ? her : hin; a.verkehr = a.gegenverkehr = true;
+                var a = r.ai = r.car.gameObject.AddComponent<AiDriver>(); a.car = r.car; r.car.fahrer = a; { var b = bahnen[i % bahnen.Count]; a.track = b.t; a.profile = b.tempo; } a.verkehr = a.gegenverkehr = true;
                 a.basePace = 0.8f + 0.3f * (float)verkehrRnd.NextDouble(); { var rn = r; a.OnAus = x => { rn.finishTime = -1; if (selfTest) L($"      Ausfall {rn.name}: {x.lastReason}"); }; } SchadenAn(r);
                 racers.Add(r); AiDriver.AllCars.Add(r.car); feld.Dazu(r.car, false);
             }
@@ -39,8 +38,9 @@ namespace GT
         {
             AiDriver.Place(me.car, spurHin, 2, spurHin.lineOffset[0]); me.idx = 2; me.ai.track = spurHin; me.ai.gegenverkehr = true; me.ai.idx = 2; me.lap = 0;
             state = State.Racing; raceStart = Time.time; vMaxHeute = driftPunkte = driftPause = luft = 0; naechsteRunde = 0;
-            int z = 0; foreach (var r in racers) { r.car.inputLocked = false; if (r.verkehr) VerkehrSetzen(r, 0.03f + 0.94f * z++ / Mathf.Max(1, verkehrZahl)); }
-            Msg("Freie Fahrt – rechts neben der Straße liegt der Stuntpark", 5f);
+            int z = 0; foreach (var r in racers) { r.car.inputLocked = false; if (r.verkehr && !Stadt) VerkehrSetzen(r, 0.03f + 0.94f * z++ / Mathf.Max(1, verkehrZahl)); }
+            if (Stadt) StadtNachfuehren(me.car.transform.position, true);
+            Msg(Stadt ? "Freie Fahrt – durch die Lücke in der Wand geht es rechts in die Stadt" : "Freie Fahrt – rechts neben der Straße liegt der Stuntpark", 5f);
         }
 
         /// <summary>Auto auf seine Spur setzen; anteil = Stelle auf der Runde. False: dort ist kein Platz.</summary>
@@ -58,7 +58,7 @@ namespace GT
             me.idx = track.Nearest(p, Time.time > naechsteRunde ? -1 : me.idx, 25); if (!me.ai.active) me.ai.idx = me.idx;
             if (Time.time > naechsteRunde)
             {
-                naechsteRunde = Time.time + 0.5f; VerkehrNachfuehren(p);
+                Shader.SetGlobalFloat("_GTRaum", Grafik.Stufe switch { 0 => 0, 1 => 35, 2 => 80, _ => 130 }); naechsteRunde = Time.time + 0.5f; if (Stadt) StadtNachfuehren(p); else VerkehrNachfuehren(p);
                 if (!freiGrenze.Contains(new Vector2(p.x, p.z)) || p.y < -200) { me.ai.idx = me.idx; me.ai.Respawn("Rand der Karte"); Msg("Hier endet die Karte – zurück auf die Straße", 3f); }
             }
             Baumstaemme(p);
@@ -129,8 +129,7 @@ namespace GT
 
         void ZumStuntpark()
         {
-            menuOpen = false; if (!frei) return; var c = me.car; var p = new Vector3(60, TrackBuilder.ParkHoehe + 0.45f, -22); c.rb.position = p; c.rb.rotation = Quaternion.Euler(0, 180, 0); c.transform.SetPositionAndRotation(p, Quaternion.Euler(0, 180, 0));
-            c.ResetState(); if (c.damage) c.damage.Repair(); cam.Snap(); luft = 0; naechsteRunde = 0;
+            if (frei) Springe(new Vector3(60, TrackBuilder.ParkHoehe, -22), Quaternion.Euler(0, 180, 0));
         }
 
         void FreiHud(float W)
@@ -143,16 +142,18 @@ namespace GT
 
         void FreiMenue()
         {
-            GUILayout.Label("Offene Welt: 6 km Landstraße durch Wald und Hügel, Wiesen zum Querfeldeinfahren und ein Stuntpark mit Schanzen, Driftkreis und Slalom. Keine Runden, keine Regeln.", small);
+            GUILayout.BeginHorizontal(); for (int k = 0; k < 2; k++) if (GUILayout.Toggle(freiKarte == k, FreiNamen[k], btn) && freiKarte != k) { freiKarte = k; PlayerPrefs.SetInt("gt.freikarte", k); } GUILayout.EndHorizontal();
+            GUILayout.Label(freiKarte == 1 ? "Offene Welt: 14,5 km Highway mit sechs Spuren, Brücken und Tunnel um eine Stadt mit Hochhäusern, Parks, Driftplatz und Schanzen. Verkehr auf dem Highway und in den Straßen." : "Offene Welt: 6 km Landstraße durch Wald und Hügel, Wiesen zum Querfeldeinfahren und ein Stuntpark mit Schanzen, Driftkreis und Slalom. Keine Runden, keine Regeln.", small);
             verkehrZahl = Stepper("Autos im Verkehr", verkehrZahl, 0, 30, false, 5);
-            if (frei) { GUILayout.BeginHorizontal(); if (GUILayout.Button("Zum Stuntpark", btn)) ZumStuntpark(); if (GUILayout.Button("Zur Straße", btn)) { me.ai.idx = me.idx; me.ai.Respawn(); menuOpen = false; } GUILayout.EndHorizontal(); }
+            if (Stadt && freiKarte == 1) StadtZiele();
+            else if (frei && !Stadt && freiKarte == 0) { GUILayout.BeginHorizontal(); if (GUILayout.Button("Zum Stuntpark", btn)) ZumStuntpark(); if (GUILayout.Button("Zur Straße", btn)) { me.ai.idx = me.idx; me.ai.Respawn(); menuOpen = false; } GUILayout.EndHorizontal(); }
         }
 
         /// <summary>"-part frei": Boden ohne Kanten, Schanze, Verkehr, Fahrt durchs Gelaende, Kartenrand.</summary>
         IEnumerator FreiTest(System.Action<bool> done)
         {
             bool ok = true; void T(string n, bool b, string s) { L($"  {(b ? "OK    " : "FEHLER")} {n}: {s}"); ok &= b; }
-            mode = 2; verkehrZahl = 20; mapMin = mapMax = Vector2.zero; autopilot = true; BuildSession(); yield return new WaitForSeconds(0.5f);
+            mode = 2; freiKarte = 0; verkehrZahl = 20; mapMin = mapMax = Vector2.zero; autopilot = true; BuildSession(); yield return new WaitForSeconds(0.5f);
             // Boden quer zur Strasse abtasten: keine Stufen, keine Loecher
             float stufe = 0, wo = 0; int loch = 0; const int Maske = ~(1 << 2);
             for (int i = 0; i < track.N; i += 7) for (int s = -1; s <= 1; s += 2)
