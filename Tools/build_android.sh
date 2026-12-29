@@ -2,7 +2,8 @@
 # Baut die Android-APK (Batch) nach Builds/Android/GTMobile.apk. Braucht "Android Build Support" im Unity Hub.
 L="$TEMP/gtm_android.log"
 "/c/Program Files/Unity/Hub/Editor/6000.0.85f2/Editor/Unity.exe" -batchmode -quit -projectPath "$(pwd -W)" -buildTarget Android -executeMethod GT.EditorTools.BuildAndroid.Build -logFile "$L"
-echo "exit=$?"
+R=$?; echo "exit=$R"
+[ "$R" = 0 ] || { grep -m3 -iE "fatal|another Unity|error" "$L"; echo "BAU FEHLGESCHLAGEN: die alte APK liegt noch da, nicht veroeffentlichen"; exit 1; }
 grep -E "error CS|BUILD|Android Build Support" "$L" | sort -u
 if grep -q "Shader error" "$L"; then grep "Shader error" "$L" | sort -u; echo "SHADERFEHLER: nicht veroeffentlichen"; exit 1; fi
 # Unity entfernt "unbenutzte" Klassen: ohne TerrainCollider faellt man auf dem Handy durch die Wiese (am PC nicht zu sehen)
