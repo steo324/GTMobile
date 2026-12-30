@@ -31,6 +31,30 @@ namespace GT
             ["Isar"] = new[] { .59f, .559f, 2.348f, .21f, .047f, .595f, .71f, -2.358f, .195f, .09f }, ["Cinghiale"] = new[] { .63f, .466f, 2.169f, .17f, .074f, .56f, .703f, -2.229f, .24f, .083f },
             ["Neckar"] = new[] { .655f, .655f, 2.00f, .108f, .09f, .464f, .70f, -2.276f, .326f, .035f }, ["Kea"] = new[] { .642f, .502f, 2.109f, .153f, .09f, .563f, .63f, -2.236f, .223f, .10f },
             ["Zenit"] = new[] { .66f, .715f, 1.75f, .08f, .06f, .68f, .935f, -1.95f, .12f, .08f },
+            ["Bison"] = new[] { .415f, .497f, 2.207f, .4f, .056f, .389f, .816f, -2.372f, .389f, .072f },
+            ["Kondor"] = new[] { .7f, .46f, 2.305f, .15f, .05f, .58f, .5f, -2.7f, .22f, .06f },
+            ["Kojote"] = new[] { .62f, .42f, 2.037f, .11f, .06f, .6f, .46f, -2.54f, .18f, .08f },
+            ["Stachel"] = new[] { .48f, .53f, 1.871f, .16f, .05f, .542f, .489f, -2.29f, .102f, .038f },
+            ["Sperber"] = new[] { .68f, .42f, 2.171f, .12f, .07f, .52f, .55f, -2.48f, .26f, .06f },
+            ["Tornado"] = new[] { .7f, .62f, 2.043f, .16f, .045f, .62f, .68f, -2.53f, .15f, .07f },
+            ["Taifun"] = new[] { .66f, .6f, 2.042f, .17f, .04f, .62f, .66f, -2.54f, .16f, .06f },
+            ["Kurzoval"] = new[] { .66f, .52f, 1.99f, .16f, .06f, .62f, .6f, -2.51f, .18f, .07f },
+            ["Vollgas"] = new[] { .1f, .32f, 2.55f, .04f, .03f, .038f, .345f, -2.213f, .038f, .044f },
+            ["Argon"] = new[] { .1f, .35f, 2.6f, .04f, .03f, .025f, .33f, -2.49f, .025f, .05f },
+            ["Neon"] = new[] { .1f, .35f, 2.85f, .04f, .03f, .02f, .3f, -2.158f, .02f, .05f },
+            ["Onyx"] = new[] { .1f, .35f, 2.75f, .04f, .03f, .02f, .253f, -1.978f, .03f, .076f },
+            ["Volt"] = new[] { .1f, .4f, 2.45f, .04f, .03f, .014f, .38f, -2.413f, .014f, .032f },
+            ["Senator"] = new[] { .1f, .35f, 2.4f, .04f, .03f, .02f, .447f, -1.821f, .03f, .043f },
+            ["Goldrausch"] = new[] { .1f, .35f, 2.05f, .04f, .03f, .02f, .35f, -1.9f, .02f, .02f },
+            ["Scarlatto"] = new[] { .1f, .35f, 2.45f, .04f, .03f, .022f, .451f, -1.995f, .019f, .059f },
+            ["Alpino"] = new[] { .44f, .56f, 1.945f, .24f, .1f, .645f, .704f, -1.771f, .085f, .137f },
+            ["Nordlicht"] = new[] { .581f, .6f, 1.928f, .206f, .1f, .295f, .701f, -2.089f, .295f, .046f },
+            ["Fiora"] = new[] { .434f, .46f, 1.918f, .202f, .11f, .52f, .685f, -1.949f, .129f, .05f },
+            ["Taiga"] = new[] { .514f, .671f, 1.823f, .203f, .084f, .522f, .646f, -1.824f, .21f, .072f },
+            ["Zenturio"] = new[] { .792f, .497f, 1.975f, .136f, .231f, .84f, .52f, -1.985f, .09f, .025f },
+            ["Mamba"] = new[] { .563f, .322f, 1.975f, .182f, .029f, .626f, .611f, -1.975f, .08f, .08f },
+            ["Keiler"] = new[] { .656f, .545f, 1.614f, .03f, .031f, .361f, .57f, -1.9f, .333f, .192f },
+            ["Voltaro"] = new[] { .638f, .477f, 1.798f, .228f, .081f, .621f, .739f, -1.739f, .179f, .061f },
         };
         const float Boden = -0.09f;       // Nullpunkt des Autos liegt 9 cm ueber dem Boden
 
@@ -38,9 +62,9 @@ namespace GT
         public RaceCar car; public Vector3 vorn, hinten; public Vector2 massV, massH; public bool kaputtL, kaputtR; public float brems, abstand;
         Light strahl; readonly List<Material> glas = new List<Material>(), klar = new List<Material>(); int klarStand = -1; float glasAn = -1, glasBr = -1;
         public int GlasDreiecke, KlarDreiecke; public bool renner;
-        static readonly HashSet<string> Led = new HashSet<string> { "Flauschi", "Orca", "Lynx", "Kometa", "Halcyon", "Raijin", "Nordwind" };
+        static readonly HashSet<string> Led = new HashSet<string> { "Flauschi", "Orca", "Lynx", "Kometa", "Halcyon", "Raijin", "Nordwind", "Zenturio", "Voltaro" };
         /// <summary>Rennwagen fahren auch am Tag mit Licht.</summary>
-        static readonly HashSet<string> Renner = new HashSet<string>(Led) { "P963", "Porsche992", "Isar", "Cinghiale", "Neckar", "Kea", "Titan", "Zenit", "Kaiju", "Falke", "Prototyp" };
+        static readonly HashSet<string> Renner = new HashSet<string>(Led) { "P963", "Porsche992", "Isar", "Cinghiale", "Neckar", "Kea", "Titan", "Zenit", "Kaiju", "Falke", "Prototyp", "Mamba", "Keiler" };
         class Schale { public string pfad; public Mesh netz; public Texture tex; public Vector2 st, so; public bool voll; }
         static readonly Dictionary<string, List<Schale>> schalen = new Dictionary<string, List<Schale>>();
 

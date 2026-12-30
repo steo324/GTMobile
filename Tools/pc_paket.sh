@@ -15,7 +15,7 @@ Den ganzen Ordner entpacken und an einen Ort legen, an dem du schreiben darfst (
 Dokumente, nicht "Programme"). Dann kann sich das Spiel selbst aktualisieren.
 
 Lenkrad, Gamepad und Tastatur stellst du im Spiel unter "Steuerung" ein.
-Lizenzen aller Modelle: Lizenzen.md. Das Porsche-911-Modell darf nur nicht-kommerziell genutzt werden.
+Lizenzen aller Modelle: Lizenzen.md. Das Porsche-911-Modell und einige andere duerfen nur nicht-kommerziell genutzt werden.
 T
 sed -i 's/$/\r/' "$P/LIESMICH.txt"
 # tar von Windows schreibt normale Schraegstriche (PowerShell nicht, manche Entpacker stolpern darueber)

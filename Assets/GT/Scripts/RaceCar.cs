@@ -133,7 +133,7 @@ namespace GT
         // Fahrzeugklasse
         public CarSpec spec;
         public float wheelbase = 2.46f, frontShare = 0.44f;
-        public int cylinders = 6;
+        public int cylinders = 6; public bool strom;
 
         /// <summary>
         /// Fahrwerk, Motor, Bremsen und Aerodynamik aus den technischen Daten (nach ApplyModel). Alles ist relativ zum
@@ -153,7 +153,7 @@ namespace GT
             gears = s.MakeGears(wheelRadius, out finalDrive);
             reverseRatio = gears[0] * 0.95f;
             torqueScale = s.kw / 415f * (9000f / s.limiter);
-            cylinders = s.cyl;
+            cylinders = s.cyl; strom = s.strom;
             rearTorqueSplit = s.drive;
 
             gripScale = s.grip; downforce = s.downforce; dragCoef = s.drag;
@@ -213,7 +213,7 @@ namespace GT
 
         float Ratio(int g)
         {
-            if (g > 0) return gears[g - 1] * finalDrive;
+            if (g > 0) return gears[Mathf.Min(g, gears.Length) - 1] * finalDrive;
             if (g < 0) return -reverseRatio * finalDrive;
             return 0;
         }

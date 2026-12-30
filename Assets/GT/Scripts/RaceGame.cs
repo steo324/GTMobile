@@ -691,8 +691,9 @@ namespace GT
             if (netRace) { if (GUILayout.Button(net.host ? "Zurück zur Lobby" : "Lobby", btn)) { if (net.host) net.HostLobby(); menuOpen = true; Go(Page.Netz); } }
             else
             {
-            if (GUILayout.Button("Neustart", btn)) PlaceGrid();
-            if (GUILayout.Button("Menü", btn)) menuOpen = true;
+            if (GUILayout.Button(serienRennen ? "Wiederholen" : "Neustart", btn)) PlaceGrid();
+            if (serienRennen) { if (GUILayout.Button("Zur Wertung", btn)) { SerieWerten(); serienSeite = true; menuOpen = true; Go(Page.Main); } }
+            else if (GUILayout.Button("Menü", btn)) menuOpen = true;
             }
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
@@ -715,14 +716,15 @@ namespace GT
                 SaveCar();
                 mapMin = mapMax = Vector2.zero;
                 BuildSession();
-                menuOpen = false;
+                menuOpen = false; serienRennen = false;
         }
 
         void MainPage()
         {
                         UpdateBanner();
-            CarBanner();
+            if (!serienSeite) CarBanner();
             ModusWahl();
+            if (serienSeite) { SerienPage(); GUILayout.Space(20); return; }
             if (mode == 2) FreiMenue();
             else
             {
@@ -959,6 +961,7 @@ namespace GT
             if (part == "effekte") yield return EffektBilder(r => fail |= !r);
             if (part == "boden") yield return BodenTest(r => fail |= !r);
             if (part == "schleuder") CarDamage.RestAus = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-ohnerest") >= 0; if (part == "schleuder") yield return SchleuderTest(r => fail |= !r);
+            if (part == "serie") yield return SerieTest(args, r => fail |= !r);
             if (part == "ki") yield return KiTest(args, r => fail |= !r);
             if (part == "selbst") yield return SelbstTest(args, r => fail |= !r);
             if (part == "wild") yield return WildTest(args, r => fail |= !r);
@@ -1057,7 +1060,7 @@ namespace GT
                 car.inputLocked = false;
                 car.rb.linearVelocity = Vector3.forward * v / 3.6f;
                 foreach (var w in car.wheels) w.omega = v / 3.6f / car.wheelRadius;
-                car.gear = 4;
+                car.gear = Mathf.Min(4, car.gears.Length);
                 car.steerIn = 0; car.brakeIn = 0;
                 for (float t = 0; t < 1.5f; t += Time.deltaTime) { car.throttleIn = car.speedKmh < v ? 0.8f : 0.1f; yield return null; }
             }

@@ -220,13 +220,14 @@ namespace GT
         {
             float y = r.y;
             GUI.Label(new Rect(r.x, y, r.width, 28), "KLASSE", cHead); y += 32;
-            if (FilterRow(new Rect(r.x, y, r.width, 58), "Alle", CarSpecs.All.Length, filterClass == "", Color.gray)) { filterClass = ""; gridScroll = Vector2.zero; }
-            y += 62;
+            float zh = Mathf.Clamp((r.height - 32 - 12 - 32 - 74 - 32 - 58) / (CarSpecs.Classes.Length + 1) - 4, 36, 58);      // alle Klassen sollen ohne Rollen auf den Schirm
+            if (FilterRow(new Rect(r.x, y, r.width, zh), "Alle", CarSpecs.All.Length, filterClass == "", Color.gray)) { filterClass = ""; gridScroll = Vector2.zero; }
+            y += zh + 4;
             foreach (var c in CarSpecs.Classes)
             {
-                if (FilterRow(new Rect(r.x, y, r.width, 58), c.name, CarSpecs.InClass(c.id).Count, filterClass == c.id, c.color))
+                if (FilterRow(new Rect(r.x, y, r.width, zh), c.name, CarSpecs.InClass(c.id).Count, filterClass == c.id, c.color))
                 { filterClass = filterClass == c.id ? "" : c.id; gridScroll = Vector2.zero; }
-                y += 62;
+                y += zh + 4;
             }
             y += 12;
             GUI.Label(new Rect(r.x, y, r.width, 28), "ANTRIEB", cHead); y += 32;
@@ -347,7 +348,7 @@ namespace GT
             Row("Spitze", $"{v[2]:0} km/h", v[2] / 360f);
             Row("0–100 km/h", $"{v[3]:0.0} s", 2.2f / v[3]);
             Row("Kurvengrip", $"{v[4]:0.0} g", v[4] / 3.2f);
-            GUI.Label(new Rect(x, y, w, 32), $"{s.DriveName}antrieb · {s.gears} Gänge · {s.cyl} Zylinder · bis {s.limiter:0} U/min", cSub); y += 38;
+            GUI.Label(new Rect(x, y, w, 32), $"{s.DriveName}antrieb · {s.gears} Gänge · {(s.strom ? "Elektromotor" : s.cyl + " Zylinder")} · bis {s.limiter:0} U/min", cSub); y += 38;
 
             // Lackierungen
             float sw = (w - 11 * 6) / 12f, sh = 46;

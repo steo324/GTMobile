@@ -20,5 +20,5 @@
 /Assets/GT/Resources/Natur.meta
 
 # Sketchfab-Originale (Links in der README)
-/Tools/blender/quellen/kilian/
-/Tools/blender/quellen/zhab/
+/Tools/blender/quellen/*/
+!/Tools/blender/quellen/khronos/

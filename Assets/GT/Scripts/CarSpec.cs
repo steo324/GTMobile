@@ -15,7 +15,7 @@ namespace GT
     /// </summary>
     public class CarSpec
     {
-        public string id, name, cls, info; public bool nurSpieler;      // nurSpieler: faehrt nie als KI oder Verkehr
+        public string id, name, cls, info; public bool nurSpieler, strom;      // nurSpieler: faehrt nie als KI oder Verkehr
         public float kw, limiter, mass, front;      // Leistung, Drehzahlgrenze, Masse, Lastanteil Vorderachse
         public float drive;                         // Antriebsanteil hinten: 1 Heck, 0 Front, dazwischen Allrad
         public float downforce, drag, grip;         // Abtrieb/Luftwiderstand je (m/s)^2, Grip relativ zum GT3-Slick
@@ -27,6 +27,8 @@ namespace GT
         public Color color;                         // Werkslackierung
 
         public int Ps => Mathf.RoundToInt(kw * 1.36f);
+        /// <summary>Einsitzer mit freistehenden Raedern: keine Kotfluegel, Fahrerauge bleibt unter dem Halo.</summary>
+        public bool Offen => cls == "formel" || cls == "indy" || cls == "klassik" || cls == "elektro";
         public string DriveName => drive >= 1f ? "Heck" : drive <= 0f ? "Front" : "Allrad";
         const float Loss = 0.94f;                   // nutzbare Leistung im Mittel ueber das Drehzahlband
         float PowerW => kw * 1000f * Loss;
@@ -69,6 +71,11 @@ namespace GT
             new CarClass { id = "proto", name = "LMP2", color = new Color(0.70f, 0.45f, 0.95f), info = "Langstrecken-Prototypen: leicht und mit sehr viel Abtrieb." },
             new CarClass { id = "hyper", name = "Hypercar", color = new Color(1.00f, 0.35f, 0.75f), info = "Die Spitze der Langstrecke: Le-Mans-Hypercars und GTP mit Hybridantrieb." },
             new CarClass { id = "formel", name = "Formel", color = new Color(0.25f, 0.85f, 0.80f), info = "Offene Räder, höchste Kurventempi. Nichts für Anfänger." },
+            new CarClass { id = "indy", name = "Oval-Formel", color = new Color(0.20f, 0.55f, 1.00f), info = "Einsitzer für Steilkurven: wenig Flügel, über 340 km/h, Rad an Rad." },
+            new CarClass { id = "stock", name = "Stock Car", color = new Color(1.00f, 0.50f, 0.15f), info = "Anderthalb Tonnen, V8, fünf Gänge. Zu Hause auf dem Oval, im Pulk und im Windschatten." },
+            new CarClass { id = "elektro", name = "Elektro-Formel", color = new Color(0.35f, 0.95f, 1.00f), info = "Einsitzer mit Elektromotor: volle Kraft aus dem Stand, kaum Schalten." },
+            new CarClass { id = "klassik", name = "Klassik-Formel", color = new Color(0.85f, 0.70f, 0.35f), info = "Monoposti vergangener Jahrzehnte. Leicht, stark, ohne Netz und doppelten Boden." },
+            new CarClass { id = "rallye", name = "Rallye-Klassiker", color = new Color(0.60f, 0.85f, 0.35f), info = "Rallye-Helden von den Sechzigern bis zu den Neunzigern. Quer ist hier auch schnell." },
         };
 
         static Color C(float r, float g, float b) => new Color(r, g, b);
@@ -181,6 +188,15 @@ namespace GT
             new CarSpec { id = "Kea", t100 = 3.1f, name = "Kea GT3", cls = "gt3", kw = 420, limiter = 8000, mass = 1270, front = 0.43f, drive = 1, cyl = 8,
                 downforce = 1.84f, drag = 0.545f, grip = 1f, vFirst = 98, stiff = 1.08f, cgY = 0.28f, idle = 1150, color = C(1.00f, 0.42f, 0.02f),
                 info = "Tropfenkabine, tiefe Luftkanäle und Biturbo-V8 in der Mitte. Der Kurvenkünstler der Klasse." },
+            new CarSpec { id = "Mamba", t100 = 3.0f, name = "Mamba GT3", cls = "gt3", kw = 424, limiter = 8200, mass = 1290, front = 0.42f, drive = 1, cyl = 8,
+                downforce = 1.84f, drag = 0.55f, grip = 1f, vFirst = 98, stiff = 1.05f, cgY = 0.28f, idle = 1200, color = C(0.95f, 0.55f, 0.02f),
+                info = "Flacher Keil im Stil der Neunziger mit riesigem Heckflügel. Der V8 sitzt direkt hinter dir." },
+            new CarSpec { id = "Keiler", t100 = 3.1f, name = "Keiler GT3", cls = "gt3", kw = 426, limiter = 7600, mass = 1275, front = 0.51f, drive = 1, cyl = 6,
+                downforce = 1.76f, drag = 0.54f, grip = 1f, vFirst = 98, stiff = 1f, cgY = 0.30f, idle = 1100, color = C(0.35f, 0.10f, 0.55f),
+                info = "Wilder Brite mit langer Haube und Reihensechser. Kurzer Radstand, giftiges Heck." },
+            new CarSpec { id = "Voltaro", t100 = 3.1f, name = "Voltaro GT3", cls = "gt3", kw = 418, limiter = 8000, mass = 1285, front = 0.46f, drive = 1, cyl = 8,
+                downforce = 1.82f, drag = 0.535f, grip = 1f, vFirst = 98, stiff = 1.05f, cgY = 0.28f, idle = 1200, color = C(0.05f, 0.45f, 0.60f),
+                info = "Futuristische Glaskuppel, glatte Haut. Gleitet auf der Geraden und bleibt ruhig in schnellen Kurven." },
             new CarSpec { id = "Prototyp", t100 = 2.7f, name = "Aero P2", cls = "proto", kw = 440, limiter = 9000, mass = 1000, front = 0.47f, drive = 1, cyl = 8, gears = 7,
                 downforce = 3.0f, drag = 0.60f, grip = 1.05f, vFirst = 100, ai = 1.06f, stiff = 1.4f, cgY = 0.24f, idle = 1700, color = C(0.10f, 0.25f, 0.65f),
                 info = "Geschlossener Prototyp. Je schneller du fährst, desto fester klebt er auf der Straße." },
@@ -205,12 +221,75 @@ namespace GT
             new CarSpec { id = "Nordwind", t100 = 2.7f, name = "Nordwind LMDh", cls = "hyper", kw = 512, limiter = 8400, mass = 1045, front = 0.47f, drive = 1, cyl = 8, gears = 7,
                 downforce = 3.38f, drag = 0.58f, grip = 1.07f, vFirst = 105, ai = 1.05f, stiff = 1.5f, cgY = 0.24f, idle = 1500, color = C(0.90f, 0.90f, 0.90f),
                 info = "V8-Biturbo mit Hybridhilfe an der Hinterachse. Ruhig, berechenbar, gnadenlos schnell." },
+            new CarSpec { id = "Zenturio", t100 = 2.3f, name = "Zenturio LM", cls = "hyper", kw = 512, limiter = 7000, mass = 1040, front = 0.47f, drive = 0.90f, cyl = 6, gears = 7,
+                downforce = 3.36f, drag = 0.58f, grip = 1.07f, vFirst = 105, ai = 1.05f, stiff = 1.5f, cgY = 0.23f, idle = 1300, color = C(0.85f, 0.85f, 0.87f),
+                info = "Langstrecken-Legende mit großer Heckfinne und Allradhilfe. Dreht niedrig, zieht dafür gewaltig." },
             new CarSpec { id = "Flauschi", nurSpieler = true, t100 = 2.3f, name = "Flauschi LMH", cls = "hyper", kw = 512, limiter = 9000, mass = 1040, front = 0.47f, drive = 0.90f, cyl = 6, gears = 7,
                 downforce = 3.38f, drag = 0.58f, grip = 1.07f, vFirst = 105, ai = 1.05f, stiff = 1.5f, cgY = 0.23f, idle = 1500, color = C(1.00f, 0.46f, 0.68f),
                 info = "Katzen-Hypercar mit großen Augen, Ohren und Schleife. Nur für dich: Die KI fährt es nie. Schnurrt bis 9000 Umdrehungen." },
             new CarSpec { id = "Formel", t100 = 2.5f, name = "Monoposto F", cls = "formel", kw = 500, limiter = 12000, mass = 780, front = 0.46f, drive = 1, cyl = 10, gears = 8,
                 downforce = 3.5f, drag = 0.72f, grip = 1.10f, vFirst = 100, ai = 1.03f, stiff = 1.6f, cgY = 0.20f, idle = 3000, color = C(0.85f, 0.05f, 0.04f),
                 info = "Einsitzer mit freistehenden Rädern. Bremst und lenkt so hart, dass dir die Strecke kürzer vorkommt." },
+            new CarSpec { id = "Argon", t100 = 2.6f, name = "Argon F13", cls = "formel", kw = 505, limiter = 12000, mass = 782, front = 0.46f, drive = 1, cyl = 6, gears = 8,
+                downforce = 3.52f, drag = 0.72f, grip = 1.1f, vFirst = 100, ai = 1.03f, stiff = 1.6f, cgY = 0.2f, idle = 3000, color = C(0.55f, 0.60f, 0.62f),
+                info = "Ground-Effect-Monoposto mit breitem Frontflügel. Liegt wie ein Brett, wenn du schnell genug bist." },
+            new CarSpec { id = "Neon", t100 = 2.5f, name = "Neon F21", cls = "formel", kw = 500, limiter = 12000, mass = 780, front = 0.455f, drive = 1, cyl = 6, gears = 8,
+                downforce = 3.5f, drag = 0.715f, grip = 1.1f, vFirst = 100, ai = 1.03f, stiff = 1.6f, cgY = 0.2f, idle = 3000, color = C(0.05f, 0.75f, 0.60f),
+                info = "Schmale Flanken, viele kleine Flügel. Das Auto für Leute, die jeden Scheitel treffen." },
+            new CarSpec { id = "Onyx", t100 = 2.6f, name = "Onyx F22", cls = "formel", kw = 502, limiter = 12000, mass = 781, front = 0.46f, drive = 1, cyl = 6, gears = 8,
+                downforce = 3.48f, drag = 0.71f, grip = 1.1f, vFirst = 100, ai = 1.03f, stiff = 1.6f, cgY = 0.2f, idle = 3000, color = C(0.95f, 0.45f, 0.02f),
+                info = "Glatte Seitenkästen, große Räder, wenig Luftwiderstand. Stark am Ende der Geraden." },
+            new CarSpec { id = "Scarlatto", t100 = 2.5f, name = "Scarlatto 04", cls = "formel", kw = 508, limiter = 14000, mass = 775, front = 0.455f, drive = 1, cyl = 10, gears = 7,
+                downforce = 3.42f, drag = 0.7f, grip = 1.1f, vFirst = 100, ai = 1.03f, stiff = 1.55f, cgY = 0.2f, idle = 3500, color = C(0.80f, 0.03f, 0.03f),
+                info = "Der Klang einer Epoche: schreiender V10 ohne Halo. Leicht, spitz und wunderschön laut." },
+            new CarSpec { id = "Vollgas", t100 = 2.4f, name = "Vollgas OV-1", cls = "indy", kw = 520, limiter = 12000, mass = 740, front = 0.45f, drive = 1, cyl = 6, gears = 6,
+                downforce = 2.6f, drag = 0.47f, grip = 1.08f, vFirst = 112, ai = 1f, stiff = 1.5f, cgY = 0.21f, idle = 2800, color = C(0.10f, 0.30f, 0.85f),
+                info = "Schmale Flügel für das Oval: über 340 km/h im Windschatten, Rad an Rad zwischen den Mauern." },
+            new CarSpec { id = "Volt", t100 = 3.0f, name = "Volt E2", cls = "elektro", kw = 300, limiter = 16000, mass = 850, front = 0.46f, drive = 1, cyl = 6, gears = 2, strom = true,
+                downforce = 1.7f, drag = 0.5f, grip = 1f, vFirst = 108, ai = 1f, stiff = 1.4f, cgY = 0.2f, idle = 1000, color = C(0.10f, 0.45f, 0.95f),
+                info = "Volles Drehmoment aus dem Stand, fast kein Schalten, nur das Pfeifen der Motoren. Verkleidete Räder verzeihen kleine Rempler." },
+            new CarSpec { id = "Senator", t100 = 2.7f, name = "Senator 89", cls = "klassik", kw = 420, limiter = 12500, mass = 620, front = 0.44f, drive = 1, cyl = 10, gears = 6,
+                downforce = 1.95f, drag = 0.56f, grip = 1f, vFirst = 100, ai = 1f, stiff = 1.3f, cgY = 0.21f, idle = 2800, color = C(0.92f, 0.92f, 0.90f),
+                info = "Flach wie ein Brett, Schalthebel rechts, zehn Zylinder im Nacken. Breite Reifen, keine Hilfen, viel Respekt." },
+            new CarSpec { id = "Goldrausch", t100 = 2.5f, name = "Goldrausch 68", cls = "klassik", kw = 415, limiter = 10500, mass = 612, front = 0.42f, drive = 1, cyl = 8, gears = 6,
+                downforce = 1.9f, drag = 0.555f, grip = 1f, vFirst = 98, ai = 1f, stiff = 1.2f, cgY = 0.23f, idle = 2200, color = C(0.72f, 0.52f, 0.10f),
+                info = "Zigarrenform mit frei stehendem V8 und genieteter Haut. Für diese Serie auf das Tempo der späteren Jahre gebracht." },
+            new CarSpec { id = "Bison", t100 = 3.7f, name = "Bison SC", cls = "stock", kw = 500, limiter = 9000, mass = 1500, front = 0.52f, drive = 1, cyl = 8, gears = 5,
+                downforce = 1.12f, drag = 0.5f, grip = 0.94f, vFirst = 98, ai = 1f, stiff = 1.1f, cgY = 0.33f, idle = 1300, color = C(0.75f, 0.05f, 0.05f),
+                info = "Moderner Stock Car mit Lichtband und fünf Gängen. Schwer, laut und am schnellsten im Windschatten." },
+            new CarSpec { id = "Tornado", t100 = 3.7f, name = "Tornado SC", cls = "stock", kw = 500, limiter = 9000, mass = 1500, front = 0.52f, drive = 1, cyl = 8, gears = 5,
+                downforce = 1.1f, drag = 0.495f, grip = 0.94f, vFirst = 98, ai = 1f, stiff = 1.1f, cgY = 0.33f, idle = 1300, color = C(0.05f, 0.25f, 0.70f),
+                info = "Glatt geformte Limousine für die großen Ovale. Lässt sich ruhig auf der hohen Linie führen." },
+            new CarSpec { id = "Taifun", t100 = 3.7f, name = "Taifun SC", cls = "stock", kw = 502, limiter = 9000, mass = 1502, front = 0.52f, drive = 1, cyl = 8, gears = 5,
+                downforce = 1.13f, drag = 0.503f, grip = 0.94f, vFirst = 98, ai = 1f, stiff = 1.1f, cgY = 0.33f, idle = 1300, color = C(0.95f, 0.70f, 0.05f),
+                info = "Breites Maul, breite Schultern. Mag die untere Linie und ein bisschen Blechkontakt." },
+            new CarSpec { id = "Kondor", t100 = 3.7f, name = "Kondor Aero", cls = "stock", kw = 498, limiter = 8800, mass = 1505, front = 0.52f, drive = 1, cyl = 8, gears = 5,
+                downforce = 1.15f, drag = 0.5f, grip = 0.94f, vFirst = 98, ai = 1f, stiff = 1.1f, cgY = 0.33f, idle = 1200, color = C(0.95f, 0.42f, 0.05f),
+                info = "Spitze Nase und ein Heckflügel so hoch wie das Dach. Gebaut für nur ein Ziel: Vollgas im Kreis." },
+            new CarSpec { id = "Kojote", t100 = 3.6f, name = "Kojote 70", cls = "stock", kw = 500, limiter = 8800, mass = 1500, front = 0.52f, drive = 1, cyl = 8, gears = 5,
+                downforce = 1.1f, drag = 0.498f, grip = 0.94f, vFirst = 98, ai = 1f, stiff = 1.1f, cgY = 0.33f, idle = 1200, color = C(0.10f, 0.55f, 0.75f),
+                info = "Muscle Car der Siebziger mit moderner Renntechnik unter dem Blech." },
+            new CarSpec { id = "Stachel", t100 = 3.4f, name = "Stachel 63", cls = "stock", kw = 496, limiter = 8800, mass = 1490, front = 0.5f, drive = 1, cyl = 8, gears = 5,
+                downforce = 1.1f, drag = 0.495f, grip = 0.94f, vFirst = 98, ai = 1f, stiff = 1.1f, cgY = 0.32f, idle = 1200, color = C(0.60f, 0.62f, 0.66f),
+                info = "Geteiltes Heckfenster, kurzer Radstand. Der wendigste der Stock Cars, will aber gefühlvoll gefahren werden." },
+            new CarSpec { id = "Sperber", t100 = 3.5f, name = "Sperber Mach 71", cls = "stock", kw = 500, limiter = 8800, mass = 1500, front = 0.52f, drive = 1, cyl = 8, gears = 5,
+                downforce = 1.11f, drag = 0.498f, grip = 0.94f, vFirst = 98, ai = 1f, stiff = 1.1f, cgY = 0.33f, idle = 1200, color = C(0.15f, 0.45f, 0.20f),
+                info = "Flaches Fließheck und breiter Grill. Rollt stabil durch jede Steilkurve." },
+            new CarSpec { id = "Kurzoval", t100 = 3.3f, name = "Short-Track LM", cls = "stock", kw = 470, limiter = 8600, mass = 1400, front = 0.5f, drive = 1, cyl = 8, gears = 5,
+                downforce = 1.12f, drag = 0.5f, grip = 0.95f, vFirst = 96, ai = 1f, stiff = 1.1f, cgY = 0.31f, idle = 1200, color = C(0.90f, 0.90f, 0.92f),
+                info = "Keilförmiger Late Model für kurze Ovale. Etwas weniger Leistung, dafür hundert Kilo leichter." },
+            new CarSpec { id = "Alpino", t100 = 3.4f, name = "Alpino 4WD", cls = "rallye", kw = 265, limiter = 7600, mass = 1150, front = 0.55f, drive = 0.55f, cyl = 4, gears = 6,
+                downforce = 0.55f, drag = 0.48f, grip = 0.88f, vFirst = 72, ai = 1f, stiff = 0.8f, cgY = 0.34f, idle = 1300, color = C(0.80f, 0.04f, 0.04f),
+                info = "Kantige Rallye-Legende mit Turbo, Allrad und sechs Zusatzscheinwerfern. Zieht dich aus jedem Dreck." },
+            new CarSpec { id = "Nordlicht", t100 = 3.4f, name = "Nordlicht Turbo", cls = "rallye", kw = 272, limiter = 7400, mass = 1190, front = 0.58f, drive = 0.5f, cyl = 5, gears = 6,
+                downforce = 0.55f, drag = 0.48f, grip = 0.88f, vFirst = 72, ai = 1f, stiff = 0.8f, cgY = 0.34f, idle = 1300, color = C(0.92f, 0.92f, 0.90f),
+                info = "Fünfzylinder-Turbo mit Allradantrieb und unverkennbarem Klang. Schiebt erst, dann zieht er unwiderstehlich." },
+            new CarSpec { id = "Fiora", t100 = 4.7f, name = "Fiora 1600", cls = "rallye", kw = 215, limiter = 8200, mass = 900, front = 0.6f, drive = 0, cyl = 4, gears = 5,
+                downforce = 0.45f, drag = 0.44f, grip = 0.9f, vFirst = 70, ai = 1f, stiff = 0.75f, cgY = 0.33f, idle = 1200, color = C(0.45f, 0.02f, 0.05f),
+                info = "Zierliches Coupé der Sechziger mit Frontantrieb. Kaum Gewicht, dafür umso mehr Schwung in der Kurve." },
+            new CarSpec { id = "Taiga", t100 = 4.6f, name = "Taiga 13", cls = "rallye", kw = 222, limiter = 8000, mass = 930, front = 0.6f, drive = 0, cyl = 4, gears = 6,
+                downforce = 0.55f, drag = 0.46f, grip = 0.9f, vFirst = 70, ai = 1f, stiff = 0.8f, cgY = 0.33f, idle = 1300, color = C(0.10f, 0.40f, 0.75f),
+                info = "Verbreiterter Osteuropa-Hatchback mit Käfig, Turbo und null Komfort. Kommt überall durch." },
         };
 
         public static CarSpec Get(string id) { foreach (var s in All) if (s.id == id) return s; return id == "Porsche992" ? All[0] : Get("Porsche992"); }

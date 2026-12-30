@@ -142,20 +142,26 @@ namespace GT
             if (Knopf(new Rect(r.x, r.y, k, r.height), "Weiterfahren", "rechts", false)) menuOpen = false;
             if (Knopf(new Rect(r.x + k + 14, r.y, k, r.height), "Neustart", "reset", false)) { PlaceGrid(); menuOpen = false; }
             if (ReplayDa) { if (Knopf(new Rect(r.x + 2 * k + 28, r.y, 210, r.height), "Replay", "film", false)) { ReplayStart(); return; } r.x += 224; r.width -= 224; }
+            if (serienSeite)
+            {
+                bool ende = saison != null && saison.lauf >= SerieVon(saison.serie).rennen.Length;
+                if (Knopf(new Rect(r.x + 2 * k + 28, r.y, r.width - 2 * k - 28, r.height), ende ? "NEUE SAISON" : saison != null && saison.lauf > 0 ? "NÄCHSTES RENNEN" : "SAISON STARTEN", "start", true) && saison != null) { if (ende) SaisonNeu(); else SerieStarten(); }
+                return;
+            }
             if (Knopf(new Rect(r.x + 2 * k + 28, r.y, r.width - 2 * k - 28, r.height), mode == 0 ? "RENNEN STARTEN" : mode == 2 ? "LOSFAHREN" : "ZEITFAHREN STARTEN", "start", true)) Starten();
         }
 
         /// <summary>Drei grosse Karten fuer die Spielart.</summary>
         void ModusWahl()
         {
-            Kopf("SPIELART"); var r = GUILayoutUtility.GetRect(100, 124, GUILayout.ExpandWidth(true)); float b = (r.width - 12 - 28) / 3;
-            for (int i = 0; i < 3; i++)
+            Kopf("SPIELART"); var r = GUILayoutUtility.GetRect(100, 124, GUILayout.ExpandWidth(true)); float b = (r.width - 12 - 42) / 4;
+            for (int i = 0; i < 4; i++)
             {
-                var z = new Rect(r.x + 6 + i * (b + 14), r.y, b, 118); bool an = mode == i; Rund(z, an ? Accent : new Color(0.135f, 0.15f, 0.18f), 18); var f = an ? new Color(0.08f, 0.08f, 0.09f) : Color.white;
-                Bild(new Rect(z.x + 18, z.y + 34, 50, 50), Symbole.Hol(new[] { "flagge", "reset", "drift" }[i]), f);
-                var st = Stil(label, TextAnchor.MiddleLeft, 29, FontStyle.Bold); st.normal.textColor = f; GUI.Label(new Rect(z.x + 84, z.y + 22, z.width - 88, 40), new[] { "Rennen", "Zeitfahren", "Freie Fahrt" }[i], st); st.normal.textColor = Color.white;
-                st = Stil(small, TextAnchor.MiddleLeft, 20); st.normal.textColor = an ? new Color(0.15f, 0.13f, 0.08f) : Leise; GUI.Label(new Rect(z.x + 84, z.y + 60, z.width - 88, 30), new[] { "gegen die KI", "allein gegen die Uhr", "offene Welt" }[i], st); st.normal.textColor = Color.white;
-                if (Tap(z)) mode = i;
+                var z = new Rect(r.x + 6 + i * (b + 14), r.y, b, 118); bool an = serienSeite ? i == 3 : mode == i; Rund(z, an ? Accent : new Color(0.135f, 0.15f, 0.18f), 18); var f = an ? new Color(0.08f, 0.08f, 0.09f) : Color.white;
+                Bild(new Rect(z.x + 18, z.y + 34, 50, 50), Symbole.Hol(new[] { "flagge", "reset", "drift", "leute" }[i]), f);
+                var st = Stil(label, TextAnchor.MiddleLeft, 29, FontStyle.Bold); st.normal.textColor = f; GUI.Label(new Rect(z.x + 84, z.y + 22, z.width - 88, 40), new[] { "Rennen", "Zeitfahren", "Freie Fahrt", "Meisterschaft" }[i], st); st.normal.textColor = Color.white;
+                st = Stil(small, TextAnchor.MiddleLeft, 20); st.normal.textColor = an ? new Color(0.15f, 0.13f, 0.08f) : Leise; GUI.Label(new Rect(z.x + 84, z.y + 60, z.width - 88, 30), new[] { "gegen die KI", "gegen die Uhr", "offene Welt", "Saison mit Punkten" }[i], st); st.normal.textColor = Color.white;
+                if (Tap(z)) { if (i == 3) { serienSeite = true; serienMeldung = null; mode = 0; serieAn = Mathf.Clamp(PlayerPrefs.GetInt("gt.serieAn", 0), 0, Serien.Length - 1); } else { SerieVerlassen(); mode = i; } scroll = Vector2.zero; }
             }
         }
 

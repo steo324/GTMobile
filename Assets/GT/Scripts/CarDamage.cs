@@ -90,7 +90,7 @@ namespace GT
             lattice = new DamageLattice(body);
             foreach (var mf in model.GetComponentsInChildren<MeshFilter>())
             {
-                if (IsMoving(mf.transform) || !mf.sharedMesh || !mf.sharedMesh.isReadable) continue;
+                if (IsMoving(mf.transform) || !mf.sharedMesh || !mf.sharedMesh.isReadable || !mf.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Normal)) continue;
                 var pn = new Panel { mf = mf, orig = mf.sharedMesh, mesh = Instantiate(mf.sharedMesh) };
                 int n = pn.mesh.vertexCount;
                 using (var data = Mesh.AcquireReadOnlyMeshData(pn.orig))

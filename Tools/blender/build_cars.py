@@ -831,9 +831,12 @@ CARS={'Flauschi':flauschi,'Isar':isar,'Cinghiale':cinghiale,'Neckar':neckar,'Kea
 for _n,_k in {**GT3}.items(): CARS[_n]=lambda k=_k:gt(**k)
 for _n,_k in {**GT4}.items(): CARS[_n]=lambda k=_k:gt(gt4=True,**k)
 
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"fremd.py"),encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"innen.py"),encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"innen_detail.py"),encoding="utf-8").read())
 for _n in INNEN: CARS[_n+"_Innen"]=lambda k=_n:innenraum(k)
+for _n in FREMD:
+    if _n not in INNEN: CARS[_n+"_Innen"]=lambda k=_n:fremd_innen(k)
 
 def shot(path):
     sc=bpy.context.scene; w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.55,.62,.7,1); w.node_tree.nodes['Background'].inputs[1].default_value=.9

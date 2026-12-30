@@ -14,7 +14,7 @@ namespace GT
         volatile float fire = 3f;         // Zuendungen je Umdrehung (halbe Zylinderzahl)
         [System.NonSerialized] public volatile float curb, knall; float cph;     // aus Gefuehl.cs, nur eigenes Auto
         double phase;
-        volatile bool mul;
+        volatile bool mul, strom;
         float lp1, lp2, brown, rate;
         uint seed = 12345;
 
@@ -41,7 +41,7 @@ namespace GT
         void Update()
         {
             if (!car) return;
-            rpm = car.rpm; fire = car.cylinders * 0.5f;
+            rpm = car.rpm; fire = car.cylinders * 0.5f; strom = car.strom;
             load = Mathf.Lerp(load, car.kaputt ? 0 : car.throttleIn, Time.deltaTime * 10f);
             speed = car.rb.linearVelocity.magnitude;
             slip = Mathf.Lerp(slip, car.avgSlip, Time.deltaTime * 8f);
@@ -62,7 +62,7 @@ namespace GT
             if (rate <= 0) return;
             float f = rpm / 60f * fire;    // Zuendungen pro Sekunde
             float l = load, sp = speed, sl = slip, sn = surfaceNoise;
-            float vol = volume, an = Mathf.Clamp01(rpm / 500f);     // Motor aus (Totalschaden): nur noch Rollen und Wind
+            bool el = strom; float vol = volume, an = Mathf.Clamp01(rpm / 500f);     // Motor aus (Totalschaden): nur noch Rollen und Wind
             for (int i = 0; i < data.Length; i += channels)
             {
                 phase += f / rate;
@@ -75,6 +75,8 @@ namespace GT
                 float pulse = Mathf.Pow(Mathf.Max(0, Mathf.Sin(ph)), 6f) * (0.5f + l);
                 e += pulse;
                 float n = Rand();
+                // Elektromotor: reine, hohe Toene statt Zuendungen, unter Last lauter
+                if (el) e = (Mathf.Sin(ph) * 0.35f + Mathf.Sin(ph * 2) * 0.16f + Mathf.Sin(ph * 3) * 0.10f) * (0.22f + 0.6f * l) * Mathf.Clamp01(sp / 6f + l * 0.4f);
                 e = (float)System.Math.Tanh(e * (0.9f + l * 1.6f)) * (0.35f + l * 0.4f) * (cut > 0 ? 0.55f : 1f) * an;
                 // Turbo / Ansaugen
                 lp1 += (n - lp1) * 0.15f;

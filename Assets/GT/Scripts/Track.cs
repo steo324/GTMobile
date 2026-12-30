@@ -364,7 +364,7 @@ namespace GT
         /// </summary>
         public void ComputeRacingLine()
         {
-            float lim = halfWidth - 1.7f;   // Platz fuer Fahrzeugbreite + Reserve (Track Limits)
+            float lim = halfWidth - (def.oval != 0 ? 3.1f : 1.7f);   // Oval: in der Steilkurve zieht es die Autos nach innen auf den Rasen; sonst Platz fuer Fahrzeugbreite + Reserve (Track Limits)
             lineOffset = new float[N];
             using (var c = new NativeArray<float3>(N, Allocator.TempJob))
             using (var r = new NativeArray<float3>(N, Allocator.TempJob))

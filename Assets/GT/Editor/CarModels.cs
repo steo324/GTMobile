@@ -78,6 +78,31 @@ namespace GT.EditorTools
             Zhab("Titan", 5.13f, 0.342f, "Phoenix '93", 0.05f), Zhab("Zenit", 4.72f, 0.346f, "Saba V12 '95", 0.04f), Zhab("Kaiju", 4.99f, 0.348f, "JDM Sport '99", 0.05f), Zhab("Falke", 4.78f, 0.340f, "NFR '90", 0.05f),
             Own("Nova", 4.49f, 0.354f, "\"Car Concept\" © 2024 Darmstadt Graphics Group GmbH, Modell und Texturen Eric Chadwick, CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht und zum Rennwagen umgebaut", 0.09f),
             Zhab("BoxerGT4", 4.39f, 0.323f, "Stinger '96", 0.05f), Zhab("TunerGT4", 4.66f, 0.325f, "Tozzo '98 Tuned", 0.05f), Zhab("MuscleGT4", 4.83f, 0.321f, "Palomino Special '67"), Zhab("RossoGT4", 4.66f, 0.330f, "Cheetah '84", 0.04f),
+            // Fertige Modelle anderer Autoren, umgewandelt von Tools/blender/fremd.py (Logos und Startnummern entfernt)
+            Own("Bison", 4.92f, 0.354f, "\"Dodge Charger NASCAR 43\" von toddeppe (sketchfab.com/toddeppe), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht, umgefärbt, ohne Logos", .09f),
+            Own("Kondor", 5.31f, 0.350f, "\"Plymouth Super Bird\" von toddeppe (sketchfab.com/toddeppe), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht, umgefärbt, ohne Logos", .09f),
+            Own("Kojote", 5.00f, 0.337f, "\"Plymouth Road Runner 71\" von toddeppe (sketchfab.com/toddeppe), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht, umgefärbt, ohne Logos"),
+            Own("Stachel", 4.55f, 0.320f, "\"Corvette_64\" von toddeppe (sketchfab.com/toddeppe), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht, umgefärbt, ohne Logos"),
+            Own("Sperber", 4.80f, 0.329f, "\"Falcon\" von toddeppe (sketchfab.com/toddeppe), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht, umgefärbt, ohne Logos"),
+            Own("Tornado", 5.00f, 0.350f, "\"NASCAR 2016 Toyota Camry\" von 3dautosports.com (sketchfab.com/3dautosports), CC-BY-NC 4.0 (creativecommons.org/licenses/by-nc/4.0), vereinfacht, umgefärbt, ohne Logos - nur nicht-kommerziell"),
+            Own("Taifun", 5.00f, 0.351f, "\"2018 NASCAR Camaro\" von 3dautosports.com (sketchfab.com/3dautosports), CC-BY-NC 4.0 (creativecommons.org/licenses/by-nc/4.0), vereinfacht, umgefärbt, ohne Logos - nur nicht-kommerziell"),
+            Own("Kurzoval", 4.95f, 0.331f, "\"Latemodel Stockcar Lefthander chassis\" von 3dautosports.com (sketchfab.com/3dautosports), CC-BY-NC 4.0 (creativecommons.org/licenses/by-nc/4.0), vereinfacht, umgefärbt, ohne Logos - nur nicht-kommerziell"),
+            Own("Vollgas", 5.10f, 0.382f, "\"Fictional American Formula Oval\" von CarlosCG31 (sketchfab.com/CarlosCG31), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht, umgefärbt, ohne Logos"),
+            Own("Argon", 5.40f, 0.375f, "\"F1 Mercedes W13 Concept\" von Nick Broad (sketchfab.com/nickbroad), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht, umgefärbt, ohne Logos"),
+            Own("Neon", 5.55f, 0.336f, "\"Formula 1 Car Midpoly\" von LWDream (sketchfab.com/LWDream), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht, umgefärbt, ohne Logos"),
+            Own("Onyx", 5.45f, 0.378f, "\"F1 2022 {FREE!!}\" von 3dblenderlol (sketchfab.com/3dblenderlol), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht, umgefärbt, ohne Logos"),
+            Own("Volt", 5.20f, 0.345f, "\"Formula E  [Jaguar I Type-4]\" von 3dblenderlol (sketchfab.com/3dblenderlol), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht, umgefärbt, ohne Logos; Lenkrad von chladomj (skfb.ly/6X66N), Bremsen von vladivpg (skfb.ly/6Xy8o), beide CC-BY 4.0"),
+            Own("Senator", 4.55f, 0.351f, "\"McLaren MP4/5 || Formula 1\" von dark_igorek (sketchfab.com/dark_igorek), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht, umgefärbt, ohne Logos"),
+            Own("Goldrausch", 4.15f, 0.342f, "\"Formula 1 || Lotus 49c\" von dark_igorek (sketchfab.com/dark_igorek), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht, umgefärbt, ohne Logos"),
+            Own("Scarlatto", 4.60f, 0.348f, "\"Formula F204 Ultimate\" von CarlosCG31 (sketchfab.com/CarlosCG31), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht, umgefärbt, ohne Logos"),
+            Own("Alpino", 3.90f, 0.294f, "\"FREE Lancia Delta HF Integrale evo 2\" von TARANTULA (sketchfab.com/begemot.988888), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht, umgefärbt, ohne Logos"),
+            Own("Nordlicht", 4.40f, 0.315f, "\"1980 Audi Ur Quattro\" von Robert Doman (sketchfab.com/RDoman), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht, umgefärbt, ohne Logos"),
+            Own("Fiora", 3.97f, 0.301f, "\"Lancia Fulvia rallye\" von Floppy (sketchfab.com/fastolfe), CC-BY-NC 4.0 (creativecommons.org/licenses/by-nc/4.0), vereinfacht, umgefärbt, ohne Logos - nur nicht-kommerziell"),
+            Own("Taiga", 4.10f, 0.296f, "\"VAZ-2108 Rally\" von matthew0451 (sketchfab.com/matthew0451), CC-BY-NC 4.0 (creativecommons.org/licenses/by-nc/4.0), vereinfacht, umgefärbt, ohne Logos - nur nicht-kommerziell"),
+            Own("Zenturio", 4.65f, 0.350f, "\"AUDI R18\" von Godheim (sketchfab.com/Godheim), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht, umgefärbt, ohne Logos"),
+            Own("Mamba", 4.69f, 0.344f, "\"Race Car 01\" von toddeppe (sketchfab.com/toddeppe), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht, umgefärbt, ohne Logos"),
+            Own("Keiler", 4.35f, 0.332f, "\"TVR Sagaris Race Car\" von toddeppe (sketchfab.com/toddeppe), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht, umgefärbt, ohne Logos"),
+            Own("Voltaro", 4.45f, 0.339f, "\"Tesla Roadster GT3\" von toddeppe (sketchfab.com/toddeppe), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht, umgefärbt, ohne Logos"),
         };
 
         /// <summary>Farbtoene der Lackierungen (Index 0 = Original).</summary>
@@ -859,7 +884,7 @@ namespace GT.EditorTools
                 foreach (float dx in new[] { -0.07f, 0f, 0.07f }) model.roof[k] = Mathf.Min(model.roof[k], Roof(e.x + dx, e.y + 0.02f, e.z - 0.2f + k * 0.1f));
             }
             float old = e.y, roof = Mathf.Min(model.roof[2], model.roof[3]);
-            e.y = Mathf.Max(old, Mathf.Min(old + (d.id == "Formel" ? 0f : 0.09f), roof - 0.09f));
+            e.y = Mathf.Max(old, Mathf.Min(old + (GT.CarSpecs.Get(d.id).Offen ? 0f : 0.09f), roof - 0.09f));
             model.eye = e;
             Debug.Log($"[Auto] {d.id}: Auge {old:0.00} -> {e.y:0.00} m, Dach {roof:0.00}");
         }

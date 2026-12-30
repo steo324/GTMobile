@@ -13,8 +13,9 @@ namespace GT.EditorTools
     public static class TeileBau
     {
         // Autos mit eigenem Motor im Modell
-        static readonly HashSet<string> Eigen = new HashSet<string> { "Knirps", "Drift", "Muscle", "MuscleS", "MuscleGT4", "Rallye", "KompaktCup", "Limousine", "Sport", "Zenit" };
-        static readonly HashSet<string> Vorn = new HashSet<string> { "Kompakt", "Mieze", "Phoenix", "Tuner", "Coupe", "Limousine", "Titan", "Kaiju", "TunerGT4", "Knirps", "Drift", "Muscle", "MuscleS", "MuscleGT4", "Rallye", "KompaktCup", "Isar" };
+        static readonly HashSet<string> Eigen = new HashSet<string> { "Knirps", "Drift", "Muscle", "MuscleS", "MuscleGT4", "Rallye", "KompaktCup", "Limousine", "Sport", "Zenit", "Goldrausch", "Volt" };
+        static readonly HashSet<string> Vorn = new HashSet<string> { "Kompakt", "Mieze", "Phoenix", "Tuner", "Coupe", "Limousine", "Titan", "Kaiju", "TunerGT4", "Knirps", "Drift", "Muscle", "MuscleS", "MuscleGT4", "Rallye", "KompaktCup", "Isar",
+            "Bison", "Kondor", "Kojote", "Stachel", "Sperber", "Tornado", "Taifun", "Kurzoval", "Keiler", "Alpino", "Nordlicht", "Fiora", "Taiga" };
         const float R = 0.05f;      // Raster der Aussenhaut
 
         class Netz
@@ -74,7 +75,7 @@ namespace GT.EditorTools
             string art = id.Replace("_KI", ""); var spec = GT.CarSpecs.Get(art);
             var mf = root.transform.Find("Karosserie").GetComponent<MeshFilter>(); var mats = mf.GetComponent<Renderer>().sharedMaterials; var netz = new Netz(mf.sharedMesh);
             var b = m.body; float zf = m.wheelCenters[0].z, zr = m.wheelCenters[2].z, r = m.wheelRadius, spur = Mathf.Abs(m.wheelCenters[1].x), hw = b.extents.x;
-            bool formel = art == "Formel", katze = art == "Maunz", vorn = Vorn.Contains(art), eigen = Eigen.Contains(art);
+            bool formel = spec.Offen, katze = art == "Maunz", vorn = Vorn.Contains(art), eigen = Eigen.Contains(art);
             GT.CarModel.Piece Teil(string n) => System.Array.Find(m.pieces, p => p.name == n);
             var haube = Teil("Haube"); var klappe = Teil("Klappe"); bool haubeVorn = haube != null && haube.b.center.z > 0;
 
