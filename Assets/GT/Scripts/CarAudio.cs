@@ -2,98 +2,110 @@ using UnityEngine;
 
 namespace GT
 {
-    /// <summary>Synthetischer Motor- und Untergrundsound (kein Sample noetig): 4-Zylinder-Zuendfrequenz mit Obertoenen,
-    /// Ansaug-/Turbo-Rauschen und Schotter-/Reifengeraeusch abhaengig von Tempo und Schlupf.</summary>
+    /// <summary>Alles, was am Auto Laerm macht: Motor (<see cref="Motorklang"/>), Turbo, Getriebe, Knallen im Schub, Wind, Rollen, Kies, Reifen, Curbs.
+    /// Gerechnet wird im Tonthread; Update reicht nur Werte hinein.</summary>
     [RequireComponent(typeof(AudioSource))]
     public class CarAudio : MonoBehaviour
     {
         public RaceCar car;
         public float volume = 0.6f;
-        public bool spatial;              // Gegner: 3D-Ton, leiser
-        volatile float rpm = 1000, load, speed, slip, surfaceNoise, cut;
-        volatile float fire = 3f;         // Zuendungen je Umdrehung (halbe Zylinderzahl)
-        [System.NonSerialized] public volatile float curb, knall; float cph;     // aus Gefuehl.cs, nur eigenes Auto
-        double phase;
-        volatile bool mul, strom;
-        float lp1, lp2, brown, rate;
-        uint seed = 12345;
+        public bool spatial;              // Gegner: 3D-Ton
+        public static volatile bool innen;        // Cockpitsicht des eigenen Autos
+        [System.NonSerialized] public volatile float curb, knall;     // aus Gefuehl.cs, nur eigenes Auto
+        readonly Klang k = new Klang();
+        bool mul; string id;
+
+        /// <summary>Eingaben und Rechenzustand eines Autos; ohne Unity-Objekte, damit der Test ihn direkt abhoeren kann.</summary>
+        public class Klang
+        {
+            public volatile Motorklang motor; public volatile float rpm = 1000, max = 9000, last, tempo, schlupf, kies, dumpf = 1, curb, knall; public volatile bool strom, turbo, renn, cut, innen, eigen, aus;
+            float rate = 44100, r = 1000, l, v, sl, lader, lAlt, abblas, abPh, flat, n1, n2, n3, n4, w1, w2, w3, w4, lpA, lpB, dm, gp, tp, cph, pop, popL, popT, knAlt, wander, an = 1, voll, vorher; double takt, ep, pQ, pK, pS, pP; float[] knallS; readonly Motorklang.Lauf lauf = new Motorklang.Lauf(); uint seed = 12345; int begrenz;
+            public void Rate(int hz) => rate = hz;
+            public void Saat(int s) { seed = (uint)s * 2654435761u + 77u; pQ = seed % 80000; pK = seed % 40000; pS = seed % 90000; }
+            float Rnd() { seed = seed * 1664525u + 1013904223u; return seed / 2147483648f - 1f; }
+            static float Sin(float x) => Mathf.Sin(x * 6.2831853f);
+            static float Schleife(float[] x, ref double p, float schritt) { p += schritt; if (p >= x.Length) p -= x.Length; int a = (int)p, b = a + 1 == x.Length ? 0 : a + 1; float f = (float)(p - a); return x[a] * (1 - f) + x[b] * f; }
+            static float Rampe(float x, float a, float b) { x = (x - a) / (b - a); return x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x); }
+
+            /// <summary>Fuellt einen Tonblock; mit <paramref name="mal"/> (Gegner) wird multipliziert und mit halber Abtastrate gerechnet.</summary>
+            public void Block(float[] d, int ch, float vol, bool mal)
+            {
+                float[] gQ = Tonlager.Hol(Tonlager.G.Quietschen), gK = Tonlager.Hol(Tonlager.G.Kreischen), gS = Tonlager.Hol(Tonlager.G.Kies); var m = motor; bool bereit = m != null && m.fertig; int weit = mal ? 2 : 1, schritt = ch * weit; float dt = weit / rate, mx = max, ziel = rpm, lz = last, vz = tempo, sz = schlupf, ks = kies, cu = curb, kn = knall; bool el = strom, tu = turbo, re = renn, inn = innen && eigen, eig = eigen;
+                float aRpm = 1 - Mathf.Exp(-dt * 90), aL = 1 - Mathf.Exp(-dt * 45), aS = 1 - Mathf.Exp(-dt * 14), aD = 1 - Mathf.Exp(-6.2832f * (inn ? 2300f : 700f + 17000f * dumpf) * dt);
+                float vq = Mathf.Clamp01(vz / 85f), wind = eig ? vq * vq * (inn ? 0.20f : 0.30f) : 0, roll = Mathf.Clamp01(vz / 30f) * (0.055f + 0.05f * vq), aW = 1 - Mathf.Exp(-6.2832f * (260 + 900 * vq) * dt);
+                // winzige Restwerte abschneiden: mit ihnen rechnen Prozessoren um ein Vielfaches langsamer
+                if (l < 1e-6f) l = 0; if (sl < 1e-6f) sl = 0; if (v < 1e-6f) v = 0; if (pop < 1e-6f) pop = 0; if (lader < 1e-6f) lader = 0; if (lAlt < 1e-6f) lAlt = 0; if (an < 1e-6f) an = 0; if (Mathf.Abs(dm) < 1e-9f) dm = 0; if (Mathf.Abs(lpB) < 1e-9f) lpB = 0;
+                float fahrt = Rampe(v, 3, 10), fahrtS = Rampe(v, 0.5f, 22), getr = re && !el ? Rampe(v, 4, 40) * 0.022f * (inn ? 1.9f : 1f) : 0, elF = Rampe(v, 0.3f, 9);
+                if (bereit && !el) lauf.Setze(m, takt, r);
+                for (int i = 0; i + schritt <= d.Length; i += schritt)
+                {
+                    r += (ziel - r) * aRpm; bool grenze = r > mx - 60 && lz > 0.5f; if (grenze) begrenz++; else begrenz = 0;
+                    bool zu = cut || grenze && (begrenz / (int)(0.028f / dt) & 1) == 1; l += ((zu ? 0 : lz) - l) * aL; v += (vz - v) * aS; sl += (sz - sl) * aS; an += ((aus ? 0 : 1) - an) * aS;
+                    float n = Rnd(), s = 0, rn = r / mx; n1 += (n - n1) * 0.15f; n2 += (n - n2) * 0.45f; n3 += (n1 - n3) * 0.03f;
+                    if (el)
+                    {
+                        // Elektro: Pole des Motors, Zahnraeder, leises Pfeifen des Umrichters
+                        ep += r / 60.0 * dt; if (ep > 1e5) ep -= 1e5; float p = (float)(ep % 1.0), g = 0.16f + 0.84f * l;
+                        s = (Sin(p * 4) * 0.20f + Sin(p * 8) * 0.12f + Sin(p * 12 + Sin(p) * 0.08f) * 0.09f + Sin(p * 23) * 0.045f) * g * elF + Sin((float)((ep * 7) % 1.0)) * 0.05f * g + n1 * 0.12f * l * rn; s *= 1.7f;
+                    }
+                    else if (bereit)
+                    {
+                        double dk = r / 120.0 * dt; takt += dk; voll += (1 - voll) * dt * 3; s = lauf.Weiter(dk, r, l) * (0.62f + 0.48f * rn) * voll;
+                    }
+                    if (tu)
+                    {
+                        lader += ((0.12f + 0.88f * l) * rn - lader) * dt * (l > lader ? 2.6f : 4.5f); tp += (2200 + 7000 * lader) * dt; if (tp > 1) tp -= 1; s += (Sin(tp) * 0.020f + (n - n2) * 0.028f) * lader * lader;
+                        if (lAlt - l > 0.25f && lader > 0.35f && abblas < 0.05f) abblas = lader; lAlt += (l - lAlt) * dt * 9; if (abblas > 0.002f) { abblas -= abblas * dt * 7; abPh += 26 * dt; if (abPh > 1) abPh -= 1; s += (n2 - n1) * abblas * (0.34f + 0.16f * Sin(abPh)); }
+                    }
+                    if (getr > 1e-5f) { gp += v * 21f * dt; if (gp > 1) gp -= 1; s += (Sin(gp) + 0.4f * Sin(gp * 2)) * getr * (0.5f + 0.5f * l); }      // gerade verzahntes Getriebe
+                    // Schub: einzelne Knaller im Auspuff, dazu der Knall beim Schalten (Gefuehl.cs)
+                    if (re && !el && l < 0.12f && rn > 0.45f && n > 0.9999f) { popL = 0.25f + 0.55f * Mathf.Abs(Rnd()); }
+                    if (kn > 0.7f && knAlt < 0.4f) popL = 0.9f; knAlt = kn; if (popL > 0 && gQ != null) { knallS = Tonlager.Hol(Tonlager.G.Knall, (int)(seed >> 28 & 3)); pP = 0; pop = popL; popL = 0; popT = (0.8f + 0.35f * Mathf.Abs(Rnd())) * 44100 * dt; }
+                    if (knallS != null) { int a = (int)pP; if (a + 1 >= knallS.Length) knallS = null; else { float fr = (float)(pP - a); s += (knallS[a] * (1 - fr) + knallS[a + 1] * fr) * pop * (inn ? 0.55f : 0.8f); pP += popT; } }
+                    s *= an; dm += (s - dm) * aD; lpB += (dm - lpB) * aD; s = inn ? lpB * 1.25f : lpB;
+                    // Reifen (Aufnahmen): leises Quietschen an der Haftgrenze, darueber Kreischen; Tempo und Zufall ziehen die Tonhoehe
+                    float qu = sl > 0.95f ? Rampe(sl, 0.95f, 1.9f) * fahrt * (1 - ks) : 0;
+                    if (qu > 0.004f && gQ != null)
+                    {
+                        wander += (Rnd() - wander) * 0.0009f; float kr = Rampe(sl, 1.5f, 2.6f), ton = (0.86f + v * 0.0035f + 5 * wander) * 44100 * dt;
+                        s += (Schleife(gQ, ref pQ, ton) * (1 - kr * 0.7f) + Schleife(gK, ref pK, ton) * kr) * qu * (inn ? 0.75f : 1.15f);
+                    }
+                    // Rollen, Kies (Aufnahme)
+                    s += n3 * roll * 9f * (1 - 0.5f * ks); if (ks > 0.02f && gS != null) s += Schleife(gS, ref pS, (0.8f + 0.012f * v) * 44100 * dt) * ks * fahrtS * 4f;
+                    if (cu > 0.01f) { cph += Mathf.Clamp(v / 1.1f, 12f, 62f) * dt; if (cph > 1) cph -= 1; s += ((float)System.Math.Tanh(Sin(cph) * 3f) * 0.30f + n1 * 1.1f * (cph < 0.35f ? 1f : 0.2f)) * cu; }
+                    // Fahrtwind, links und rechts verschieden, mit Boeen
+                    float s2 = s; if (wind > 0.001f) { float nb = Rnd(); w1 += (n - w1) * aW; w2 += (w1 - w2) * aW; w3 += (nb - w3) * aW; w4 += (w3 - w4) * aW; flat += (Rnd() - flat) * 0.00012f; float b = wind * (1 + 14 * flat) * 2.6f; s += (w1 - w2 * 0.6f) * b; s2 += (w3 - w4 * 0.6f) * b; }
+                    s = Weich(s * vol * 1.25f); s2 = Weich(s2 * vol * 1.25f);
+                    if (mal) { float mitte = (vorher + s) * 0.5f; vorher = s; for (int c = 0; c < ch; c++) { d[i + c] *= mitte; d[i + ch + c] *= s; } } else for (int c = 0; c < ch; c++) d[i + c] = c == 1 ? s2 : s;
+                }
+            }
+            static float Weich(float x) => x / Mathf.Sqrt(1 + x * x);      // begrenzt ohne harte Kante
+        }
 
         void Start()
         {
-            rate = AudioSettings.outputSampleRate;
-            var src = GetComponent<AudioSource>();
-            src.playOnAwake = false;
-            src.loop = true;
-            src.spatialBlend = spatial ? 1f : 0f;
+            Tonlager.Laden(); k.Rate(AudioSettings.outputSampleRate); k.Saat(GetInstanceID());
+            var src = GetComponent<AudioSource>(); src.playOnAwake = false; src.loop = true; src.spatialBlend = spatial ? 1f : 0f;
             if (spatial)
             {
-                // 3D-Ton fuer Gegner: konstanter Clip (1,0), den der Filter mit dem Motorsignal multipliziert -> Abstand/Richtung wirken
-                src.minDistance = 6f; src.maxDistance = 220f; src.rolloffMode = AudioRolloffMode.Logarithmic; src.dopplerLevel = 0.6f;
+                // 3D-Ton fuer Gegner: konstanter Clip (1,0), den der Filter mit dem Signal multipliziert -> Abstand/Richtung wirken
+                src.minDistance = 7f; src.maxDistance = 260f; src.rolloffMode = AudioRolloffMode.Logarithmic; src.dopplerLevel = 0.8f; src.spread = 25;
                 var ones = new float[4410]; for (int i = 0; i < ones.Length; i++) ones[i] = 1f;
-                var clip = AudioClip.Create("eins", ones.Length, 1, 44100, false); clip.SetData(ones, 0);
-                src.clip = clip;
-                mul = true;
+                var clip = AudioClip.Create("eins", ones.Length, 1, 44100, false); clip.SetData(ones, 0); src.clip = clip; mul = true;
             }
-            src.Play();
-            volume = PlayerPrefs.GetFloat("audio.vol", volume) * (spatial ? 0.8f : 1f);
+            src.Play(); volume = PlayerPrefs.GetFloat("audio.vol", volume) * (spatial ? 0.85f : 1f); Update();
         }
 
         void Update()
         {
             if (!car) return;
-            rpm = car.rpm; fire = car.cylinders * 0.5f; strom = car.strom;
-            load = Mathf.Lerp(load, car.kaputt ? 0 : car.throttleIn, Time.deltaTime * 10f);
-            speed = car.rb.linearVelocity.magnitude;
-            slip = Mathf.Lerp(slip, car.avgSlip, Time.deltaTime * 8f);
-            var p = car.wheels[0].props;
-            surfaceNoise = p.dustAmount;
-            cut = car.shiftCut || car.rpm >= car.limiterRpm - 5 ? 1 : 0;
+            if (car.spec != null && id != car.spec.id) { var s = car.spec; id = s.id; k.motor = Motorklang.Hol(s); k.turbo = Motorklang.TurboVon(s); k.renn = s.cls != "strasse" && s.cls != "muscle" && s.cls != "sport" && s.cls != "super"; }
+            k.rpm = car.rpm; k.max = car.limiterRpm; k.strom = car.strom; k.eigen = !spatial; k.innen = innen; k.aus = car.kaputt; k.last = car.kaputt ? 0 : car.throttleIn; k.tempo = car.rb.linearVelocity.magnitude;
+            k.schlupf = car.avgSlip; k.kies = car.wheels[0].grounded ? Mathf.Clamp01(car.wheels[0].props.dustAmount) : 0; k.cut = car.shiftCut; k.curb = curb; k.knall = knall;
+            if (spatial && Camera.main) k.dumpf = Mathf.Exp(-Vector3.Distance(Camera.main.transform.position, transform.position) / 70f) * (innen ? 0.45f : 1f);
             AudioListener.pause = Time.timeScale == 0;
         }
 
-        float Rand()
-        {
-            seed = seed * 1664525u + 1013904223u;
-            return (seed >> 9) / 4194304f - 1f;
-        }
-
-        void OnAudioFilterRead(float[] data, int channels)
-        {
-            if (rate <= 0) return;
-            float f = rpm / 60f * fire;    // Zuendungen pro Sekunde
-            float l = load, sp = speed, sl = slip, sn = surfaceNoise;
-            bool el = strom; float vol = volume, an = Mathf.Clamp01(rpm / 500f);     // Motor aus (Totalschaden): nur noch Rollen und Wind
-            for (int i = 0; i < data.Length; i += channels)
-            {
-                phase += f / rate;
-                if (phase > 1e6) phase -= 1e6;
-                float ph = (float)(phase % 1.0) * Mathf.PI * 2f;
-                // Grundton + Obertoene, unter Last rauer
-                float e = Mathf.Sin(ph) * 0.6f + Mathf.Sin(ph * 2) * 0.35f + Mathf.Sin(ph * 0.5f) * (0.35f + 0.2f * l)
-                        + Mathf.Sin(ph * 3) * 0.18f * l + Mathf.Sin(ph * 4) * 0.08f;
-                // Puls pro Zuendung
-                float pulse = Mathf.Pow(Mathf.Max(0, Mathf.Sin(ph)), 6f) * (0.5f + l);
-                e += pulse;
-                float n = Rand();
-                // Elektromotor: reine, hohe Toene statt Zuendungen, unter Last lauter
-                if (el) e = (Mathf.Sin(ph) * 0.35f + Mathf.Sin(ph * 2) * 0.16f + Mathf.Sin(ph * 3) * 0.10f) * (0.22f + 0.6f * l) * Mathf.Clamp01(sp / 6f + l * 0.4f);
-                e = (float)System.Math.Tanh(e * (0.9f + l * 1.6f)) * (0.35f + l * 0.4f) * (cut > 0 ? 0.55f : 1f) * an;
-                // Turbo / Ansaugen
-                lp1 += (n - lp1) * 0.15f;
-                float intake = lp1 * l * 0.12f * Mathf.Clamp01(rpm / 8000f);
-                // Untergrund: braunes Rauschen + Prasseln
-                brown = Mathf.Clamp(brown + n * 0.04f, -1, 1) * 0.995f;
-                float grav = brown * Mathf.Clamp01(sp / 25f) * 0.35f * (0.4f + sn);
-                lp2 += (n - lp2) * 0.6f;
-                float crackle = (n > 0.985f ? 1f : 0f) * Mathf.Clamp01(sp / 20f) * sn * 0.4f;
-                float squeal = Mathf.Sin(ph * 7.3f) * Mathf.Clamp01((sl - 1.2f) * 0.5f) * 0.05f * (1f - sn);
-                // Curb: tiefes Rattern im Takt der Rippen; Fehlzuendung: kurzer trockener Knall
-                float ku = curb, kn = knall, ratter = 0;
-                if (ku > 0.01f) { cph += Mathf.Clamp(sp / 1.1f, 12f, 62f) / rate; if (cph > 1) cph -= 1; ratter = ((float)System.Math.Tanh(Mathf.Sin(cph * 6.2832f) * 3f) * 0.42f + lp1 * 1.1f * (cph < 0.35f ? 1f : 0.2f)) * ku; }
-                float s = (e * 0.55f + intake + grav + crackle + squeal + ratter + (lp2 * 0.9f + brown * 0.8f) * kn * kn) * vol;
-                if (s > 0.98f) s = 0.98f; else if (s < -0.98f) s = -0.98f;
-                for (int c = 0; c < channels; c++) data[i + c] = mul ? s * data[i + c] : s;
-            }
-        }
+        void OnAudioFilterRead(float[] data, int channels) => k.Block(data, channels, volume, mul);
     }
 }

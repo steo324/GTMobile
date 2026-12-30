@@ -917,7 +917,7 @@ namespace GT
         void CreditsPage()
         {
             Title("Modelle und Lizenzen");
-            GUILayout.Label(CarSpawner.Credits() + "\n\nBäume: \"Low Poly Forest Tree Pack\" von 99.Miles (sketchfab.com/99.Miles), CC-BY 4.0, verändert.\nSteine: \"Lowpoly Rocks - Free Download\" von Loïc Norgeot (sketchfab.com/norgeotloic), CC-BY 4.0, verändert." + "\n\nVerlauf der Nordschleife: © OpenStreetMap-Mitwirkende, ODbL 1.0 (openstreetmap.org/copyright). Verlauf von Spa: bacinger/f1-circuits, © Tomislav Bacinger, MIT. Geländehöhen: EU-DEM (Copernicus, Europäische Union). Alles geglättet und vereinfacht, keine Verbindung zu den Betreibern der Rennstrecken." + "\n\nDas Porsche-Modell darf nur nicht-kommerziell verwendet werden.", label);
+            GUILayout.Label(CarSpawner.Credits() + "\n\nBäume: \"Low Poly Forest Tree Pack\" von 99.Miles (sketchfab.com/99.Miles), CC-BY 4.0, verändert.\nSteine: \"Lowpoly Rocks - Free Download\" von Loïc Norgeot (sketchfab.com/norgeotloic), CC-BY 4.0, verändert." + "\n\nAufnahmen von freesound.org, geschnitten und bearbeitet: Porsche 911 von jerry.berumen, CC-BY 4.0. V6 am Auspuff von EvanBoyerman, CC-BY 4.0. Ferrari 355 von enginemusic, CC-BY 3.0. Gemeinfrei (CC0): Maserati von myeclecticself, Formelwagen von Ears68, Fehlzündungen von modusmogulus, Reifen von audible-edge, Kies von seth-m, Unfälle von squareal, magnuswaker und dslrguide, Leitplanke von Pól." + "\n\nVerlauf der Nordschleife: © OpenStreetMap-Mitwirkende, ODbL 1.0 (openstreetmap.org/copyright). Verlauf von Spa: bacinger/f1-circuits, © Tomislav Bacinger, MIT. Geländehöhen: EU-DEM (Copernicus, Europäische Union). Alles geglättet und vereinfacht, keine Verbindung zu den Betreibern der Rennstrecken." + "\n\nDas Porsche-Modell darf nur nicht-kommerziell verwendet werden.", label);
             GUILayout.Space(10);
             if (GUILayout.Button("Zurück", btn)) Go(Page.Help);
         }
@@ -962,6 +962,7 @@ namespace GT
             if (part == "boden") yield return BodenTest(r => fail |= !r);
             if (part == "schleuder") CarDamage.RestAus = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-ohnerest") >= 0; if (part == "schleuder") yield return SchleuderTest(r => fail |= !r);
             if (part == "serie") yield return SerieTest(args, r => fail |= !r);
+            if (part == "ton") yield return TonTest(args, r => fail |= !r);
             if (part == "ki") yield return KiTest(args, r => fail |= !r);
             if (part == "selbst") yield return SelbstTest(args, r => fail |= !r);
             if (part == "wild") yield return WildTest(args, r => fail |= !r);

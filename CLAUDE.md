@@ -93,6 +93,8 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
   schlichte Materialien, dadurch verschwinden Logos und Startnummern. Aus denselben Quellen entsteht `<id>_Innen`. Originale liegen in `Tools/blender/quellen/<ordner>/` (nicht versioniert, Links in der README).
   Vor dem Einbau Herkunft prüfen: Knoten- und Materialnamen wie `_LODA`, `_CPIT`, `Tex_0185_0.dds`, `kers_*` deuten auf Spieldateien oder Mods hin, solche Modelle nicht verwenden.
 - Einsitzer erkennt der Code über `CarSpec.Offen` (Klassen formel, indy, klassik, elektro), Elektroautos über `strom` (anderer Motorklang).
+- Ton: `CarAudio.cs` (Tonthread, Klasse `Klang` ohne Unity-Objekte), `Motorklang.cs` (berechnete Zündfolgen je Bauart plus Aufnahme, Zuordnung in `AufnahmeVon`), `Tonlager.cs` (liest `Resources/Ton/*.bytes`). Die Dateien entstehen mit `node Tools/ton/schleifen.js <Ziel>` und `geraeusche.js` aus 44,1-kHz-Mono-WAVs in `Tools/roh` (nicht im Repo, Quellen in der README). Test `-part ton`, mit `-wav <Ordner>` je Auto eine Hörprobe.
+- Der Unity Hub ist eine Windows-App (MSIX). Nach einem PC-Neustart startet Unity ihn beim ersten Batch-Bau selbst, dieser erste Bau scheitert aber noch ohne Lizenz; dann einfach wiederholen.
 - Meisterschaft: `RaceGame.Serie.cs` (`Serien`: Klasse, Gegner, Kalender). Stand je Serie in `gt.saison.<id>`. Test `-part serie`, mit `-bild <Ordner>` im Fenster auch Bilder.
 - Achtzehn Autos stammen von Daniel Zhabotinsky (`zhab()` im Skript). Die Originale (.glb, 2k) liegen nicht im Repo: Links in der README, Download nur mit
   Sketchfab-Anmeldung, Ablage als `quellen/zhab/<name>_-_low_poly_model.glb`. Alle teilen sich dieselben Texturen: nur Kompakt, Sport und KompaktCup

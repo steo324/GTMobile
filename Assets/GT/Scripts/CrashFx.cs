@@ -9,7 +9,7 @@ namespace GT
         ParticleSystem sparks, chips, smoke, feuer; AudioClip glas;
         AudioSource[] shots = new AudioSource[4]; int next;
         AudioSource scrape; float scrapeVol;
-        AudioClip crash, bump;
+        AudioClip crash, crash2, bump;
         float lastShot, sparkAcc;
 
         static CrashFx I { get { if (!inst) { inst = new GameObject("Unfalleffekte").AddComponent<CrashFx>(); inst.Setup(); } return inst; } }
@@ -39,11 +39,11 @@ namespace GT
             sparks = Sys("Funken", 1f, true, 500);
             chips = Sys("Splitter", 1f, false, 200);
             smoke = Sys("Qualm", -0.05f, false, 300);
-            feuer = Sys("Feuer", -0.1f, false, 200); glas = GlasClip();
+            feuer = Sys("Feuer", -0.1f, false, 200); glas = Tonlager.Clip(Tonlager.G.CrashGlas);
             var size = smoke.sizeOverLifetime; size.enabled = true; size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 0.5f, 1, 3f));
-            crash = Noise("Aufprall", 0.9f, true); bump = Noise("Rempler", 0.28f, false);
+            crash = Tonlager.Clip(Tonlager.G.Crash); crash2 = Tonlager.Clip(Tonlager.G.Metall); bump = Noise("Rempler", 0.28f, false);
             for (int i = 0; i < shots.Length; i++) shots[i] = Src();
-            scrape = Src(); scrape.clip = ScrapeClip(); scrape.loop = true; scrape.volume = 0; scrape.Play();
+            scrape = Src(); scrape.clip = Tonlager.Clip(Tonlager.G.Schrammen); scrape.loop = true; scrape.volume = 0; scrape.Play();
         }
 
         AudioSource Src()
@@ -76,18 +76,6 @@ namespace GT
             var c = AudioClip.Create(n, d.Length, 1, sr, false); c.SetData(d, 0); return c;
         }
 
-        static AudioClip ScrapeClip()
-        {
-            const int sr = 22050; var d = new float[sr]; var r = new System.Random(9); float a = 0, b = 0;
-            for (int i = 0; i < d.Length; i++)
-            {
-                float w = (float)r.NextDouble() * 2 - 1, t = i / (float)sr;
-                a += (w - a) * 0.5f; b += (a - b) * 0.08f;
-                d[i] = (a - b) * (0.55f + 0.25f * Mathf.Sin(t * 6.283f * 23) + 0.2f * Mathf.Sin(t * 6.283f * 41)) * 0.8f;
-            }
-            var c = AudioClip.Create("Schrammen", d.Length, 1, sr, false); c.SetData(d, 0); return c;
-        }
-
         /// <summary>Alles anlegen und je Art ein unsichtbares Teilchen zeichnen, damit die Shader schon beim Laden fertig werden.</summary>
         public static void Warm(Vector3 p)
         {
@@ -106,7 +94,7 @@ namespace GT
                 x.lastShot = Time.time;
                 var a = x.shots[x.next++ % x.shots.Length];
                 a.transform.position = p; a.pitch = Random.Range(0.85f, 1.15f);
-                a.PlayOneShot(dv > 3.5f ? x.crash : x.bump, Vol * Mathf.Clamp01(0.25f + dv / 12f));
+                a.PlayOneShot(x.bump, Vol * Mathf.Clamp01(0.25f + dv / 12f)); if (dv > 3.5f) a.PlayOneShot(x.crash2, Vol * Mathf.Clamp01(dv / 11f)); if (dv > 6f) a.PlayOneShot(x.crash, Vol * Mathf.Clamp01(dv / 14f));
             }
             Vector3 v0 = car.car.rb.linearVelocity * 0.5f;
             int n = Mathf.Min(40, (int)(dv * 4));
@@ -151,16 +139,6 @@ namespace GT
         {
             Aus(I.feuer, new ParticleSystem.EmitParams { position = p + Random.insideUnitSphere * 0.15f, velocity = v * 0.6f + Vector3.up * Random.Range(1f, 2.4f) + Random.insideUnitSphere * 0.4f,
                 startColor = Color.Lerp(new Color(1f, 0.45f, 0.08f, 0.85f), new Color(1f, 0.78f, 0.25f, 0.9f), Random.value), startSize = Random.Range(0.12f, 0.36f), startLifetime = Random.Range(0.25f, 0.6f) }, 1);
-        }
-
-        static AudioClip GlasClip()
-        {
-            const int sr = 22050; var d = new float[(int)(sr * 0.8f)]; var r = new System.Random(21);
-            void Klirr(float t0, float f, float a, float k) { for (int i = (int)(t0 * sr); i < d.Length; i++) { float t = i / (float)sr - t0; d[i] += Mathf.Sin(t * f * 6.2832f) * a * Mathf.Exp(-t * k); } }
-            for (int i = 0; i < 1500; i++) d[i] += ((float)r.NextDouble() * 2 - 1) * 0.8f * Mathf.Exp(-i / 330f);
-            for (int i = 0; i < 46; i++) { float t = (float)(r.NextDouble() * r.NextDouble()) * 0.55f; Klirr(t, 2300 + (float)r.NextDouble() * 5200, 0.22f * (1 - t), 26 + (float)r.NextDouble() * 50); }
-            float mx = 0.01f; foreach (float f in d) mx = Mathf.Max(mx, Mathf.Abs(f)); for (int i = 0; i < d.Length; i++) d[i] *= 0.9f / mx;
-            var c = AudioClip.Create("Glas", d.Length, 1, sr, false); c.SetData(d, 0); return c;
         }
 
         public static void Smoke(Vector3 p, Vector3 v, bool dunkel = false)

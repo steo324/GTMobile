@@ -40,7 +40,7 @@ namespace GT
             // Fehlzuendung beim Hochschalten und wenn man bei hoher Drehzahl vom Gas geht
             knallZeit -= dt; bool hoch = car.gear > gang && gang > 0, weg = gasAlt > 0.6f && car.throttleIn < 0.2f && car.rpm > car.limiterRpm * 0.62f; gang = car.gear; gasAlt = Mathf.MoveTowards(gasAlt, car.throttleIn, dt * 6); if (car.throttleIn > gasAlt) gasAlt = car.throttleIn;
             if ((hoch && car.throttleIn > 0.5f || weg) && knallZeit <= 0) { knall = 1; knallZeit = 0.22f; knaller++; if (hoch) ruettler.Kurz(24, 0.35f); }
-            if (ton) { ton.curb = curb; ton.knall = knall; }
+            if (ton) { ton.curb = curb; ton.knall = knall; } if (cam) CarAudio.innen = cam.mode == CarCamera.Mode.Cockpit;
             if (cam) { cam.g = g; cam.wackeln = Mathf.Clamp01(curb * 0.75f + rau * 0.55f + stoss) + Mathf.Clamp01((tempo - 35) / 50f) * 0.09f; }
 #if !UNITY_ANDROID || UNITY_EDITOR
             ruettler.Takt();

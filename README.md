@@ -93,3 +93,20 @@ Gebäude und Bepflanzung sind vereinfacht und nicht nachgebaut. Das Spiel hat ke
 ## Gegner (0.31)
 
 KI-Stärke 70 bis 120 % (100 % = Ideallinienzeit), Fahrstil „Fair“, „Hart“ oder „Wild“. Die Gegner greifen an, verteidigen und machen Fehler. Sie lernen aus eigenen Abflügen und aus gültigen Runden des Spielers (abschaltbar, Daten bleiben auf dem Gerät).
+
+## Aufnahmen
+
+Von freesound.org, geschnitten, entrauscht und in der Tonhöhe verändert (Skripte in `Tools/ton`).
+
+| Klang | Quelle | Lizenz |
+|---|---|---|
+| Porsche 911 | jerry.berumen, freesound.org/s/772802 | CC BY 4.0 |
+| V6 am Auspuff | EvanBoyerman, freesound.org/s/754775 | CC BY 4.0 |
+| Ferrari 355 | enginemusic, freesound.org/s/43484 | CC BY 3.0 |
+| Maserati GranTurismo | myeclecticself, freesound.org/s/585215 | CC0 |
+| V6-Formelwagen | Ears68, freesound.org/s/185152 | CC0 |
+| Fehlzündungen | modusmogulus, freesound.org/s/797835 | CC0 |
+| Reifen | audible-edge, freesound.org/s/71739 und /s/71740 | CC0 |
+| Kies | seth-m, freesound.org/s/341069 | CC0 |
+| Unfälle | squareal /s/237375, magnuswaker /s/592388, dslrguide /s/321482 | CC0 |
+| Leitplanke | Pól, freesound.org/s/385939 | CC0 |
