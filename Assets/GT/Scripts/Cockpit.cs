@@ -105,7 +105,7 @@ namespace GT
             {
                 var cc = CarCamera.Haupt; bool weg = cc && cc.mode == CarCamera.Mode.Cockpit; if (weg != helmWeg) { helmWeg = weg; foreach (var h in helm) if (h.r) h.r.sharedMaterials = weg ? h.aus : h.an; }
             }
-            if (lenk) lenk.localRotation = lenk0 * Quaternion.AngleAxis(-car.steerIn * 190f, Vector3.forward);
+            if (lenk) lenk.localRotation = lenk0 * Quaternion.AngleAxis(-car.LenkGrad, Vector3.forward);
             temp = Mathf.MoveTowards(temp, 88 + 8 * Mathf.Clamp01(car.rpm / car.limiterRpm - 0.6f), dt * 1.5f); tank = Mathf.Max(0.06f, tank - dt * car.throttleIn * 0.00035f);
             foreach (var z in zeiger)
             {

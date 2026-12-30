@@ -12,7 +12,8 @@ fi
 [ "$1" = "nur-build" ] && exit 0
 cd "Builds/${GT_OUT:-GT}" || exit 1
 rm -f selftest_*.txt selftest_*.rc
-run() { n=$1; shift; timeout 900 ./GTRennen.exe -batchmode -nographics -selftest -mobile "$@" -out "selftest_$n.txt" -logFile "selftest_$n.log" >/dev/null 2>&1; echo $? > "selftest_$n.rc"; }
+# pc_...: wie am PC gespielt (200 Hz Physik), alles andere wie auf dem Handy
+run() { n=$1; shift; M=-mobile; case $n in pc_*) M=;; esac; timeout 900 ./GTRennen.exe -batchmode -nographics -selftest $M "$@" -out "selftest_$n.txt" -logFile "selftest_$n.log" >/dev/null 2>&1; echo $? > "selftest_$n.rc"; }
 JOBS="${GT_JOBS:-9}"
 T="$2"   # optional nur ein Teil, z. B. rennen
 ALL="Flauschi Kompakt Isar Cinghiale Neckar Kea Mieze Maunz Knirps Drift Roadster Tuner Mittelmotor Coupe Boxer Keil Muscle MuscleS Phoenix KompaktCup Limousine Rallye Sport Hyper Rosso Klassik Porsche992 Prototyp Formel P963 Kometa Halcyon Raijin Nordwind Orca Lynx Titan Zenit Kaiju Falke Nova BoxerGT4 TunerGT4 MuscleGT4 RossoGT4"
@@ -27,6 +28,11 @@ if [ "${T:-simcade}" = simcade ]; then
   for x in Porsche992:4 Maunz:4 Hyper:4 Porsche992:3 Muscle:3 Formel:3 Porsche992:5 Hyper:5 Knirps:5 Porsche992:6 Muscle:6 Prototyp:6 Halcyon:4 Kometa:3 Raijin:5 Titan:3; do go simcade_${x%:*}_${x#*:} -part simcade -track ${x#*:} -car ${x%:*}; done
   i=1; for c in $ALL; do go simcade_${c}_$((i%3)) -part simcade -track $((i%3)) -car $c; i=$((i+1)); done; fi
 if [ "${T:-fahrtest}" = fahrtest ]; then for c in $ALL; do go fahrtest_$c -part drive -car $c; done; fi
+if [ "${T:-pc}" = pc ]; then
+  for x in Porsche992:0:12 P963:5:60 Kompakt:1:7 Formel:2:7 Orca:3:25; do IFS=: read c t g <<< "$x"; go pc_rennen_${c}_$t -car $c -track $t -gegner $g; done
+  for c in Porsche992 Muscle Hyper Knirps; do go pc_simcade_$c -part simcade -track 0 -car $c; done
+  for c in Porsche992 Kompakt P963; do go pc_crash_$c -part crash -car $c; done; go pc_frei -part frei -car Porsche992; go pc_drift -part drift
+fi
 # grosse Felder, Mehrklassenrennen, freie Fahrt
 if [ "${T:-feld}" = feld ]; then
   for x in Porsche992:5:60:2 Muscle:6:60:3 Porsche992:0:25:1 Tuner:2:25:1; do IFS=: read c t g r <<< "$x"; go feld_${c}_$t -car $c -track $t -gegner $g -runden $r; done
@@ -37,7 +43,7 @@ if [ "${T:-feld}" = feld ]; then
   go highway -part highway -car Porsche992; go bodenhighway -part boden -car Porsche992 -highway
   for t in 0 3 5; do go replay_$t -part replay -track $t; done; for k in 0 1 2; do go replay_karte$k -part replay -karte $k; done
 fi
-if [ -z "$T" ] || [ "$T" = kamera ]; then go kamera -part kamera; go drift -part drift; fi
+if [ -z "$T" ] || [ "$T" = kamera ]; then go kamera -part kamera; go drift -part drift; go eingabe -part eingabe; fi
 if [ -z "$T" ] || [ "$T" = ki ]; then for x in Prototyp:6:12 Porsche992:0:12 Kompakt:1:20 Formel:2:12 Porsche992:5:25 Porsche992:6:20 P963:0:12; do IFS=: read c t g <<< "$x"; go wild_${c}_$t -part wild -car $c -track $t -gegner $g -stil 1; done; fi      # Fahrstil und Lernen
 # Mehrspieler: drei Spiele in Echtzeit auf einem PC (nur 127.0.0.1)
 if [ -z "$T" ] || [ "$T" = netz ]; then

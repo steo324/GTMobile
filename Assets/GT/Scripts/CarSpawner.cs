@@ -175,8 +175,7 @@ namespace GT
         void LateUpdate()
         {
             if (!car) return;
-            const float deg = 190f;
-            transform.localRotation = Quaternion.AngleAxis(-car.steerIn * deg, axis) * baseRot;
+            transform.localRotation = Quaternion.AngleAxis(-car.LenkGrad, axis) * baseRot;
         }
     }
 }

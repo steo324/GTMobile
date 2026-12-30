@@ -1,9 +1,10 @@
 # GT Rennen Mobile
 
-Rundstreckenrennen fürs Android-Handy gegen KI-Gegner und Freunde im selben WLAN: 45 Autos in 10 Klassen, 10 Sponsoren-Lackierungen, Lackwerkstatt mit freien Farben und 9 Lackarten (Metallic, Perleffekt, Flip-Flop, Matt, Chrom, Carbon …), 7 Strecken, Felder mit bis zu 60 Gegnern, Mehrklassenrennen, freie Fahrt in offener Welt, Stadt mit Highway, eigene Highway-Karte mit dichtem Verkehr und Punkten für knappes Vorbeifahren, Replay für jedes Rennen, Rennen bei Tag, Abendsonne und Nacht.
+Rundstreckenrennen für Android-Handys und Windows-PCs gegen KI-Gegner und Freunde im selben WLAN: 45 Autos in 10 Klassen, 10 Sponsoren-Lackierungen, Lackwerkstatt mit freien Farben und 9 Lackarten (Metallic, Perleffekt, Flip-Flop, Matt, Chrom, Carbon …), 7 Strecken, Felder mit bis zu 60 Gegnern, Mehrklassenrennen, freie Fahrt in offener Welt, Stadt mit Highway, eigene Highway-Karte mit dichtem Verkehr und Punkten für knappes Vorbeifahren, Replay für jedes Rennen, Rennen bei Tag, Abendsonne und Nacht.
 Schadensmodell mit Totalschaden: Hauben, Türen, Kotflügel und Räder reißen ab, Scheiben splittern, darunter kommen Motor und Rohbau zum Vorschein. Wer versetzt trifft, wird herumgeschleudert, abgerissene Teile fliegen mit dem Schwung weiter. Fangzäune auf den Ovalen.
 Steuerung: Handy neigen oder Lenktasten (im Menü umschaltbar), Gas/Bremse als Touch-Felder. Drift-Taste, Größe und Sichtbarkeit der Tasten einstellbar.
-Unity 6000.0.85f2. Bauen: `sh Tools/build_android.sh` → `Builds/Android/GTMobile.apk`.
+Am PC: Lenkrad mit Force Feedback (DirectInput, z. B. Moza R5), Xbox- und PlayStation-Gamepads oder Tastatur, Belegung im Spiel unter „Steuerung“. Download: `GTRennen-Windows.zip` im neuesten Release, entpacken, `GTRennen.exe` starten.
+Unity 6000.0.85f2. Bauen: `sh Tools/build_android.sh` → `Builds/Android/GTMobile.apk`. Windows: `bash Tools/build_and_test.sh nur-build`, dann `bash Tools/pc_paket.sh` → `Builds/GTRennen-Windows.zip`.
 
 ## Strecken
 

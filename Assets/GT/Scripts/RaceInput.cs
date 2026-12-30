@@ -8,7 +8,7 @@ namespace GT
     /// Am PC/Editor: Maus wirkt wie ein Finger, Tastatur (WASD/Pfeile, E/Q, C, R) als Ersatz.
     /// Einstellungen liegen in PlayerPrefs.
     /// </summary>
-    public class RaceInput : MonoBehaviour
+    public partial class RaceInput : MonoBehaviour
     {
         public static RaceInput I;
 
@@ -65,6 +65,8 @@ namespace GT
             steerSpeed = PlayerPrefs.GetFloat(P + "steerSpeed", steerSpeed);
             driftTaste = PlayerPrefs.GetInt(P + "drift", 1) == 1; groesse = PlayerPrefs.GetFloat(P + "groesse", groesse); deckkraft = PlayerPrefs.GetFloat(P + "deckkraft", deckkraft);
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            // Selbsttests laufen zu mehreren gleichzeitig: dort keine echten Geraete belegen
+            PcStart(System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-selftest") >= 0 ? new Treiber() : Treiber.Neu());
         }
 
         public void Save()
@@ -75,7 +77,7 @@ namespace GT
             PlayerPrefs.SetInt(P + "tiltInvert", tiltInvert ? 1 : 0);
             PlayerPrefs.SetFloat(P + "steerSpeed", steerSpeed);
             PlayerPrefs.SetInt(P + "drift", driftTaste ? 1 : 0); PlayerPrefs.SetFloat(P + "groesse", groesse); PlayerPrefs.SetFloat(P + "deckkraft", deckkraft);
-            PlayerPrefs.Save();
+            PcSave(); PlayerPrefs.Save();
         }
 
         /// <summary>Aktuelle Handyhaltung als Geradeaus speichern.</summary>
@@ -98,6 +100,7 @@ namespace GT
 
         public Rect ZoneRect(Zone z)
         {
+            if (!touchAn) return Rect.zero;
             var r = ZoneRaw(z, VW);
             if (r.width > 0) r.x += r.center.x < VW / 2 ? SafeL : -SafeR;
             return r;
@@ -245,6 +248,7 @@ namespace GT
             ResetCar = Tap(Zone.Reset) || Input.GetKeyDown(KeyCode.R);
             CameraNext = Tap(Zone.Camera) || Input.GetKeyDown(KeyCode.C);
             MenuTap = Tap(Zone.Menu) || Input.GetKeyDown(KeyCode.Escape);   // Escape = Zurueck-Taste unter Android
+            PcUpdate(dt, kbTarget != 0 || kbGas || kbBrake);
         }
     }
 }

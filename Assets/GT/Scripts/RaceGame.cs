@@ -119,7 +119,7 @@ namespace GT
             camGo.tag = "MainCamera";
             if (Landschaft.Moeglich) { nachbild = camGo.AddComponent<Nachbild>(); nachbild.cam = cam; }
             Nachbild.Unschaerfe = PlayerPrefs.GetInt("gt.unschaerfe", 0) == 1;
-            Gefuehl.Vibration = Mathf.Clamp(PlayerPrefs.GetInt("gt.vibration", 3), 0, 3); gefuehl = gameObject.AddComponent<Gefuehl>(); gefuehl.cam = cam;
+            Gefuehl.Vibration = Mathf.Clamp(PlayerPrefs.GetInt("gt.vibration", 3), 0, 3); gefuehl = gameObject.AddComponent<Gefuehl>(); gefuehl.cam = cam; PcInit();
         }
 
         void Start()
@@ -275,6 +275,7 @@ namespace GT
         // ======================= Ablauf =======================
         void Update()
         {
+            PcUpdate();
             if (replay != null) { UpdateNet(); if (replay != null) ReplayUpdate(); return; }
             UpdateStudio();
             if (input.MenuTap) { if (menuOpen) Verlassen(); menuOpen = !menuOpen; Go(Page.Main); }
@@ -794,6 +795,7 @@ namespace GT
 
         void ControlsPage()
         {
+            if (Pc && !input.touchAn) { PcSteuerung(); return; }
             Title("Steuerung");
             GUILayout.BeginHorizontal();
             if (GUILayout.Toggle(input.ctrl == RaceInput.Ctrl.Neigen, "Neigen (Handy kippen)", btn)) input.ctrl = RaceInput.Ctrl.Neigen;
@@ -855,6 +857,7 @@ namespace GT
             GUILayout.BeginHorizontal();
             for (int i = 0; i < 4; i++) if (GUILayout.Toggle(Gefuehl.Vibration == i, Gefuehl.Namen[i], btn) && Gefuehl.Vibration != i) { Gefuehl.Vibration = i; PlayerPrefs.SetInt("gt.vibration", i); gefuehl.Probe(); }
             GUILayout.EndHorizontal();
+            AnzeigeOptionen();
             Kopf("GRAFIK");
             GUILayout.BeginHorizontal();
             for (int i = 0; i < Grafik.Namen.Length; i++) if (GUILayout.Toggle(Grafik.Stufe == i, Grafik.Namen[i], btn) && Grafik.Stufe != i) Grafik.Setzen(i, true);
@@ -878,6 +881,8 @@ namespace GT
         void HelpPage()
         {
             Title("Hilfe");
+            if (Pc) GUILayout.Label("Am PC: Lenkrad mit Force Feedback, Xbox- oder PlayStation-Gamepad oder Tastatur. Das Spiel erkennt Geräte beim Einstecken und nimmt das, was du gerade benutzt. " +
+                "Belegung, Lenkwinkel und Kräfte stehen unter \"Steuerung\", Vollbild und VSync unter \"Optionen\". Wo unten von Touch-Tasten die Rede ist, gelten am PC deine Tasten.\n", label);
             GUILayout.Label(
                 "Rennen: Start nach der Ampel – fünf rote Lichter gehen nacheinander an, wenn alle ausgehen: LOS. " +
                 "Wer nach der eingestellten Rundenzahl zuerst über die Ziellinie fährt, gewinnt. Oben links stehen Position und Abstände. Ist der Sieger im Ziel, endet das Rennen für jeden an der Ziellinie. " +
@@ -950,6 +955,7 @@ namespace GT
             if (part == "highwaybild") yield return AutobahnBilder(r => fail |= !r);
             if (part == "stadtbild") yield return StadtBilder(args, r => fail |= !r);
             if (part == "drift") yield return DriftTest(r => fail |= !r);
+            if (part == "eingabe") yield return EingabeTest(r => fail |= !r);
             if (part == "effekte") yield return EffektBilder(r => fail |= !r);
             if (part == "boden") yield return BodenTest(r => fail |= !r);
             if (part == "schleuder") CarDamage.RestAus = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-ohnerest") >= 0; if (part == "schleuder") yield return SchleuderTest(r => fail |= !r);
@@ -966,6 +972,7 @@ namespace GT
             if (part == "nacht") yield return NachtTest(args, r => fail |= !r);
             if (part == "netz") yield return NetTest(args, r => fail |= !r);
             if (part == "update") yield return UpdateTest(r => fail |= !r);
+            if (part == "einspielen") yield return EinspielTest(args);
             if (part == "crash") yield return CrashTest(null, r => fail |= !r);
             if (part == "simcade") yield return SimcadeTest(Mathf.Max(0, onlyTrack), r => fail |= !r);
             foreach (var run in runs)
@@ -1165,6 +1172,7 @@ namespace GT
         {
             string dir = Path.Combine(Application.dataPath, "..", "shots");
             Directory.CreateDirectory(dir);
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-pcbild") >= 0) { yield return PcBilder(dir); Application.Quit(0); yield break; }
             if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-crash") >= 0)
             {
                 var a = System.Environment.GetCommandLineArgs();

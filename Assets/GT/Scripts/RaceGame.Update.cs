@@ -13,6 +13,9 @@ namespace GT
         {
             updater = gameObject.AddComponent<GameUpdater>();
             if (!selfTest && System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-screenshots") < 0) updater.AutoCheck();
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            updater.LetzterFehler();
+#endif
         }
 
         /// <summary>Hinweis oben im Hauptmenue, nur wenn es etwas Neues gibt.</summary>
@@ -57,8 +60,7 @@ namespace GT
                     if (GUILayout.Button("Noch einmal suchen", btn)) u.CheckNow();
                     break;
                 case GameUpdater.Step.Verfuegbar:
-                    if (android) { if (GUILayout.Button("Herunterladen und installieren", updBtn ??= UpdStyle())) u.Download(); }
-                    else if (GUILayout.Button("Download-Seite öffnen", btn)) Application.OpenURL(GameUpdater.PageUrl);
+                    if (GUILayout.Button("Herunterladen und installieren", updBtn ??= UpdStyle())) u.Download();
                     if (Application.internetReachability == NetworkReachability.ReachableViaCarrierDataNetwork)
                         GUILayout.Label($"Du bist nicht im WLAN. Der Download verbraucht {u.size / 1000000f:0} MB mobile Daten.", small);
                     break;
@@ -79,7 +81,8 @@ namespace GT
                     if (GUILayout.Button("Erlaubnis erteilt – installieren", btn)) u.Install();
                     break;
                 case GameUpdater.Step.Installiert:
-                    GUILayout.Label("Bestätige die Installation im Fenster von Android. Das Spiel schließt sich dabei, danach einfach neu öffnen. Rekorde und Einstellungen bleiben erhalten.", label);
+                    if (!android) GUILayout.Label("Das Update wird entpackt. Das Spiel schließt sich gleich und startet neu, das dauert etwa eine Minute. Rekorde und Einstellungen bleiben erhalten.", label);
+                    else GUILayout.Label("Bestätige die Installation im Fenster von Android. Das Spiel schließt sich dabei, danach einfach neu öffnen. Rekorde und Einstellungen bleiben erhalten.", label);
                     break;
                 case GameUpdater.Step.Fehler:
                     GUILayout.Label(u.error, label);
@@ -99,6 +102,15 @@ namespace GT
             bool now = Toggle(auto, "Beim Start automatisch nach Updates suchen");
             if (now != auto) PlayerPrefs.SetInt("up.auto", now ? 1 : 0);
             GUILayout.Space(10);
+        }
+
+        /// <summary>"-selftest -part einspielen -zip Datei": spielt ein Paket wirklich in den eigenen Ordner ein und startet neu.</summary>
+        IEnumerator EinspielTest(string[] args)
+        {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            updater.startArgumente = "-danach -batchmode -nographics -selftest -part kamera -out nach_update.txt"; yield return updater.InstallRun(Arg(args, "-zip")); L("Update: " + updater.step + " " + updater.error);
+#endif
+            yield return new WaitForSecondsRealtime(1);
         }
 
         IEnumerator UpdateTest(System.Action<bool> done)

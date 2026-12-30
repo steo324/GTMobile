@@ -42,6 +42,9 @@ namespace GT
             if ((hoch && car.throttleIn > 0.5f || weg) && knallZeit <= 0) { knall = 1; knallZeit = 0.22f; knaller++; if (hoch) ruettler.Kurz(24, 0.35f); }
             if (ton) { ton.curb = curb; ton.knall = knall; }
             if (cam) { cam.g = g; cam.wackeln = Mathf.Clamp01(curb * 0.75f + rau * 0.55f + stoss) + Mathf.Clamp01((tempo - 35) / 50f) * 0.09f; }
+#if !UNITY_ANDROID || UNITY_EDITOR
+            ruettler.Takt();
+#endif
             ruettler.Dauer(pause || Time.timeScale == 0 ? 0 : Mathf.Max(curb, rau * 0.45f), tempo, dt);
         }
         /// <summary>Knapp an einem anderen Auto vorbei: kurzer Ruck in Kamera und Hand.</summary>
@@ -92,9 +95,13 @@ namespace GT
             : effekt.CallStatic<AndroidJavaObject>("createWaveform", new long[] { 0, an, aus }, 1));
         void Stopp() { if (motor != null) try { motor.Call("cancel"); } catch { } }
 #else
-        void Einmal(int ms, int staerke) { }
-        void Muster(int an, int aus, int staerke) { }
-        void Stopp() { }
+        // PC: Motoren des Xbox-Gamepads, solange damit gefahren wird
+        float endet = -1; bool laeuft;
+        void Motor(float tief, float hoch) { var i = RaceInput.I; if (!i || i.treiber == null || i.PadNr < 0 || i.PadNr > 3) return; if (tief + hoch > 0 && i.quelle != RaceInput.Quelle.Pad) return; laeuft = tief + hoch > 0; i.treiber.PadMotor(i.PadNr, tief * i.padVibration, hoch * i.padVibration); }
+        void Einmal(int ms, int staerke) { Motor(staerke / 255f, ms < 40 ? staerke / 255f : staerke / 400f); endet = Time.unscaledTime + Mathf.Max(ms, 60) * 0.001f; }
+        void Muster(int an, int aus, int staerke) { Motor(staerke / 600f, staerke / 330f); endet = -1; }
+        void Stopp() { Motor(0, 0); endet = -1; }
+        public void Takt() { if (laeuft && endet > 0 && Time.unscaledTime > endet) Stopp(); }
 #endif
         static int Amp(float s) => Mathf.Clamp(Mathf.RoundToInt(255 * s * Kraft[Gefuehl.Vibration]), 1, 255);
 

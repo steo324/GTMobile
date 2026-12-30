@@ -12,6 +12,8 @@ namespace GT.EditorTools
     public static class BuildGame
     {
         public const string ScenePath = "Assets/GT/GT.unity";
+        /// <summary>Handy und PC eines Releases brauchen dieselbe Nummer, sonst bietet das Spiel sein eigenes Update an: GT_STAMP=yyMMddHH fuer beide Baue setzen.</summary>
+        public static string Version => "0.35." + (System.Environment.GetEnvironmentVariable("GT_STAMP") ?? System.DateTime.Now.ToString("yyMMddHH"));
 
         [MenuItem("GT/Szene erzeugen")]
         public static void MakeScene()
@@ -89,7 +91,7 @@ namespace GT.EditorTools
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.companyName = "Ballistik Studios";
             PlayerSettings.productName = "GT Rennen";
-            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow; PlayerSettings.resizableWindow = true; PlayerSettings.bundleVersion = Version;
             PlayerSettings.runInBackground = true;
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
             QualitySettings.antiAliasing = 4;

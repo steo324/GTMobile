@@ -251,3 +251,13 @@ Technik (Strecken, Fahrphysik, KI, Automodell) stammt aus dem PC-Spiel steo324/G
 - `Lackwahl.cs`: Lackart, Glanz, Metallic, Perleffekt, zwei freie Farben. Kommt **zusätzlich** zur Lackierungsnummer (`livery`), gilt also auch für Sponsoren-Autos. Gespeichert je Auto als `gt.lack.<id>` (22 Hex-Zeichen), im Mehrspieler 11 Bytes je Spieler (`Proto` 11).
 - Der Shader `GT/Lack` rechnet das nur mit Schlüsselwort `LACKART`; KI-Autos laufen ohne und kosten nichts extra. `Lackwahl.Auf(model)` immer nach `Klarlack.An` aufrufen; bei leerer Wahl stellt es den Werkslack wieder her.
 - Seite: `RaceGame.Lack.cs`. Prüfen im Fenster: `-selftest -part lack -car <id>` (Tafel `lackarten_<id>.png`, Speichern, Übertragen, alle Autos, Kosten); auf der Strecke: `-screenshots -menuonly -car <id> -lack <22 Zeichen>`.
+
+## PC-Version (0.35)
+
+- Jedes Release enthält **zwei** Dateien: `GTMobile.apk` und `GTRennen-Windows.zip` (Endung `-Windows.zip` sucht der Updater). Beide Baue brauchen dieselbe Nummer: vorher `export GT_STAMP=$(date +%y%m%d%H)`, sonst bietet das Spiel sein eigenes Update an. Versionsnummer nur noch in `BuildGame.Version`. Paket: `bash Tools/pc_paket.sh` nach dem PC-Bau.
+- Eingabe: `Geraete.cs` (`Treiber`: DirectInput über `Native/MozaFFB.cpp` → `Native\build.bat`, XInput, Mauszeiger), `RaceInput.Pc.cs` (Belegung, Quelle = zuletzt benutztes Gerät, Zuweisen, Ein-/Ausstecken), `Kraft.cs` (Force Feedback, je Auto auf `Bezug` normiert), `RaceGame.Pc.cs` (Seite „Steuerung“, Menü mit dem Gamepad).
+- Die PC-Version teilt sich die PlayerPrefs mit dem GT3-Projekt (gleicher Firmen- und Produktname). Beim ersten Start übernimmt sie dessen Lenkrad-Belegung (`gt.mapping.v1`, `ffb.*`), schreibt aber eigene Schlüssel (`gtm.mapping.v1`, `gtm.ffb.*`).
+- Pedale zählen erst, wenn sie einmal losgelassen gemeldet wurden: Vor der ersten Meldung steht die Achse in der Mitte, das wäre halbes Gas. Am unbenutzten Lenkrad und ohne Fokus nie eine Kraft stehen lassen.
+- Update am PC: `GameUpdater.Pc.cs` entpackt nach `<Spiel>/update_neu`, startet die neue exe mit `-einspielen <pid>`; die legt das Alte beiseite, kopiert sich an die Stelle und nimmt bei Fehlern alles zurück. Dem Helfer kein `-logFile` geben, das neue Spiel erbt die Datei und der Ordner bleibt gesperrt.
+- Felder von MonoBehaviours nie nur im Player (`#if`) anlegen: Unity bricht den Bau ab („script class layout is incompatible“). Dann `[NonSerialized]` und in die gemeinsame Datei.
+- Prüfen: `-part eingabe` (nachgebaute Geräte, läuft in der Testreihe mit), `-screenshots -pcbild` (Bilder `pc_*.png`), `-selftest -part einspielen -zip <Datei>` in einer **Kopie** des Spielordners. Läufe `pc_*` der Testreihe fahren mit 200 Hz ohne `-mobile`.

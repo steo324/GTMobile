@@ -9,10 +9,10 @@ using UnityEngine.Networking;
 namespace GT
 {
     /// <summary>
-    /// Updates aus dem Spiel: neueste Version bei GitHub erfragen, APK laden, Groesse und SHA-256 pruefen, Android-Installation starten.
+    /// Updates aus dem Spiel: neueste Version bei GitHub erfragen, Paket laden, Groesse und SHA-256 pruefen, Installation starten (Android: APK, Windows: ZIP, siehe GameUpdater.Pc.cs).
     /// Geladen wird nur aus den Releases des eigenen Repos; Android nimmt zusaetzlich nur APKs mit derselben Signatur an.
     /// </summary>
-    public class GameUpdater : MonoBehaviour
+    public partial class GameUpdater : MonoBehaviour
     {
         public enum Step { Ruhe, Sucht, Aktuell, Verfuegbar, Laedt, Prueft, Bereit, Erlaubnis, Installiert, Fehler }
 
@@ -30,12 +30,15 @@ namespace GT
         // im Selbsttest veraenderbar
         public string api = "https://api.github.com/repos/" + Repo + "/releases/latest";
         public long localBuild = BuildOf(Application.version);
+        [NonSerialized] public string startArgumente = "";      // nur fuer den Test des PC-Updates
         public string sha;
         string url;
         UnityWebRequest load;
         bool cancelled;
 
-        public string FilePath => Path.Combine(Application.temporaryCachePath, "update.apk");
+        /// <summary>Das passende Paket im Release: APK fuers Handy, ZIP fuer Windows.</summary>
+        static string Paket => Application.platform == RuntimePlatform.Android ? ".apk" : "-Windows.zip";
+        public string FilePath => Path.Combine(Application.temporaryCachePath, Application.platform == RuntimePlatform.Android ? "update.apk" : "update.zip");
         public bool Available => step >= Step.Verfuegbar && step != Step.Fehler || step == Step.Fehler && url != null;
         public bool Busy => step == Step.Sucht || step == Step.Laedt || step == Step.Prueft || step == Step.Installiert;
         public string Short => Major(version);
@@ -88,7 +91,7 @@ namespace GT
             Release rel = null;
             try { rel = JsonUtility.FromJson<Release>(r.downloadHandler.text); } catch (Exception) { }
             Asset apk = null;
-            if (rel?.assets != null) foreach (var a in rel.assets) if (a.name != null && a.name.EndsWith(".apk")) { apk = a; break; }
+            if (rel?.assets != null) foreach (var a in rel.assets) if (a.name != null && a.name.EndsWith(Paket)) { apk = a; break; }
             if (apk == null || BuildOf(rel.tag_name) == 0) { if (quiet) step = Step.Ruhe; else Fail("Die Antwort des Update-Servers ist unvollständig."); yield break; }
             PlayerPrefs.SetString("up.seen", rel.tag_name);
             if (BuildOf(rel.tag_name) <= localBuild) { DeleteOld(); step = Step.Aktuell; yield break; }
@@ -193,7 +196,7 @@ namespace GT
             using var c = new AndroidJavaClass(J); using var a = Activity;
             if (c.CallStatic<bool>("canInstall", a)) Install();
         }
-#else
+#elif UNITY_EDITOR || !UNITY_STANDALONE_WIN
         public void Install() { Application.OpenURL(PageUrl); }
         public void OpenPermission() { }
 #endif

@@ -60,7 +60,7 @@ namespace GT
             var c = me.car;
             brakeHelpActive = false;
             // Simcade: um die Mitte feinfuehliger
-            c.steerIn = simcade ? 0.65f * steer + 0.35f * steer * steer * steer : steer;
+            c.steerIn = LenkEingabe(c, steer);
             if (autoGas) gas = brake > 0.05f ? 0 : 1;
             c.driftIn = input.Drift && !menuOpen ? 1 : 0;
             if (input.Drift && brake < 0.05f) gas = Mathf.Max(gas, 0.7f);      // die Drift-Taste haelt das Gas: ein Daumen reicht

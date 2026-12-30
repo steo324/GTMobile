@@ -68,6 +68,8 @@ namespace GT
 
         // --- Eingaben (vom Spiel bzw. KI-Fahrer gesetzt) ---
         [HideInInspector] public float steerIn, throttleIn, brakeIn, clutchIn, handbrakeIn;
+        [System.NonSerialized] public float lenkAnzeige = float.NaN;      // echter Winkel des angeschlossenen Lenkrads, sonst NaN
+        public float LenkGrad => float.IsNaN(lenkAnzeige) ? steerIn * 190f : lenkAnzeige;
         [HideInInspector] public bool inputLocked;   // Start-Countdown: Bremse fest
 
         // --- Zustand ---

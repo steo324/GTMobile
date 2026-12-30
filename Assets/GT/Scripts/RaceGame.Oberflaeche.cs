@@ -114,6 +114,7 @@ namespace GT
                 if (seite == Page.Update && updater.Available) Rund(new Rect(z.xMax - 40, z.center.y - 10, 20, 20), new Color(0.25f, 0.85f, 0.4f), 10);
                 if (Tap(z) && !an) Oeffnen(seite);
             }
+            if (Pc && Knopf(new Rect(r.x, 1080 - 132, r.width, 68), "Beenden", "zu", false)) { Verlassen(); Application.Quit(); }
             GUI.Label(new Rect(r.x + 8, 1080 - 48, r.width, 30), "Version " + Application.version, tippStil);
         }
 
@@ -125,7 +126,7 @@ namespace GT
         }
 
         /// <summary>Beim Seitenwechsel sichern, was auf der alten Seite eingestellt wurde.</summary>
-        void Verlassen() { Lernen.Sichern(); if (page == Page.Controls) input.Save(); if (page == Page.Kamera) { cam.yaw = cam.pitch = 0; cam.Save(); } PlayerPrefs.Save(); }
+        void Verlassen() { Lernen.Sichern(); if (page == Page.Controls) { input.Save(); if (kraft) kraft.Save(); } if (page == Page.Kamera) { cam.yaw = cam.pitch = 0; cam.Save(); } PlayerPrefs.Save(); }
 
         /// <summary>Grosse Taste mit Symbol. haupt = gelb.</summary>
         bool Knopf(Rect r, string text, string bild, bool haupt)
@@ -197,6 +198,7 @@ namespace GT
         // ---------- Touch-Felder ----------
         void Controls(float W, float H)
         {
+            if (!input.touchAn) { PcHinweis(W, H); return; }
             float k = input.deckkraft;
             void Pad(RaceInput.Zone z, string bild, string text, Color c)
             {
