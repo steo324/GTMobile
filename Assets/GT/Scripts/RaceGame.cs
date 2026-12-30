@@ -1088,6 +1088,19 @@ namespace GT
                 car.brakeIn = 0;
             }
             // stationaere Kurvenfahrt
+            // Haftgrenze: Lenkung langsam zudrehen, Querbeschleunigung ueber 0,5 s gemittelt (ohne Ueberschwingen beim Einlenken)
+            foreach (float v in new[] { 80f, 120f, 160f, 200f })
+            {
+                yield return Launch(v); float mittel = 0, grenz = 0;
+                for (float t = 0; t < 6f; t += Time.deltaTime)
+                {
+                    car.steerIn = Mathf.Min(1f, t / 5f); car.throttleIn = car.speedKmh < v ? 1f : 0.2f;
+                    mittel = Mathf.Lerp(mittel, Mathf.Abs(car.rb.angularVelocity.y) * car.rb.linearVelocity.magnitude / 9.81f, Time.deltaTime / 0.5f);
+                    if (t > 1f && car.speedKmh > v * 0.95f) grenz = Mathf.Max(grenz, mittel);
+                    yield return null;
+                }
+                L($"  Haftgrenze {v:0} km/h: {grenz:0.00} g dauerhaft");
+            }
             foreach (float v in new[] { 80f, 160f, 230f })
                 foreach (float steer in new[] { 0.1f, 0.3f })
                 {
