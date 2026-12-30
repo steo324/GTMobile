@@ -71,8 +71,7 @@ Gebäude und Bepflanzung sind vereinfacht und nicht nachgebaut. Das Spiel hat ke
 | Sponsoren-Lackierungen | eigene Grafiken mit erfundenen Marken (`Tools/sponsoren/bauen.sh`) | – |
 | GT3- und GT4-Umbauten: Titan, Vento, Kaiju, Habicht, Stinger GT4, Tozzo GT4, Palomino GT4, Ghepardo GT4 | umgebaut aus Phoenix '93, Saba V12 '95, JDM Sport '99, NFR '90, Stinger '96, Tozzo '98 Tuned, Palomino Special '67, Cheetah '84 von Daniel Zhabotinsky (Links oben) | CC-BY 4.0 |
 | Nova GT3 | umgebaut aus "Car Concept" (c) 2024 Darmstadt Graphics Group GmbH, Eric Chadwick | CC-BY 4.0 |
-| Isar GT3, Cinghiale GT3, Neckar GT3-R, Kea GT3 | eigene Modelle (`Tools/blender/gt3.py`) | – |
-| Aero P2, Orca P2-07, Lynx P2 Evo, Kometa LMH, Halcyon V-GTP, Raijin 9, Nordwind LMDh, Monoposto F, Kater Maunz, Flauschi LMH | eigene Modelle (`Tools/blender/build_cars.py`) | – |
+| Citrin V8, Isar GT3, Cinghiale GT3, Neckar GT3-R, Kea GT3, Aero P2, Orca P2-07, Lynx P2 Evo, Kometa LMH, Halcyon V-GTP, Raijin 9, Nordwind LMDh, Monoposto F, Kater Maunz, Flauschi LMH | eigene Modelle, aus Formeln berechnet (`Tools/formauto`) | – |
 
 ## Landschaft
 

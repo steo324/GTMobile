@@ -1,6 +1,6 @@
 """Baut die Automodelle fuer GT Rennen Mobile (Blender 5.x, headless).
 blender -b --factory-startup -P build_cars.py -- <Quellen-Ordner> <Ausgabe-Ordner> [id ...]
-Quellen: khronos/CarConcept.glb (CC-BY 4.0) und zhab/<name>_-_low_poly_model.glb (Daniel Zhabotinsky, CC-BY 4.0, nicht im Repo, Links in README). Formel, Prototyp und Maunz entstehen komplett hier.
+Quellen: khronos/CarConcept.glb (CC-BY 4.0) und zhab/<name>_-_low_poly_model.glb (Daniel Zhabotinsky, CC-BY 4.0, nicht im Repo, Links in README). Unsere eigenen Autos kommen aus Tools/formauto (formwagen.py).
           kilian/porsche_963_lmdh_hypercar.glb (kilianhoffmann13, CC-BY 4.0, nicht im Repo).
 Vorne = -Y, oben = Z, Meter, Boden z = 0, links = +X. Raeder heissen WHEEL_xx, Lenkrad STEER_HR."""
 import bpy, bmesh, sys, math, os
@@ -15,12 +15,12 @@ def mat(n):
          'Beige':((.55,.42,.26),0,.8),'Streifen':((.02,.03,.12),.1,.3),'Scheibe':((.03,.04,.055),.2,.06),'Reifen':((.018,.018,.018),0,.85),
          'Felge':((.42,.43,.45),.85,.3),'FelgeDunkel':((.07,.07,.075),.7,.35),'Bremse':((.3,.3,.31),.8,.45),'Zange':((.6,.05,.03),.2,.4),
          'Licht':((.9,.9,.85),.1,.15),'Ruecklicht':((.5,.0,.01),.1,.2),'Innen':((.035,.035,.04),0,.85),'Cockpit':((.035,.035,.04),0,.85),'Sitz':((.10,.10,.11),0,.9),
-         'Creme':((.86,.70,.50),0,.5),'Tiger':((.16,.05,.015),0,.5),'Auge':((.22,.62,.10),0,.12),'Pupille':((.006,.006,.006),0,.08),'Nase':((.42,.12,.09),0,.35),'Ohr':((.62,.33,.22),0,.7),'Rosa':((.85,.16,.36),0,.45),'Beere':((.42,.01,.13),0,.3),'Wange':((.90,.09,.20),0,.5),'Helm':((.85,.65,.05),.1,.25),'Glas':((.05,.07,.09),0,.05)}[n]
+         'Creme':((.86,.70,.50),0,.5),'Tiger':((.16,.05,.015),0,.5),'Auge':((.22,.62,.10),0,.12),'Pupille':((.006,.006,.006),0,.08),'Nase':((.42,.12,.09),0,.35),'Ohr':((.62,.33,.22),0,.7),'Rosa':((.85,.16,.36),0,.45),'Beere':((.42,.01,.13),0,.3),'Wange':((.90,.09,.20),0,.5),'Helm':((.85,.65,.05),.1,.25),'Glas':((.05,.07,.09),0,.05),'Lampenglas':((.75,.80,.85),0,.04)}[n]
     m = bpy.data.materials.new(n); m.use_nodes = True
     p = m.node_tree.nodes['Principled BSDF']
-    p.inputs['Base Color'].default_value = (*t[0], .35 if n == 'Glas' else 1)
+    p.inputs['Base Color'].default_value = (*t[0], {'Glas':.35,'Lampenglas':.10}.get(n,1))
     p.inputs['Metallic'].default_value = t[1]; p.inputs['Roughness'].default_value = t[2]
-    if n == 'Glas': p.inputs['Alpha'].default_value = .35; m.surface_render_method = 'BLENDED'
+    if n in ('Glas','Lampenglas'): p.inputs['Alpha'].default_value = .35 if n == 'Glas' else .10; m.surface_render_method = 'BLENDED'
     if n in ('Licht','Ruecklicht'):
         p.inputs['Emission Color'].default_value = (*t[0],1); p.inputs['Emission Strength'].default_value = .6
     m.use_backface_culling = True
@@ -136,7 +136,6 @@ def steering(x,y,z,r=.16,race=False):
     w=join(o,'STEER_HR'); w.data.transform(Matrix.Translation((x,y,z))@Matrix.Rotation(math.radians(-20),4,'X')); return w
 def cut(o, cutter):
     b=o.modifiers.new('c','BOOLEAN'); b.operation='DIFFERENCE'; b.object=cutter; b.solver='EXACT'; apply(o); return smooth(o)
-def mirror(fn): return [fn(1),fn(-1)]
 def seat(x,y,z): return [box('se',(x-.24,y-.45,z),(x+.24,y+.05,z+.12),'Sitz',.05),box('sl',(x-.24,y,z+.05),(x+.24,y+.14,z+.62),'Sitz',.05)]
 
 def teile(objs, regeln):
@@ -150,59 +149,7 @@ def teile(objs, regeln):
         g.setdefault(n,[]).append(o)
     return [join(v,k) for k,v in g.items()]
 
-def formel():
-    o=[]
-    tub=loft('t',[(-2.6,.06,.20,.29),(-2.2,.10,.19,.38),(-1.6,.16,.17,.50),(-1.0,.25,.11,.60),(-.5,.32,.08,.64),(.2,.34,.08,.66),(.45,.32,.08,.66)],'Lack',3)
-    c=loft('c',[(-.62,.16,.5,1.0),(-.45,.22,.26,1.0),(.15,.23,.26,1.0),(.32,.20,.4,1.0)],'Innen',4,k=1); cut(tub,c); bpy.data.objects.remove(c); o.append(tub)
-    o.append(loft('e',[(.28,.15,.55,.97),(.6,.17,.10,.95),(1.1,.16,.10,.78),(1.7,.10,.12,.52),(2.25,.05,.17,.36)],'Lack',2.6))
-    o.append(loft('a',[(.262,.09,.75,.94),(.30,.09,.75,.94)],'Schwarz',2.6,k=1))
-    for s in (1,-1):
-        o.append(loft('p',[(-.35,.19,.14,.50),(-.1,.23,.08,.55),(.5,.22,.07,.52),(1.1,.15,.07,.38),(1.65,.07,.08,.24)],'Lack',3.4,xc=s*.52))
-        o.append(loft('i',[(-.365,.165,.18,.47),(-.33,.165,.18,.47)],'Schwarz',3.4,k=1,xc=s*.52))
-        o.append(box('fe',(s*.94-.012,-2.72,.05),(s*.94+.012,-2.12,.30),'Lack',.006))
-        o.append(box('re',(s*.50-.012,1.98,.30),(s*.50+.012,2.52,.98),'Lack',.006))
-        o.append(box('fl',(s*.68-.01,-.5,.05),(s*.68+.01,1.7,.10),'Schwarz',.004))
-        for y0,x1,zz in ((-1.6,.70,.34),(1.6,.62,.36)):
-            for dy in (-.28,.22):
-                for z0,z1 in ((.24,zz-.12),(.44,zz+.10)): o.append(tube('w',[(s*.10,y0+dy,z0),(s*x1,y0,z1)],.013,'Schwarz',4))
-        o.append(tube('m',[(s*.30,-.62,.62),(s*.48,-.62,.72)],.008,'Schwarz',4)); o.append(loft('mi',[(-.64,.075,.70,.78),(-.60,.08,.69,.79)],'Lack',3,k=1,xc=s*.52))
-    o.append(box('b',(-.70,-.6,.045),(.70,1.95,.075),'Schwarz',.005))
-    o.append(box('pl',(-.2,-1.0,.05),(.2,-.55,.075),'Schwarz',.005))
-    o.append(loft('di',[(1.7,.42,.06,.16),(2.2,.42,.10,.32)],'Schwarz',6,k=1))
-    for i,(y,z,ch,a,m) in enumerate(((-2.70,.085,.30,.06,'Lack'),(-2.47,.125,.2,.28,'Kante'),(-2.32,.185,.16,.45,'Lack'))): o.append(wing('f%d'%i,-.94,.94,y,z,ch,m,a))
-    o.append(wing('r0',-.5,.5,2.02,.84,.30,'Lack',.16)); o.append(wing('r1',-.5,.5,2.28,.92,.2,'Kante',.55)); o.append(wing('r2',-.5,.5,2.1,.40,.22,'Kante',.2))
-    o.append(box('py',(-.012,1.9,.33),(.012,2.22,.84),'Schwarz',.004)); o.append(box('rl',(-.05,2.25,.22),(.05,2.30,.30),'Ruecklicht',.006))
-    o.append(tube('h1',[(0,-.72,.60),(0,-.62,.78),(0,-.52,.90)],.022,'Schwarz')); o.append(tube('h2',[(.27,.32,.74),(.30,.05,.88),(.25,-.35,.90),(0,-.62,.90),(-.25,-.35,.90),(-.30,.05,.88),(-.27,.32,.74)],.024,'Schwarz'))
-    o.append(loft('he',[(-.02,.04,.70,.80),(.03,.11,.64,.86),(.12,.13,.62,.89),(.22,.11,.64,.87),(.27,.04,.7,.8)],'Helm',2.1,n=20,k=2)); o.append(loft('vi',[(-.03,.05,.73,.79),(.02,.115,.72,.80),(.09,.134,.72,.80)],'Scheibe',2.4,n=20,k=2))
-    return teile(o,{'fe':'StossV','f0':'StossV','f1':'StossV','f2':'StossV','re':'Fluegel','r0':'Fluegel','r1':'Fluegel','m':'Spiegel*','mi':'Spiegel*'})+[steering(0,-.42,.60,.13,True)]+wheels4(.80,.76,-1.6,1.6,.345,.345,.30,.38,rim=.62,spokes=9,dark=True,slick=True,wide=.03)
 
-def prototyp():
-    paint=[]
-    paint.append(loft('b',[(-2.42,.70,.09,.17),(-2.2,.86,.07,.27),(-1.7,.92,.06,.39),(-1.0,.94,.06,.47),(0,.94,.06,.53),(.9,.94,.06,.57),(1.7,.94,.08,.60),(2.2,.92,.18,.60),(2.42,.88,.30,.56)],'Lack',6,n=40))
-    for s in (1,-1):
-        paint.append(loft('f',[(-2.36,.17,.12,.26),(-2.1,.22,.10,.52),(-1.75,.235,.1,.70),(-1.4,.24,.1,.755),(-1.0,.23,.1,.70),(-.5,.17,.1,.53),(-.2,.1,.1,.44)],'Lack',3.2,xc=s*.73))
-        paint.append(loft('g',[(.35,.1,.1,.46),(.7,.19,.1,.60),(1.1,.235,.1,.75),(1.5,.245,.1,.80),(1.95,.24,.12,.76),(2.42,.2,.28,.62)],'Lack',3.2,xc=s*.72))
-    for y in (-1.5,1.5):
-        for s in (1,-1):
-            v,f,m=lathe([(-.20,.001),(-.20,.395),(.25,.395),(.25,.001)],'Innen',32); c=mesh('c',[(a+s*.82,b+y,d+.35) for a,b,d in v],f,m)
-            for p in paint: cut(p,c)
-            bpy.data.objects.remove(c)
-    can=loft('c',[(-1.15,.24,.36,.45),(-.75,.40,.38,.74),(-.3,.47,.40,.98),(.15,.48,.40,1.06),(.6,.42,.40,1.03),(1.2,.27,.42,.90),(1.9,.10,.45,.74),(2.3,.03,.5,.62)],'Lack',2.7,n=36,k=6)
-    can.data.materials.append(mat('Glas')); can.data.materials.append(mat('Scheibe'))
-    for p in can.data.polygons:
-        c=p.center
-        if c.z>.57 and c.y<-.12 and p.normal.y<-.25: p.material_index=1
-        elif .62<c.z<.93 and -.12<=c.y<.55 and abs(p.normal.x)>.45: p.material_index=1
-    o=paint+[can]
-    o.append(box('fl',(-.93,-2.3,.045),(.93,2.3,.075),'Schwarz',.005)); o.append(box('sp',(-.80,-2.52,.06),(.80,-2.2,.08),'Schwarz',.006)); o.append(loft('di',[(1.95,.80,.07,.18),(2.48,.80,.12,.36)],'Schwarz',7,k=1))
-    fin=mesh('fin',[(x,y,z) for x in (-.012,.012) for y,z in ((.7,.95),(2.35,.55),(2.35,.98),(1.7,1.02))],[(0,1,2,3),(4,7,6,5),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)],'Lack'); o.append(fin)
-    o.append(wing('w0',-.90,.90,2.16,1.0,.30,'Kante',.12)); o.append(wing('w1',-.90,.90,2.42,1.05,.12,'Lack',.5))
-    for s in (1,-1):
-        o.append(box('e',(s*.90-.01,2.08,.80),(s*.90+.01,2.58,1.12),'Lack',.005)); o.append(box('st',(s*.35-.012,2.05,.55),(s*.35+.012,2.3,1.0),'Schwarz',.004))
-        o.append(loft('l',[(-2.17,.10,.36,.43),(-2.05,.12,.44,.55)],'Licht',2.6,k=2,xc=s*.76)); o.append(box('r',(s*.72-.16,2.40,.47),(s*.72+.16,2.44,.51),'Ruecklicht',.005))
-        o.append(loft('mi',[(-.72,.07,.84,.93),(-.64,.09,.82,.95)],'Lack',3,k=1,xc=s*.70)); o.append(tube('mt',[(s*.70,-.68,.84),(s*.70,-.75,.62)],.01,'Schwarz',4))
-    o.append(box('da',(-.40,-.72,.42),(.40,-.42,.60),'Cockpit',.05)); o+=seat(.20,.18,.14)
-    return teile(o,{'w0':'Fluegel','w1':'Fluegel','e':'Fluegel','mi':'Spiegel*','mt':'Spiegel*'})+[steering(.20,-.33,.66,.14,True)]+wheels4(.80,.80,-1.5,1.5,.35,.35,.32,.33,rim=.70,spokes=10,dark=True,slick=True,wide=.026)
 
 def decimate(o,ratio):
     d=o.modifiers.new('d','DECIMATE'); d.ratio=ratio; d.use_collapse_triangulate=True; apply(o)
@@ -378,116 +325,6 @@ def mieze():
     P.append(tube('s',[(0,1.98,.72),(0,2.22,.78),(.05,2.34,1.0),(.16,2.30,1.26),(.10,2.16,1.42),(.0,2.12,1.40)],.038,'Lack',12)); P.append(tube('e',[(.13,2.21,1.37),(.10,2.16,1.42),(.0,2.12,1.40)],.042,'Weiss',12))
     b=join(P,'Koerper'); return [b]+[o for o in bpy.data.objects if o.name.startswith(('WHEEL','SUSP','STEER','TEIL'))]
 
-def maunz():
-    """Eigene Figur: Kopf eines orangen Tigerkaters auf vier Pfoten. Komplett hier gebaut."""
-    AX=Vector((.98,1.30,.83)); C=Vector((0,0,.97)); E=2.5
-    def surf(az,el,off=0,k=1):
-        "Punkt der Kopfhuelle: az 0 = vorn, + = links; el nach oben (Grad)"
-        a,e=math.radians(az),math.radians(el); d=Vector((math.sin(a)*math.cos(e),-math.cos(a)*math.cos(e),math.sin(e)))
-        r=sum(abs(d[i]/AX[i])**E for i in range(3))**(-1/E); p=d*r
-        p.x*=1+.10*math.exp(-((p.z+.22)/.3)**2)                       # Pausbacken
-        return C+p*k+d*off
-    def shell(name,m,k=1,inward=False):
-        na,ne=64,30; v=[surf(360*i/na,-90+180*j/ne,0,k) for j in range(1,ne) for i in range(na)]; f=[]
-        for j in range(ne-2):
-            for i in range(na): q=(i+1)%na; f.append((j*na+i,j*na+q,(j+1)*na+q,(j+1)*na+i))
-        v+=[surf(0,-90,0,k),surf(0,90,0,k)]; b=len(v)-2
-        for i in range(na): f+=[(b,(i+1)%na,i),(b+1,(ne-2)*na+i,(ne-2)*na+(i+1)%na)]
-        o=mesh(name,v,f,m,60)
-        if inward: o.data.flip_normals()
-        return o
-    def patch(pts,m,off):
-        "Vieleck (az, el) auf der Kopfhuelle, zur Mitte hin unterteilt"
-        ca=sum(p[0] for p in pts)/len(pts); ce=sum(p[1] for p in pts)/len(pts); n=len(pts); K=4; v=[surf(ca,ce,off)]; f=[]
-        for k in range(1,K+1): v+=[surf(ca+(a-ca)*k/K,ce+(e-ce)*k/K,off) for a,e in pts]
-        for i in range(n): f.append((0,1+i,1+(i+1)%n))
-        for k in range(K-1):
-            for i in range(n): j=(i+1)%n; f.append((1+k*n+i,1+(k+1)*n+i,1+(k+1)*n+j,1+k*n+j))
-        o=mesh('p',v,f,m,60); q=o.data.polygons[0]
-        if sum(p.normal.dot(p.center-C)*p.area for p in o.data.polygons)<0: o.data.flip_normals()
-        return o
-    def oval(a,e,ra,re,m,off,rot=0,pw=1,n=28):
-        r=[]; ro=math.radians(rot)
-        for i in range(n):
-            t=2*math.pi*i/n; x=ra*math.cos(t); y=re*math.copysign(abs(math.sin(t))**pw,math.sin(t)); r.append((a+x*math.cos(ro)-y*math.sin(ro),e+x*math.sin(ro)+y*math.cos(ro)))
-        return patch(r,m,off)
-    def stripe(path,w,m='Tiger',off=.007):
-        "spitz auslaufender Streifen entlang (az, el)"
-        P=catmull(path,6); n=len(P); v=[]; f=[]
-        for i,(a,e) in enumerate(P):
-            q=P[min(i+1,n-1)],P[max(i-1,0)]; dx,dy=q[0][0]-q[1][0],q[0][1]-q[1][1]; l=math.hypot(dx,dy) or 1; h=w*math.sin(math.pi*(.04+.94*i/(n-1)))**.7
-            for s in (-1,0,1): v.append(surf(a-dy/l*h*s,e+dx/l*h*s,off))
-        for i in range(n-1):
-            for s in (0,1): f.append((i*3+s,i*3+s+1,i*3+s+4,i*3+s+3))
-        o=mesh('s',v,f,m,60)
-        if sum(p.normal.dot(p.center-C) for p in o.data.polygons)<0: o.data.flip_normals()
-        return o
-    def ball(c,r,m,n=20):
-        v=[];f=[]; k=n//2
-        for j in range(1,k):
-            for i in range(n): a=2*math.pi*i/n; b=math.pi*j/k; v.append((c[0]+r[0]*math.sin(b)*math.cos(a),c[1]+r[1]*math.sin(b)*math.sin(a),c[2]+r[2]*math.cos(b)))
-        for j in range(k-2):
-            for i in range(n): q=(i+1)%n; f.append((j*n+i,j*n+q,(j+1)*n+q,(j+1)*n+i))
-        v+=[(c[0],c[1],c[2]+r[2]),(c[0],c[1],c[2]-r[2])]; b=len(v)-2
-        for i in range(n): f+=[(b,(i+1)%n,i),(b+1,(k-2)*n+i,(k-2)*n+(i+1)%n)]
-        return mesh('b',v,f,m,60)
-    XW,YW,R=.76,.99,.33
-    head=shell('kopf','Lack'); paws=[]
-    for y in (-YW,YW):
-        for s in (1,-1): paws.append(ball((s*.77,y-.02,.38),(.25,.53,.45),'Creme',32))
-    for y in (-YW,YW):
-        for s in (1,-1):
-            v,f,m=lathe([(-.24,.001),(-.24,.40),(.30,.40),(.30,.001)],'Innen',32); c=mesh('c',[(a*s+s*XW,b+y,d+R) for a,b,d in v],f,m); cut(head,c)
-            for p in paws:
-                if p.data.vertices and (p.data.vertices[0].co-Vector((s*XW,y,.4))).length<.6: cut(p,c)
-            bpy.data.objects.remove(c)
-    P=[head]+paws
-    # Innenschale mit grossem Fenster vorn und seitlich, damit man im Cockpit in einer Kabine sitzt
-    inn=shell('innen','Innen',.955,True); bm=bmesh.new(); bm.from_mesh(inn.data); de=[]
-    for co,no in (((0,-.45,0),(0,1,0)),((0,-.14,0),(0,1,0)),((0,.55,0),(0,1,0)),((0,0,.92),(0,0,1)),((0,0,1.50),(0,0,1)),((0,0,1.17),(0,0,1)),((0,0,1.44),(0,0,1))):
-        bmesh.ops.bisect_plane(bm,geom=bm.verts[:]+bm.edges[:]+bm.faces[:],plane_co=co,plane_no=no)
-    for q in bm.faces:
-        c=q.calc_center_median()
-        if (c.y<-.45 and .92<c.z<1.50) or (-.14<c.y<.55 and 1.17<c.z<1.44 and abs(c.x)>.5): de.append(q)
-    bmesh.ops.delete(bm,geom=de,context='FACES'); bm.to_mesh(inn.data); bm.free(); P.append(inn)
-    P.append(box('ab',(-.76,-.95,.55),(.76,-.52,.90),'Innen',.09)); P.append(box('ho',(.12,-.60,.88),(.52,-.46,.97),'Schwarz',.03)); P.append(box('bo',(-.62,-1.1,.17),(.62,1.1,.21),'Innen',.01)); P+=seat(.32,.32,.36)+seat(-.32,.32,.36)
-    # Gesicht
-    for s in (1,-1):
-        P.append(oval(s*28,12,14,12,'Tiger',.006,s*14,.85)); P.append(oval(s*28,12,12.5,10.5,'Auge',.012,s*14,.85))
-        P.append(oval(s*26.5,12,2.9,9.2,'Pupille',.018)); P.append(oval(s*29.5,17.5,1.9,2.1,'Weiss',.023))
-        P.append(ball((s*.18,-1.29,.76),(.28,.25,.21),'Creme',28))                                     # Schnauze
-        P.append(mesh('z',[(s*.17+dx,-1.47+dy,.63) for dx,dy in ((-.035,0),(0,-.03),(.035,0),(0,.03))]+[(s*.17,-1.48,.48)],[(0,1,4),(1,2,4),(2,3,4),(3,0,4),(3,2,1,0)],'Weiss',20))   # Reisszahn
-        for k in (-1,0,1): P.append(tube('h',[(s*.36,-1.44,.77+k*.045),(s*.68,-1.52,.79+k*.10),(s*1.08,-1.40,.78+k*.19)],.008,'Schwarz',4)); P.append(ball((s*.27+s*.03*(k%2),-1.52,.77+k*.045),(.011,.02,.011),'Tiger',8))
-        # Backenfell: drei spitze Buesche je Seite
-        for z,y0,l,w in ((1.20,-.42,.30,.15),(1.02,-.40,.40,.17),(.86,-.38,.42,.17),(1.10,-.22,.30,.15),(.92,-.16,.32,.15)):
-            q=surf(s*math.degrees(math.atan2(.98,-y0)),math.degrees(math.atan2(z-.97,1.0))); b0=[(q.x-s*.05,q.y+dy,q.z+dz) for dy,dz in ((-w,0),(-w*.3,w*.8),(w,.03),(-w*.1,-w*.8))]
-            o=mesh('bf',b0+[(q.x+s*l*.55,q.y+l*.45,q.z-l*.75)],[(0,1,4),(1,2,4),(2,3,4),(3,0,4),(3,2,1,0)],'Creme' if z<1.0 else 'Lack',60); b=o.modifiers.new('b','BEVEL'); b.width=.012; b.segments=2; apply(o); P.append(smooth(o,60))
-            bm=bmesh.new(); bm.from_mesh(o.data); bm.normal_update(); ey=Vector((.32,.19,1.24))      # was zum Fahrer zeigt, saehe man nur im Cockpit
-            bmesh.ops.delete(bm,geom=[g for g in bm.faces if g.normal.dot(ey-g.calc_center_median())>0],context='FACES'); bm.to_mesh(o.data); bm.free()
-        # Streifen: Stirn, Wangen, Ruecken
-        P.append(stripe([(s*7,30),(s*9,42),(s*13,60)],2.2)); P.append(stripe([(s*19,34),(s*26,46),(s*38,60)],2.4))
-        for a,e in ((50,16),(53,4)): P.append(stripe([(s*a,e),(s*(a+12),e+3),(s*(a+27),e+1)],2.0))
-        for a in (100,122,143): P.append(stripe([(s*a,62),(s*(a+2),38),(s*(a-2),12)],3.6))
-        # Ohren: hoch, spitz, mit Pinseln
-        def ear(k,dy,m,z0,h):
-            b0=[(s*(.56+dx*k),dy+y,z0) for dx,y in ((-.27,-.06),(0,-.15),(.27,-.04),(.22,.12),(-.22,.12))]; mid=[(s*(.61+dx*k*.68),dy+y*.8,z0+h*.5) for dx,y in ((-.27,-.06),(0,-.11),(.27,-.04),(.22,.12),(-.22,.12))]; n=5
-            f=[(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)]+[(n+i,n+(i+1)%n,2*n) for i in range(n)]+[tuple(range(n))]
-            o=mesh('o',b0+mid+[(s*.70,dy+.02,z0+h)],f,m,60); b=o.modifiers.new('b','BEVEL'); b.width=.02; b.segments=2; apply(o); return smooth(o,60)
-        P+=[ear(1,-.10,'Lack',1.56,.55),ear(.62,-.165,'Ohr',1.64,.36)]
-        for a in (-.05,.02,.08): P.append(tube('pi',[(s*.69,-.08,2.04),(s*(.70+a*.6),-.07,2.11),(s*(.71+a),-.05,2.18)],.011,'Tiger',4))
-        P.append(oval(s*158,-6,5,3.6,'Ruecklicht',.012)); P.append(oval(s*37,-22,5,4,'Licht',.012))
-        # Zehen
-        for dx in (-.09,0,.09): P.append(ball((s*(.77+dx*1.2),-YW-.46,.19),(.065,.10,.085),'Creme',12))
-    P.append(stripe([(0,27),(0,45),(0,66)],2.4))
-    P.append(ball((0,-1.29,.58),(.20,.17,.12),'Creme',24))                                             # Kinn
-    P.append(mesh('na',[(-.12,-1.50,.95),(.12,-1.50,.95),(0,-1.56,.83),(-.08,-1.28,.98),(.08,-1.28,.98),(0,-1.36,.81)],[(0,1,2),(3,5,4),(0,3,4,1),(1,4,5,2),(2,5,3,0)],'Nase'))
-    b=P[-1].modifiers.new('b','BEVEL'); b.width=.022; b.segments=3; apply(P[-1]); smooth(P[-1],60)
-    # Ringelschwanz und Auspuff
-    pts=[(0,1.20,.70),(0,1.48,.66),(.02,1.68,.82),(.05,1.76,1.12),(.02,1.70,1.42),(-.08,1.58,1.64)]; T=catmull(pts,6)
-    for i in range(0,len(T)-1,3): P.append(tube('sw',T[i:min(i+4,len(T))],.062,'Tiger' if (i//3)%2 else 'Lack',12))
-    P.append(ball(T[-1],(.075,.075,.10),'Creme',14)); P[-1].name='sw'
-    for s in (1,-1): P.append(tube('au',[(s*.28,1.05,.26),(s*.28,1.40,.26)],.04,'Kante',12))
-    return teile(P,{'o':'Ohr*','pi':'Ohr*','sw':'Schwanz','au':'Auspuff'})+[steering(.32,-.36,.95,.16)]+wheels4(XW,XW,-YW,YW,R,R,.24,.24,rim=.62,spokes=5)
 
 # ======================= Langstrecken-Prototypen (eigene Entwuerfe) =======================
 def stufe(a,b,x): t=min(1,max(0,(x-a)/(b-a))); return t*t*(3-2*t)
@@ -557,109 +394,8 @@ def platte(name,x,umriss,m,t=.014):
     n=len(umriss); v=[(x-t/2,*p) for p in umriss]+[(x+t/2,*p) for p in umriss]
     return mesh(name,v,[tuple(range(n)),tuple(range(n,2*n))]+[(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)],m,30)
 
-def lmp(H,achse,rad,spur,kabine,licht,rueck,fluegel,finne=None,schlitze=6,hutze=False,nase=None,speichen=10,canards=2):
-    o=[]; haut=H.netz()
-    for y in (-achse,achse):
-        for s in (1,-1):
-            R=rad+.035; v,f,m=lathe([(-.173,.001),(-.173,R),(.30,R),(.30,.001)],'Innen',40); c=mesh('c',[(a+s*(spur+.02),b+y,d+rad) for a,b,d in v],f,m); cut(haut,c); bpy.data.objects.remove(c)
-    # unterer Rand und Schweller in Carbon
-    haut.data.materials.append(mat('Kante')); k=len(haut.data.materials)-1
-    for p in haut.data.polygons:
-        if p.center.z<.155 and p.material_index==0: p.material_index=k
-    smooth(haut,38); o.append(haut)
-    # Kabine: Tropfenform, Scheibe umlaufend
-    kw,kh,ky=kabine; c=box('c',(-.43,ky-.74,.105),(.45,ky+.80,1.2),'Innen',0); cut(haut,c); bpy.data.objects.remove(c)
-    can=loft('kab',[(ky-1.20,kw*.50,.40,.43),(ky-.86,kw*.82,.40,.66),(ky-.46,kw*.97,.40,kh-.12),(ky-.08,kw,.40,kh-.01),(ky+.32,kw*.97,.40,kh),(ky+.85,kw*.80,.42,kh-.07),(ky+1.5,kw*.50,.45,kh-.20),(ky+2.15,kw*.20,.45,kh-.36)],'Lack',3.0,n=48,k=9)
-    for n in ('Glas','Scheibe'): can.data.materials.append(mat(n))
-    for p in can.data.polygons:
-        c=p.center; q=(c.y-ky); hoch=c.z-kurve(H.mitte,c.y); 
-        if hoch>.05 and (q<-.12 or c.z<kh-.035-.02*abs(c.x)/kw) and (-1.02<q<-.12 or (-.12<=q<.30 and abs(p.normal.x)>.38 and c.z>.62)):
-            saeule=-.19<q<-.12 and abs(p.normal.x)>.38; p.material_index=0 if saeule else 1
-    o.append(can)
-    # Dachhimmel und Saeulen von innen
-    v=[]; f=[]
-    for p in can.data.polygons:
-        c=p.center
-        if p.material_index==0 and c.z>.60 and -.20<c.y-ky<.75: k=len(v); v+=[can.data.vertices[i].co*1-p.normal*.012 for i in reversed(p.vertices)]; f.append(tuple(range(k,k+len(p.vertices))))
-    me=bpy.data.meshes.new('hm'); me.from_pydata(v,[],f); me.materials.append(mat('Innen')); o.append(link(bpy.data.objects.new('hm',me)))
-    # Dach: Hutze, Nummernlicht, Antennen
-    if hutze: o.append(loft('hu',[(ky+.02,.10,kh-.06,kh+.055),(ky+.10,.13,kh-.06,kh+.095),(ky+.55,.11,kh-.12,kh+.05),(ky+1.1,.05,kh-.2,kh-.08)],'Lack',3,k=4)); o.append(loft('hi',[(ky+.012,.085,kh+.0,kh+.045),(ky+.03,.10,kh+.0,kh+.06)],'Schwarz',3,k=1))
-    for q in o:
-        if q.name.startswith(('hu','hi')): b=bmesh.new(); b.from_mesh(q.data); b.normal_update(); bmesh.ops.delete(b,geom=[f for f in b.faces if f.normal.z<.05 and f.normal.y>-.5],context='FACES'); b.to_mesh(q.data); b.free()
-    for x in (-.12,.12): o.append(tube('an',[(x,ky+.42,kh-.03),(x,ky+.47,kh+.10)],.004,'Schwarz',4))
-    # Unterboden, Splitter, Diffusor
-    y0,y1=H.y0,H.y1; b=kurve(H.W,-achse)
-    o.append(box('ub',(-b+.03,y0+.35,.045),(b-.03,y1-.1,.08),'Schwarz',.005))
-    n=16; sp=[]
-    for i in range(n+1): x=-b*.99+2*b*.99*i/n; sp.append((x,y0-.055+H.bug*abs(x/b)**2.4))
-    v=[(x,y,z) for z in (.05,.068) for x,y in sp]+[(x,y0+.75,z) for z in (.05,.068) for x,_ in sp]; N=n+1; f=[]
-    for i in range(n): f+=[(i,i+1,N+i+1,N+i),(2*N+i,2*N+i+1,i+1,i),(N+i,N+i+1,3*N+i+1,3*N+i),(2*N+i,3*N+i,3*N+i+1,2*N+i+1)]
-    o.append(mesh('sp',v,f,'Schwarz',30))
-    o.append(loft('di',[(y1-.75,.72,.05,.10),(y1-.02,.74,.09,.30)],'Schwarz',9,k=1))
-    for x in (-.60,-.36,-.12,.12,.36,.60): o.append(platte('dl',x,[(y1-.5,.06),(y1+.05,.10),(y1+.07,.31),(y1-.2,.25)],'Kante',.012))
-    # Heck: dunkle Blende mit Netz und Leuchten
-    zt=H.oben(.5,y1); o.append(box('hb',(-.80,y1-.04,.30),(.80,y1+.012,min(zt,H.oben(.8,y1))-.05),'Schwarz',.01))
-    for r in rueck:
-        for s in (1,-1): p,q,h=r; o.append(leiste((s*p[0],y1+.018,p[1]),(s*q[0],y1+.018,q[1]),h,.022,'Ruecklicht','rl'))
-    o.append(box('rm',(-.03,y1+.01,.34),(.03,y1+.035,.40),'Ruecklicht',.004))
-    # Scheinwerfer: dunkles Feld, darin helle Streifen, alles auf der Haut
-    feld,streifen=licht; o+=H.feld(feld,'Schwarz',.003,10,8,'lf')
-    for e in streifen: o+=H.feld(e,'Licht',.008,10,3,'li')
-    # Entlueftung auf den Kotfluegeln (Vorschrift gegen Abheben): Lamellen
-    for y,a in ((-achse,1),(achse,1)):
-        for i in range(schlitze):
-            yy=y-.17+i*.34/max(1,schlitze-1); w=kurve(H.W,yy); o+=H.feld([(w*.76,yy-.014),(w*.90,yy-.014),(w*.90,yy+.014),(w*.76,yy+.014)],'Schwarz',.003,4,1,'sl')
-    # Fugen: Fronthaube, Tuer, Heckhaube
-    wv=kurve(H.W,-achse+.55); o+=H.fuge([(0,-achse+.50),(.25,-achse+.52),(wv*.7,-achse+.60),(wv*.97,-achse+.62)]); wr=kurve(H.W,.72); o+=H.fuge([(.30,.70),(wr*.7,.66),(wr*.97,.62)])
-    o+=H.feld([(.05,y0+.30),(.24,y0+.32),(.22,y0+.52),(.05,y0+.50)],'Schwarz',.003,6,4,'nv') if nase!='glatt' else []
-    if nase=='schacht': o.append(box('ns',(-.42,y0-.004,.11),(.42,y0+.05,.17),'Schwarz',.01))
-    for s in (1,-1):
-        # Spiegel auf dem Kotfluegel, Bugluefter, Seitenkasten-Einlass
-        w=kurve(H.W,-.72); p=H.ort(s*w*.74,-.86); o.append(tube('mt',[p,p+Vector((s*.0,-.01,.07)),p+Vector((s*.01,.0,.13))],.012,'Schwarz',5)); o.append(loft('mi',[(p.y-.06,.05,p.z+.12,p.z+.18),(p.y-.02,.085,p.z+.10,p.z+.20),(p.y+.05,.09,p.z+.10,p.z+.205)],'Lack',3,k=2,xc=p.x)); o.append(box('mg',(p.x-.075,p.y+.050,p.z+.112),(p.x+.075,p.y+.056,p.z+.192),'Scheibe',.004))
-        for i in range(canards):
-            zz=.20+.13*i; yy=y0+.42+.05*i; w=kurve(H.W,yy); y2=yy+H.bogen(1,yy)-.05; o.append(mesh('ca',[(s*(w-.05),y2-.02,zz),(s*(w+.055),y2+.10,zz+.03),(s*(w+.045),y2+.30,zz+.10),(s*(w-.05),y2+.30,zz+.10),(s*(w-.05),y2-.02,zz-.008),(s*(w+.055),y2+.10,zz+.022),(s*(w+.045),y2+.30,zz+.092),(s*(w-.05),y2+.30,zz+.092)],[(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)],'Kante',30))
-        o.append(loft('se',[(-.70,.055,.20,.40),(-.45,.02,.24,.36)],'Schwarz',4,k=2,xc=s*(kurve(H.W,-.6)-H.taille*.55-.01)))
-        o.append(tube('ex',[(s*(kurve(H.W,.55)-.13),.60,.17),(s*(kurve(H.W,.55)-.03),.68,.16)],.035,'Kante',10))
-    # Finne und Fluegel
-    if finne:
-        zt0=kh-.06; o.append(platte('fin',0,[(ky+.75,kh-.12),(y1-.10,H.oben(0,y1)-.02),(y1-.02,finne),(y1-.55,finne+.015),(ky+1.25,kh-.02)],'Lack',.022))
-    art=fluegel[0]
-    if art!='ohne':
-        _,zw,tiefe,bw=fluegel; yw=y1-.26
-        o.append(wing('w0',-bw,bw,yw,zw,tiefe,'Kante',.10)); o.append(wing('w1',-bw,bw,yw+tiefe*.93,zw+.055,tiefe*.42,'Lack',.42))
-        for s in (1,-1):
-            ze=H.oben(.9,y1-.15)
-            if art=='integriert': o.append(platte('e',s*bw,[(yw-.18,ze-.04),(y1+.02,ze-.10),(yw+tiefe*1.36,zw-.02),(yw+tiefe*1.38,zw+.16),(yw-.03,zw+.10)],'Lack',.022))
-            else:
-                o.append(platte('e',s*bw,[(yw-.05,zw-.20),(yw+tiefe*1.25,zw-.24),(yw+tiefe*1.42,zw+.02),(yw+tiefe*1.42,zw+.16),(yw-.02,zw+.09)],'Lack',.016))
-                hz=H.oben(.3,y1-.45); o.append(platte('st',s*.27,[(yw-.34,hz-.05),(yw-.16,hz-.05),(yw-.04,zw+.075),(yw+.14,zw+.10),(yw+.14,zw+.03),(yw+.09,zw+.02),(yw+.10,zw+.13),(yw-.10,zw+.13)],'Schwarz',.016))
-    else:
-        for s in (1,-1): o.append(platte('e',s*fluegel[1],[(y1-.95,H.oben(.9,y1-.95)-.05),(y1+.02,H.oben(.9,y1)-.08),(y1+.10,H.oben(.9,y1)+.20),(y1-.25,H.oben(.9,y1-.3)+.17)],'Lack',.022))
-        o.append(wing('w1',-fluegel[1]+.01,fluegel[1]-.01,y1-.10,H.oben(0,y1)+.05,.22,'Kante',.35,th=.08))
-    # Innenraum
-    o.append(box('da',(-.40,ky-.72,.42),(.40,ky-.42,.60),'Cockpit',.05)); o+=seat(.20,ky+.18,.14); o.append(box('is',(.17,ky-.44,.645),(.23,ky-.425,.67),'Scheibe',.003))
-    for s in (1,-1): o.append(tube('ka',[(s*kw*.72,ky+.02,kh-.09),(s*kw*.70,ky+.32,kh-.08),(s*kw*.74,ky+.42,kh-.25),(s*kw*.80,ky+.45,.50)],.018,'Schwarz',6))
-    return teile(o,{'w0':'Fluegel','w1':'Fluegel','e':'Fluegel','mi':'Spiegel*','mt':'Spiegel*','mg':'Spiegel*'})+[steering(.20,ky-.33,.66,.13,True)]+wheels4(spur,spur,-achse,achse,rad,rad,.31,.33,rim=.70,spokes=speichen,dark=True,slick=True,wide=.026 if speichen>8 else .04)
 
 def B(mx,vorn=.86,hinten=.88,y0=-2.5,y1=2.48): return [(y0,mx*vorn),(y0+.35,mx*.97),(-1.5,mx),(-.75,mx*.985),(0,mx*.97),(.8,mx*.985),(1.5,mx),(y1-.35,mx*.985),(y1,mx*hinten)]
-def kometa():      # weich gezeichnet, drei Lichtlinien, Schwanenhals
-    H=Haut(B(1.0),[(-2.5,.17),(-2.1,.31),(-1.5,.42),(-.8,.50),(.4,.56),(1.4,.60),(2.48,.54)],[(-2.5,.22),(-2.2,.47),(-1.75,.70),(-1.45,.735),(-1.0,.62),(-.4,.48),(.2,.47),(.8,.64),(1.3,.77),(1.6,.79),(2.1,.72),(2.48,.62)])
-    return lmp(H,1.575,.35,.815,(.50,1.04,0),([(.50,-2.36),(.86,-2.28),(.90,-1.98),(.62,-2.02)],[[(.56,-2.33+d),(.84,-2.27+d),(.84,-2.245+d),(.56,-2.305+d)] for d in (.0,.08,.16)]),[((.36,.52),(.84,.56),.022),((.36,.46),(.84,.48),.016)],('schwan',.99,.32,.90),1.0,speichen=10)
-def halcyon():     # kantig, senkrechte Leuchten, breite Schultern
-    H=Haut(B(1.0,.93,.95),[(-2.5,.26),(-2.2,.33),(-1.5,.40),(-.8,.46),(.4,.52),(1.4,.56),(2.48,.58)],[(-2.5,.34),(-2.3,.60),(-1.9,.71),(-1.3,.72),(-1.0,.58),(-.5,.44),(.4,.45),(.85,.70),(1.2,.78),(2.1,.77),(2.48,.70)],tal=(.50,.62),bug=.16,taille=.15,ecke=.08)
-    return lmp(H,1.58,.35,.815,(.49,1.05,.04),([(.70,-2.44),(.93,-2.44),(.93,-1.98),(.74,-1.98)],[[(.77+d,-2.40),(.80+d,-2.40),(.80+d,-2.04),(.78+d,-2.04)] for d in (0,.075)]),[((.74,.34),(.74,.64),.03),((.82,.34),(.82,.64),.03)],('integriert',1.0,.34,.93),1.03,hutze=True,nase='schacht',speichen=5)
-def raijin():      # ohne Heckfluegel, lange Schleppe, Krallenlicht
-    H=Haut(B(1.0,.80,.84,-2.5,2.52),[(-2.5,.15),(-2.1,.27),(-1.5,.38),(-.8,.48),(.4,.58),(1.4,.62),(2.52,.60)],[(-2.5,.19),(-2.2,.42),(-1.8,.66),(-1.45,.73),(-1.0,.64),(-.4,.53),(.2,.53),(.9,.68),(1.5,.78),(2.1,.76),(2.52,.68)],tal=(.36,.70),bug=.42,taille=.08)
-    return lmp(H,1.56,.35,.81,(.51,1.05,-.06),([(.44,-2.36),(.80,-2.26),(.90,-1.92),(.62,-1.96)],[[(.55+d,-2.30+d*.3),(.585+d,-2.30+d*.3),(.68+d*.8,-2.00),(.65+d*.8,-2.00)] for d in (0,.09,.18)]),[((.44+d,.44),(.54+d,.60),.026) for d in (0,.13,.26)],('ohne',.90),None,schlitze=5,nase='glatt',speichen=7,canards=1)
-def nordwind():    # runde Doppelscheinwerfer als Rauten, tiefe Nase, integrierte Endplatten
-    H=Haut(B(1.0,.88,.90),[(-2.5,.21),(-2.0,.35),(-1.5,.43),(-.8,.49),(.4,.53),(1.4,.57),(2.48,.52)],[(-2.5,.26),(-2.25,.52),(-1.85,.735),(-1.4,.76),(-1.0,.66),(-.5,.46),(.3,.44),(.8,.62),(1.35,.80),(1.7,.80),(2.48,.64)],tal=(.46,.62),bug=.26,taille=.13)
-    return lmp(H,1.57,.35,.815,(.48,1.03,-.02),([(.58,-2.36),(.90,-2.30),(.90,-2.02),(.62,-2.06)],[[(.61,-2.32),(.73,-2.30),(.73,-2.20),(.62,-2.22)],[(.77,-2.29),(.88,-2.27),(.88,-2.17),(.77,-2.19)],[(.62,-2.12),(.88,-2.08),(.88,-2.06),(.62,-2.10)]]),[((.30,.50),(.86,.50),.03),((.86,.50),(.86,.36),.03)],('integriert',.98,.30,.92),1.02,schlitze=8,nase='schacht',speichen=12)
-def orca():        # LMP2: schmaler, kuerzer, hohe Finne
-    H=Haut(B(.95,.86,.90,-2.38,2.36),[(-2.38,.18),(-2.0,.31),(-1.5,.40),(-.8,.47),(.4,.53),(1.4,.55),(2.36,.50)],[(-2.38,.22),(-2.1,.46),(-1.75,.67),(-1.4,.70),(-1.0,.58),(-.4,.44),(.3,.43),(.8,.60),(1.3,.73),(1.6,.74),(2.36,.58)],tal=(.44,.64),bug=.30,taille=.14)
-    return lmp(H,1.50,.345,.775,(.48,1.02,0),([(.54,-2.22),(.80,-2.16),(.84,-1.90),(.62,-1.94)],[[(.60,-2.18),(.70,-2.155),(.72,-1.98),(.64,-2.0)],[(.74,-2.145),(.785,-2.135),(.80,-1.95),(.755,-1.96)]]),[((.52,.48),(.80,.52),.03)],('schwan',.98,.30,.88),1.03,hutze=True,schlitze=6,speichen=6)
-def lynx():        # LMP2: hohe Nase, spitze Kotfluegel
-    H=Haut(B(.95,.92,.92,-2.36,2.38),[(-2.36,.27),(-2.0,.37),(-1.5,.43),(-.8,.48),(.4,.52),(1.4,.54),(2.38,.56)],[(-2.36,.25),(-2.15,.50),(-1.85,.68),(-1.4,.71),(-1.0,.55),(-.5,.42),(.4,.42),(.85,.64),(1.25,.74),(1.7,.73),(2.38,.62)],tal=(.46,.62),bug=.20,taille=.16,ecke=.09)
-    return lmp(H,1.50,.345,.775,(.47,1.03,.03),([(.62,-2.26),(.87,-2.24),(.88,-1.92),(.70,-1.94)],[[(.68,-2.22),(.85,-2.20),(.85,-2.165),(.69,-2.185)],[(.72,-2.10),(.85,-2.08),(.85,-1.97),(.75,-1.98)]]),[((.46,.56),(.84,.56),.02),((.62,.42),(.84,.42),.03)],('integriert',.97,.30,.88),.98,schlitze=7,nase='schacht',speichen=9)
 
 # ======================= GT3 und GT4: Rennumbauten der vorhandenen Strassenautos =======================
 from mathutils.bvhtree import BVHTree
@@ -820,9 +556,7 @@ GT4={'BoxerGT4':dict(basis='Boxer',gross=1.03,flach=.97,breit=1.02,backe=.03,spe
  'MuscleGT4':dict(basis='Muscle',gross=1.0,flach=.90,breit=1.03,backe=.04,speichen=5,schlitze='gross',auspuff='seite',schwan=False,reifen=1.05),
  'RossoGT4':dict(basis='Rosso',gross=1.0,flach=.98,breit=1.02,backe=.02,speichen=6,schlitze='nase',auspuff='heck',schwan=True,reifen=1.03)}
 
-exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"gt3.py"),encoding="utf-8").read())
-exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"flauschi.py"),encoding="utf-8").read())
-CARS={'Flauschi':flauschi,'Isar':isar,'Cinghiale':cinghiale,'Neckar':neckar,'Kea':kea,'P963':p963,'Kometa':kometa,'Halcyon':halcyon,'Raijin':raijin,'Nordwind':nordwind,'Orca':orca,'Lynx':lynx,'Maunz':maunz,'Mieze':mieze,'Formel':formel,'Prototyp':prototyp,'Hyper':hyper,'Porsche992_KI':porsche_ki,
+CARS={'P963':p963,'Mieze':mieze,'Hyper':hyper,'Porsche992_KI':porsche_ki,
  'Kompakt':lambda:zhab('sigil_07',True), 'Sport':lambda:zhab('saba_v12_95',True), 'KompaktCup':lambda:zhab('asti_stradale_89',True,{'UCB_BOTTOM':'UCB_BOTTOM_Asti'}),
  'Roadster':lambda:zhab('roadster_00'), 'Muscle':lambda:zhab('palomino_special_67'), 'MuscleS':lambda:zhab('duke_69'), 'Limousine':lambda:zhab('kiri_94_racemod'),
  'Coupe':lambda:zhab('jdm_sport_99'), 'Tuner':lambda:zhab('tozzo_98_tuned',drop=('TrimStock',)), 'Mittelmotor':lambda:zhab('nfr_90'),
@@ -831,6 +565,7 @@ CARS={'Flauschi':flauschi,'Isar':isar,'Cinghiale':cinghiale,'Neckar':neckar,'Kea
 for _n,_k in {**GT3}.items(): CARS[_n]=lambda k=_k:gt(**k)
 for _n,_k in {**GT4}.items(): CARS[_n]=lambda k=_k:gt(gt4=True,**k)
 
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"formwagen.py"),encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"fremd.py"),encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"innen.py"),encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"innen_detail.py"),encoding="utf-8").read())

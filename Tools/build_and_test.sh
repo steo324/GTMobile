@@ -17,7 +17,7 @@ rm -f selftest_*.txt selftest_*.rc
 run() { n=$1; shift; M=-mobile; case $n in pc_*) M=;; esac; timeout 900 ./GTRennen.exe -batchmode -nographics -selftest $M "$@" -out "selftest_$n.txt" -logFile "selftest_$n.log" >/dev/null 2>&1; echo $? > "selftest_$n.rc"; }
 JOBS="${GT_JOBS:-9}"
 T="$2"   # optional nur ein Teil, z. B. rennen
-ALL="Flauschi Kompakt Isar Cinghiale Neckar Kea Mieze Maunz Knirps Drift Roadster Tuner Mittelmotor Coupe Boxer Keil Muscle MuscleS Phoenix KompaktCup Limousine Rallye Sport Hyper Rosso Klassik Porsche992 Prototyp Formel P963 Kometa Halcyon Raijin Nordwind Orca Lynx Titan Zenit Kaiju Falke Nova BoxerGT4 TunerGT4 MuscleGT4 RossoGT4 Bison Kondor Kojote Stachel Sperber Tornado Taifun Kurzoval Vollgas Argon Neon Onyx Volt Senator Goldrausch Scarlatto Alpino Nordlicht Fiora Taiga Zenturio Mamba Keiler Voltaro"
+ALL="Citrin Flauschi Kompakt Isar Cinghiale Neckar Kea Mieze Maunz Knirps Drift Roadster Tuner Mittelmotor Coupe Boxer Keil Muscle MuscleS Phoenix KompaktCup Limousine Rallye Sport Hyper Rosso Klassik Porsche992 Prototyp Formel P963 Kometa Halcyon Raijin Nordwind Orca Lynx Titan Zenit Kaiju Falke Nova BoxerGT4 TunerGT4 MuscleGT4 RossoGT4 Bison Kondor Kojote Stachel Sperber Tornado Taifun Kurzoval Vollgas Argon Neon Onyx Volt Senator Goldrausch Scarlatto Alpino Nordlicht Fiora Taiga Zenturio Mamba Keiler Voltaro"
 # hoechstens JOBS Prozesse gleichzeitig
 go() { while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 0.3; done; run "$@" & }
 if [ "${T:-rennen}" = rennen ]; then

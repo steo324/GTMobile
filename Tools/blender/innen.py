@@ -143,9 +143,9 @@ def schalttafel(p,w=.20,h=.12,ak='rot'):
         for sz in (-1,1): o.append(zyl(.003,.0015,'I_Metall_chrom',8,p=(sx*w*.46,0,sz*h*.42)))
     return setz(o,Matrix.Translation(p)@Matrix.Rotation(math.radians(12),4,'X'))
 
-GT3NEU=('Isar','Cinghiale','Neckar','Kea')
+GT3NEU=('Citrin','Isar','Cinghiale','Neckar','Kea')
 # id: (Art, Anzeige, Akzentfarbe)
-INNEN={'Flauschi':('proto','display','rosa'),'Isar':('proto','display','blau'),'Cinghiale':('proto','display','gruen'),'Neckar':('proto','display','rot'),'Kea':('proto','display','orange'),'Kompakt':('modern','rund','grau'),'Mieze':('modern','rund','rosa'),'Sport':('modern','rund','orange'),'Coupe':('modern','rund','blau'),'Tuner':('modern','rund','rot'),'Phoenix':('modern','rund','grau'),'Boxer':('modern','rund','tan'),'Mittelmotor':('modern','rund','rot'),
+INNEN={'Citrin':('proto','display','gelb'),'Flauschi':('proto','display','rosa'),'Isar':('proto','display','blau'),'Cinghiale':('proto','display','gruen'),'Neckar':('proto','display','rot'),'Kea':('proto','display','orange'),'Kompakt':('modern','rund','grau'),'Mieze':('modern','rund','rosa'),'Sport':('modern','rund','orange'),'Coupe':('modern','rund','blau'),'Tuner':('modern','rund','rot'),'Phoenix':('modern','rund','grau'),'Boxer':('modern','rund','tan'),'Mittelmotor':('modern','rund','rot'),
  'Roadster':('modern','rund','braun'),'Knirps':('klassik','rund','creme'),'Muscle':('klassik','rund','holz'),'MuscleS':('klassik','rund','schwarz'),'Keil':('klassik','rund','braun'),'Klassik':('klassik','rund','schwarz'),'Drift':('klassik','rund','schwarz'),'Rosso':('klassik','rund','tan'),
  'KompaktCup':('renn','rund','rot'),'Limousine':('renn','display','blau'),'Rallye':('renn','display','gelb'),'Hyper':('modern','display','orange'),'Nova':('renn','display','orange'),'Maunz':('modern','rund','orange'),
  'Titan':('renn','display','gelb'),'Zenit':('renn','display','gruen'),'Kaiju':('renn','display','blau'),'Falke':('renn','display','rot'),'BoxerGT4':('renn','display','gelb'),'TunerGT4':('renn','display','blau'),'MuscleGT4':('renn','display','rot'),'RossoGT4':('renn','display','rot'),
