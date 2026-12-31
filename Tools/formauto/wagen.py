@@ -61,7 +61,7 @@ class Wagen:
         return smax(f,s.unten(x)-z,.03)
     def kanzel(s,x,y,z):
         a=np.abs(y); H=np.maximum(s.dachz(x)-s.kzb,.02); B=np.maximum(s.dachb(x),.03); q=((a/B)**s.kpe+(np.maximum(z-s.kzb,0)/H)**s.kpe)**(1/s.kpe)
-        if s.eckig: u,v=a/B,np.maximum(z-s.kzb,0)/H; q=smax(smax(u+.34*v,v,.02),(.66*u+.86*v)/1.16,.02)
+        if s.eckig: u,v=a/B,np.maximum(z-s.kzb,0)/H; p_,r_=s.__dict__.get('dachform',(.569,.741)); q=smax(smax(u+.34*v,v,.02),p_*u+r_*v,.02)
         return smax((q-1)*np.minimum(H,B)*.8,np.maximum(x-s.kvh[0],s.kvh[1]-x),.10)
     def proj(s,p,x,a,z): return (a,z) if p in 'vh' else (x,z) if p=='s' else (x,a)
     def wache(s,p,x,a,z,g=None):

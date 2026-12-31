@@ -126,7 +126,9 @@ def baue(n,q,pool):
     for i,(te,m,p,t,c) in enumerate(O): d[f'{i}|{te}|{m}|P']=p.astype(np.float32); d[f'{i}|{te}|{m}|T']=t.astype(np.int32); d[f'{i}|{te}|{m}|N']=c.astype(np.float32)
     z=[]
     for m in('Licht','Ruecklicht'):
-        p=np.concatenate([x[2] for x in O if x[1]==m] or [np.zeros((1,3))]); p=p[p[:,1]>.06] if (p[:,1]>.06).any() else p; lo,hi=p.min(0),p.max(0); mx=(w.xv+w.xh)/2; z+=[(lo[1]+hi[1])/2,(lo[2]+hi[2])/2,(hi[0] if m=='Licht' else lo[0])-mx,(hi[1]-lo[1])/2,(hi[2]-lo[2])/2]
+        p=np.concatenate([x[2] for x in O if x[1]==m] or [np.zeros((1,3))]); p=p[p[:,1]>.06] if (p[:,1]>.06).any() else p;
+        if m=='Licht' and w.glaeser and w.glaeser[0][0]=='v': i_=poly_(p[:,1],p[:,2],w.glaeser[0][1],9)<.01; p=p[i_] if i_.any() else p      # Lichtschein sitzt im Scheinwerfer, nicht in den Zierleisten
+        lo,hi=p.min(0),p.max(0); mx=(w.xv+w.xh)/2; z+=[(lo[1]+hi[1])/2,(lo[2]+hi[2])/2,(hi[0] if m=='Licht' else lo[0])-mx,(hi[1]-lo[1])/2,(hi[2]-lo[2])/2]
     al=np.concatenate([x[2] for x in O]); d['info']=np.array([*z,al[:,0].max()-al[:,0].min(),w.rv]); d['lenk']=np.array(w.lenk or (0,0,0)); d['art']=np.array(w.art); np.savez(os.path.join(ORT,'netze',n+'.npz'),**d)
     print(f'{n}: {sum(len(x[3]) for x in O)} Dreiecke, {time.time()-t0:.0f}s, Laenge {d["info"][10]:.2f} Radius {w.rv}\n  '+', '.join(info)+'\n  ORTE ["'+n+'"] = new[] { '+', '.join('%.3gf'%v for v in z)+' }',flush=True)
 if __name__=='__main__':

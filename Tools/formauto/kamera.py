@@ -18,7 +18,8 @@ def loese(D):
         K=x[:nk*7].reshape(nk,7); P=x[nk*7:].reshape(-1,3); r=np.zeros((len(beo),2))
         for k in range(nk):
             m=k_==k; Q=P[i_[m]]*np.stack([np.ones(m.sum()),s_[m],np.ones(m.sum())],1); r[m]=bild(K[k],Q,*gr[k])-uv[m]
-        v=[(P[idx[n],a]-z)*1e3/g for n,l in fest.items() for a,z,g in l]; m=(P-P0).ravel()*w; return r,np.concatenate([r.ravel(),v,m,(K[:,2])*30])
+        v=[(P[idx[n],a]-z)*1e3/g for n,l in fest.items() for a,z,g in l]; m=(P-P0).ravel()*w; return r,np.concatenate([r.ravel(),v,m,(K[:,2])*30,(K[:,3]-AB)*3])
+    AB=K0[:,3].copy(); BR=K0[:,4].copy()
     x=np.concatenate([K0.ravel(),P0.ravel()]); lam=1.
     for w,hub,n in ((30.,60.,60),(4.,20.,80),(.5,6.,120)):
         def ko(x): r,a=rest(x,w); g=np.ones(len(a)); d=np.linalg.norm(r,axis=1); g[:2*len(d)]=np.repeat(np.sqrt(np.minimum(1,hub/np.maximum(d,1e-9))),2); return a*g,(np.where(d<hub,d*d,2*hub*d-hub*hub)).sum()+(a[2*len(d):]**2).sum(),g
