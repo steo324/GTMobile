@@ -121,7 +121,7 @@ class Wagen:
         L=[q for q in s.leds if q[0]==m]
         def f(x,y,z):
             a=np.abs(y); k=s.haupt(x,y,z); r=np.full(x.shape,9,F)
-            for _,p,P,w,t in L: r=np.minimum(r,smax(np.maximum(linie(*s.proj(p,x,a,z),P,.06)-w,s.wache(p,x,a,z,s.ledv if p=='v' else None)),np.abs(k+t)-.007,.004))
+            for _,p,P,w,t in L: r=np.minimum(r,smax(np.maximum((linie(*s.proj(p,x,a,z),P,.06)-w if w>0 else poly(*s.proj(p,x,a,z),P,.06)),s.wache(p,x,a,z,s.ledv if p=='v' else None)),np.abs(k+t)-.007,.004))
             return r
         return f
     def gitter(s,x,y,z):
@@ -201,7 +201,11 @@ class Wagen:
             sp=smax(sp,np.maximum(r-Rr+.004,.045-r),.008); na=smax(r-.066,np.abs(y-ys+.014+tel+.018)-.030,.014); ko=smax(r-.030,np.abs(y-ys+tel+.0)-.018,.008); return smin(smin(smin(smin(b,horn,.01),sp,.018),na,.03),ko,.01)
         return f
     def f_scheibe(s,Rr):
-        def f(x,y,z): r=np.sqrt(x*x+z*z); return smax(np.abs(y)-.016,smax(r-Rr*.78,Rr*.40-r,.004),.004)
+        def f(x,y,z):
+            r=np.sqrt(x*x+z*z); d=smax(np.abs(y)-.016,smax(r-Rr*.78,Rr*.40-r,.004),.004)
+            if not s.__dict__.get('bremsfein'): return d
+            w=(np.arctan2(z,x)+2.2*r/Rr)%(np.pi/6)-np.pi/12; d=smax(d,-np.maximum(np.maximum(np.abs(w)*r-.0035,.011-np.abs(y)),np.maximum(r-Rr*.75,Rr*.48-r)),.002)      # Nuten
+            return np.minimum(d,smax(np.abs(y-.012)-.014,np.maximum(r-Rr*.42,Rr*.12-r),.005))                  # Topf
         return f
     def f_sattel(s,Rr):
         def f(x,y,z): r=np.sqrt(x*x+z*z); w=np.abs(np.arctan2(z,x)); return smax(smax(np.abs(r-Rr*.68)-Rr*.15,np.abs(y)-.050,.02),(w-.52)*r,.02)

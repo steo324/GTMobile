@@ -1,5 +1,5 @@
 """python serie.py <Name> [Rasterweite-Faktor]  ->  netze/<Name>.npz: fertig vereinfachte Teile fuers Spiel (gelesen von Tools/blender/formwagen.py)"""
-import sys,os,time; ORT=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,ORT); import numpy as np; from netz import *; import autos,schnitt
+import sys,os,time; ORT=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,ORT); import numpy as np; from netz import *; import autos,schnitt; from wagen import poly as poly_
 from concurrent.futures import ProcessPoolExecutor
 _w={}
 def wagen(n):
@@ -34,7 +34,7 @@ def plan(n,q=1.):
         return (x0-r,-.02,max(z0-r,.02)),(x1+r,Y,min(z1+r,Z))
     if w.scheiben: dazu('glas',w.glas,*kasten([q[:2] for q in w.scheiben]),h*.8,3200,'Glas')
     if w.glaeser: dazu('lampenglas',w.glas,*kasten([q[:2] for q in w.glaeser]),f,900,'Lampenglas')
-    for m_ in sorted({q[0] for q in w.leds}): dazu('led_'+m_,w.led(m_),*kasten([(q[1],q[2]) for q in w.leds if q[0]==m_]),.0032*q,2600,m_)
+    for m_ in sorted({q[0] for q in w.leds}): dazu('led_'+m_,w.led(m_),*kasten([(q[1],q[2]) for q in w.leds if q[0]==m_]),w.__dict__.get('ledfein',.0032)*q,5200 if 'ledfein' in w.__dict__ and m_!='Ruecklicht' else 2600,m_)
     if any(t.get('m') for t in w.taschen): dazu('gitter',w.gitter,*kasten([(t['p'],t['P']) for t in w.taschen if t.get('m')]),.0032*q,w.__dict__.get('gitterbudget',5000),'Kante')
     if w.splitter: dazu('splitter',w.f_splitter,(w.xv+.1,-.02,.04),(X1+.1,1.08,.26),f,1400,'Kante','TEIL_StossV' if w.stoss else 'Koerper')
     if w.schweller: dazu('schweller',w.f_schweller,(w.xh+.3,-.02,.04),(w.xv-.3,1.12,.30),f,1000,'Kante')
@@ -51,7 +51,7 @@ def plan(n,q=1.):
     for k,R,B in (('v',w.rv,w.bv),('h',w.rh,w.bh)):
         Rr=R*w.__dict__.get('rim',.735); b=B/2+.02
         dazu('reifen_'+k,w.f_reifen(R,B,Rr),(-R-.02,-b,-R-.02),(R+.02,b,R+.02),.0055*q,1000,'Reifen','RAD_'+k); dazu('felge_'+k,w.f_felge(Rr,B),(-Rr-.03,-b,-Rr-.03),(Rr+.03,b,Rr+.03),.0036*q,2300,w.felgenfarbe,'RAD_'+k)
-        dazu('scheibe_'+k,w.f_scheibe(Rr),(-Rr,-.04,-Rr),(Rr,.04,Rr),.0045,220,'Bremse','RAD_'+k); dazu('sattel_'+k,w.f_sattel(Rr),(-.05,-.08,-Rr*.7),(Rr,.08,Rr*.7),.0045,160,'Zange','SATTEL_'+k)
+        dazu('scheibe_'+k,w.f_scheibe(Rr),(-Rr,-.04,-Rr),(Rr,.04,Rr),.0045 if not w.__dict__.get('bremsfein') else .0034,w.__dict__.get('bremsfein',220),'Bremse','RAD_'+k); dazu('sattel_'+k,w.f_sattel(Rr),(-.05,-.08,-Rr*.7),(Rr,.08,Rr*.7),.0045,360 if w.__dict__.get('bremsfein') else 160,'Zange','SATTEL_'+k)
     return T
 _p={}
 def hol(n,q,k):
@@ -67,6 +67,8 @@ def fertig(n,q,k,P,Q,N,G):
         A=np.concatenate([P,P[:,1:2]]+([G] if G is not None else []),1); st=w.stoss if k=='aussen' else None; gl=k in('glas','lampenglas')
         if gl: A=np.concatenate([A,w.rand(k,P)[:,None]],1)
         if st: xv,zv,xh,zh=st; A=np.concatenate([A,np.maximum(xv-A[:,:1],A[:,2:3]-zv),np.maximum(A[:,:1]-xh,A[:,2:3]-zh)],1)
+        pa=w.__dict__.get('paneele',[]) if k=='aussen' else []; c_pa=A.shape[1]      # Tueren, Hauben: an ihren Fugen ausgeschnitten, eigene Teile
+        for _,p_,V_,g_ in pa: x_,a_,z_=P[:,0],np.abs(P[:,1]),P[:,2]; A=np.concatenate([A,np.maximum(np.maximum(poly_(*w.proj(p_,x_,a_,z_),V_),w.wache(p_,x_,a_,z_,g_)),-9)[:,None]],1)
         A,T=schnitt.teile(A,T,3); T=T[A[T][:,:,3].mean(1)>0]; A,T=schnitt.aufraeumen(A,T)
         for c in range(4,A.shape[1]): A,T=schnitt.teile(A,T,c)
         if gl: T=T[A[T][:,:,4].mean(1)<0]; A,T=schnitt.aufraeumen(A,T)
@@ -75,6 +77,7 @@ def fertig(n,q,k,P,Q,N,G):
             fz=[x for x,_ in w.farben(*np.zeros((3,1)))]; namen=['Lack']+sorted(set(fz)-{'Lack'}); m=A[T].mean(1); offen=np.ones(len(T),bool)
             for j,x in enumerate(fz): t=offen&(m[:,4+j]<0); M[t]=namen.index(x); offen&=~t
             if st: c=4+len(fz); s=np.where(m[:,c]<0,1,np.where(m[:,c+1]<0,2,0)); s[M==namen.index('Innen')]=0; M=M+len(namen)*s
+            for j,_ in enumerate(pa): t=(m[:,c_pa+j]<0)&(M<len(namen)); M[t]+=len(namen)*(3+j)
         T,M=(T[M%len(namen)!=namen.index('_weg')],M[M%len(namen)!=namen.index('_weg')]) if '_weg' in namen else (T,M); P,T,M=schnitt.schweisse(P,T,M); bud=bud//2 if k!='aussen' else bud//2
     else: M=np.zeros(len(T),int)
     P,T,M=schnitt.qem(P,T,M,bud)
@@ -87,7 +90,7 @@ def fertig(n,q,k,P,Q,N,G):
     if k in('endplatte','stuetze','finnen','spiegelglas'): C=np.repeat(fn[:,None],3,1)       # ebene Bleche: glatte Flaechen
     C=np.where(((C*fn[:,None]).sum(2)>.86)[:,:,None],C,fn[:,None]); ok=fl>1e-11; T,M,C=T[ok],M[ok],C[ok]; r=[]
     for m in np.unique(M):
-        t=M==m; na=namen[m%len(namen)]; te=teil_ if m<len(namen) else ('TEIL_StossV' if m<2*len(namen) else 'TEIL_StossH'); p,tt=schnitt.aufraeumen(P,T[t]); r.append((te,na,p,tt,C[t]))
+        t=M==m; na=namen[m%len(namen)]; te=teil_ if m<len(namen) else ('TEIL_StossV' if m<2*len(namen) else 'TEIL_StossH' if m<3*len(namen) else 'TEIL_'+pa[m//len(namen)-3][0]); p,tt=schnitt.aufraeumen(P,T[t]); r.append((te,na,p,tt,C[t]))
     return r,n0
 def spiegele(p,t,c,naht=True):
     p2=p*[1,-1,1]; c2=(c*[1,-1,1])[:,::-1]; return np.concatenate([p,p2]),np.concatenate([t,t[:,::-1]+len(p)]),np.concatenate([c,c2])
