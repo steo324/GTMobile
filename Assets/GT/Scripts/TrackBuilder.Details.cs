@@ -10,6 +10,7 @@ namespace GT
     /// </summary>
     public static partial class TrackBuilder
     {
+        public static readonly List<Vector3> raenge = new List<Vector3>(); public static Vector3? boxen;      // Orte fuer Kulisse.cs
         public static int zuschauer, banden;      // fuer den Test
         class Rand
         {
@@ -21,7 +22,7 @@ namespace GT
         }
         const int LeuteEbene = 11;      // Menschen nur in der Naehe zeichnen, in der Ferne reichen die bunten Sitzreihen
         static void LeuteWeite() { var c = Camera.main; if (!c) return; var d = c.layerCullDistances; d[LeuteEbene] = Grafik.Stufe switch { 0 => 160, 1 => 260, 2 => 420, _ => 700 }; c.layerCullDistances = d; }
-        static Rand NeuerRand(Track t) { zuschauer = banden = 0; return new Rand { t = t, haus = HausMat(), ter = t.root.GetComponentInChildren<Terrain>(), phys = Koerpersammler(t), r = new System.Random(t.def.id.GetHashCode() & 0xffff ^ 99) }; }
+        static Rand NeuerRand(Track t) { zuschauer = banden = 0; raenge.Clear(); boxen = null; return new Rand { t = t, haus = HausMat(), ter = t.root.GetComponentInChildren<Terrain>(), phys = Koerpersammler(t), r = new System.Random(t.def.id.GetHashCode() & 0xffff ^ 99) }; }
 
         static void BuildDetails(Track t)
         {
@@ -44,6 +45,7 @@ namespace GT
         /// <summary>Ein Tribuenenstueck: fuss = Mitte der Vorderkante am Boden, q blickt zur Strecke.</summary>
         static void Tribuene(Rand a, Netz n, Netz l, Vector3 fuss, Quaternion q, float breit, int reihen, bool dach, Color sitz, int marke, float sockel = 1.1f)
         {
+            raenge.Add(fuss + Vector3.up * 3);
             Vector3 W(float x, float y, float z) => fuss + q * new Vector3(x, y, -z); float d = Dichte(); const float T = 0.95f, S = 0.48f;
             n.Quader(W(0, sockel / 2 - 1.5f, -0.1f), new Vector3(breit, sockel + 3, 0.25f), q, 4, Grau); n.Plakat(W(0, sockel - 0.42f, -0.24f), q * Vector3.left, Vector3.up, Mathf.Min(breit - 0.4f, 4.1f), 0.8f, marke); if (breit > 9) n.Plakat(W(-breit / 2 + 2.2f, sockel - 0.42f, -0.24f), q * Vector3.left, Vector3.up, 4.1f, 0.8f, marke + 3);
             n.Rohr(W(-breit / 2, sockel + 0.95f, -0.1f), W(breit / 2, sockel + 0.95f, -0.1f), 0.035f, 0.035f, 4, 4, Grau * 1.6f, false);
@@ -91,6 +93,7 @@ namespace GT
                     int k = t.Wrap(i); var p = a.Boden(P(t, k, sg * (t.wall[ps][k] + 40 + reihe * 21), 0)); if (!Platz(t, p, 13)) continue; var n = a.B(k); var q = Flach(t.right[k] * sg); Sperren.Add(new Vector3(p.x, p.z, 10)); int nr = (i + 66) / 4; if (Mathf.Abs(p.y - (P(t, k, 0, 0).y)) > 7) continue;
                     if ((nr + reihe) % 3 < 2) Lkw(n, p, q, nr + reihe * 4, a.r); else { Pavillon(n, p + q * new Vector3(0, 0, -3), q, 4.6f, Sponsoren.Alle[(nr + 2) % 10].a); Pavillon(n, p + q * new Vector3(0, 0, 3), q, 4.6f, Sponsoren.Alle[(nr + 5) % 10].a); for (int m = 0; m < 4; m++) Mensch(a.L(k), a.Boden(p + q * new Vector3(Z(a.r, -3, 3), 0, Z(a.r, -6, 6))), Quaternion.Euler(0, a.r.Next(360), 0), a.r, false); }
                 }
+            boxen = P(t, 0, sg * (t.wall[ps][0] + 9), ey) + Vector3.up * 1.5f;
             // Haupttribuene gegenueber
             int os = 1 - ps; float og = -sg; for (int i = -50; i < 30; i += 5)
             {

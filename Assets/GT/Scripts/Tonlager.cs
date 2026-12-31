@@ -7,7 +7,7 @@ namespace GT
     /// <summary>Aufnahmen aus Resources/Ton (geschnitten mit Tools/ton/*.js): kurbelsynchrone Motorschleifen und Geraeusche, alle 44,1 kHz mono.</summary>
     public static class Tonlager
     {
-        public enum G { Quietschen, Kreischen, Kies, Schrammen, Crash, CrashGlas, Metall, Knall }     // Knall: vier Stueck ab hier
+        public enum G { Quietschen, Kreischen, Kies, Schrammen, Crash, CrashGlas, Metall, Knall, Curb = 11, Schalten, Abblasen, Publikum, Boxen }     // Knall: vier Stueck ab hier
         public class Schleifen { public float[] rpm; public int[] spz, zyk; public float[][] x; public float Oben => rpm[rpm.Length - 1]; }
         public class Motor { public Schleifen zug, schub; }
 

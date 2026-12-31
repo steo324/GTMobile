@@ -13,6 +13,7 @@ namespace GT
             int wi = System.Array.IndexOf(args, "-wav"); string dir = wi >= 0 ? args[wi + 1] : null; const int R = 48000, B = 1024; Tonlager.Laden();
             float zeit = Time.timeScale; Time.timeScale = 0; float t0 = Time.realtimeSinceStartup; foreach (var s in CarSpecs.All) Motorklang.Hol(s); while (Motorklang.Offen > 0 && Time.realtimeSinceStartup - t0 < 90) yield return null;
             T("Motoren berechnet", Motorklang.Offen == 0, $"{Time.realtimeSinceStartup - t0:0.0} s fuer alle, {Motorklang.Bytes / 1048576f:0.0} MB");
+            foreach (Tonlager.G g in System.Enum.GetValues(typeof(Tonlager.G))) { var x = Tonlager.Hol(g); float m = 0; double q = 0; foreach (float w in x) { m = Mathf.Max(m, Mathf.Abs(w)); q += w * w; } T($"Aufnahme {g}", x.Length > 4000 && m > 0.2f && m <= 1, $"{x.Length / 44100f:0.0} s, Spitze {m:0.00}, Pegel {System.Math.Sqrt(q / x.Length):0.000}"); }
             var buf = new float[B * 2]; double rechen = 0, dauer = 0; float lautMin = 9, lautMax = 0; var bilder = new System.Collections.Generic.Dictionary<string, float[]>();
             foreach (var s in CarSpecs.All)
             {
@@ -22,7 +23,7 @@ namespace GT
                 {
                     float dt = B / (float)R, gas = t < 1.2f ? 0 : t < 8 ? 1 : 0; cut -= dt; float knall = 0;
                     if (gas > 0) { rpm += s.limiter * 0.72f / (1 + gang * 0.7f) * dt; if (rpm > s.limiter * 0.985f) { if (gang < 3 && !s.strom) { gang++; rpm *= 0.72f; cut = 0.06f; knall = 1; } else rpm = s.limiter; } v = Mathf.Min(70, v + 9 * dt); } else if (t >= 8) { rpm = Mathf.Max(s.idle, rpm - s.limiter * 0.27f * dt); v = Mathf.Max(8, v - 14 * dt); }
-                    k.rpm = rpm; k.last = gas; k.cut = cut > 0; k.knall = knall; k.tempo = v; k.schlupf = t > 9.2f && t < 10.8f ? 2.2f : 0; k.kies = t > 11 ? 1 : 0;
+                    k.rpm = rpm; k.last = gas; k.cut = cut > 0; k.knall = knall; k.tempo = v; k.schlupf = t > 9.2f && t < 10.8f ? 2.2f : 0; k.kies = t > 11 ? 1 : 0; k.curb = t > 5 && t < 5.6f ? 1 : 0;
                     var u = System.Diagnostics.Stopwatch.StartNew(); k.Block(buf, 2, 0.6f, false); rechen += u.Elapsed.TotalSeconds; dauer += dt;
                     for (int i = 0; i < buf.Length; i += 2) { float x = buf[i]; nan |= float.IsNaN(x); max = Mathf.Max(max, Mathf.Abs(x)); if (t > 2 && t < 7.9f) { sprung = Mathf.Max(sprung, Mathf.Abs(x - alt)); q += x * x; nq++; } alt = x; if (erg != null && pos < erg.Length) erg[pos++] = x; }
                 }
@@ -38,7 +39,7 @@ namespace GT
                 L($"  {(ich ? "eigenes Auto" : "Gegner")}:{z}");
             }
             void Anders(string a, string b) { float d = 0; for (int i = 0; i < 24; i++) d += Mathf.Abs(bilder[a][i] - bilder[b][i]) / 24; T($"{a} klingt anders als {b}", d > 2.5f, $"{d:0.0} dB im Mittel"); }
-            Anders("Porsche992", "Nova"); Anders("Muscle", "Sport"); Anders("Zenit", "Mamba"); Anders("Alpino", "Porsche992"); Anders("Formel", "Neon"); Anders("Bison", "Titan"); Anders("Volt", "Neon");
+            Anders("Porsche992", "Nova"); Anders("Muscle", "Sport"); Anders("Zenit", "Mamba"); Anders("Alpino", "Porsche992"); Anders("Formel", "Neon"); Anders("Bison", "Titan"); Anders("Volt", "Neon"); Anders("Sport", "Rosso"); Anders("Bison", "Kea");
             Time.timeScale = zeit; done(ok);
         }
 

@@ -40,9 +40,9 @@ namespace GT
         /// <summary>Welche Aufnahme zu welchem Auto: Datei, Zuendungen des Autos je Zuendung der Aufnahme, Anteil der Aufnahme an der Energie.</summary>
         static (string datei, float mal, float anteil) AufnahmeVon(CarSpec s, string art) => art switch
         {
-            "boxer" => ("boxer", 1, .85f), "v8flach" => ("ferrari", 1, .8f), "v10" => ("ferrari", 10 / 8f, .6f), "v12" => ("ferrari", 12 / 8f, .6f),
-            "v8kreuz" => s.cls == "muscle" ? ("v8", 1f, .5f) : ("ferrari", 1f, .4f),
-            "v6" => ("formel", 1, .75f), "r6" => ("v6", 1, .8f), "r5" => ("v6", 5 / 6f, .6f), _ => ("v6", 4 / 6f, .6f)
+            "boxer" => ("boxer", 1, .85f), "v8flach" => ("ferrari", 1, .8f), "v10" => ("v10", 1, .75f), "v12" => ("v12", 1, .65f),
+            "v8kreuz" => s.cls == "stock" ? ("nascar", 1f, .75f) : ("v8", 1f, .6f),
+            "v6" => ("formel", 1, .75f), "r6" => ("supra", 1, .7f), "r5" => ("rallye", 5 / 4f, .6f), _ => ("rallye", 1, .75f)
         };
         volatile Tonlager.Motor auf; double mal; float antAuf, antSyn; float oben;
 

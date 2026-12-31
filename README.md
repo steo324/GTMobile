@@ -109,3 +109,14 @@ Von freesound.org, geschnitten, entrauscht und in der Tonhöhe verändert (Skrip
 | Kies | seth-m, freesound.org/s/341069 | CC0 |
 | Unfälle | squareal /s/237375, magnuswaker /s/592388, dslrguide /s/321482 | CC0 |
 | Leitplanke | Pól, freesound.org/s/385939 | CC0 |
+| NASCAR-Motor | enginemusic, freesound.org/s/43485 | CC BY 3.0 |
+| Rallyeauto (Vier- und Fünfzylinder) | efksound, freesound.org/s/193679 | CC BY 3.0 |
+| Gangwechsel | qubodup, freesound.org/s/157451 | CC BY 4.0 |
+| Sportwagen (V10) | florianreichelt, freesound.org/s/457560 | CC0 |
+| Lamborghini (V12) | cheesepuff, freesound.org/s/112075 | CC0 |
+| Toyota Supra (Reihensechser) | editboy23, freesound.org/s/496171 | CC0 |
+| V8 mit Kompressor | Ears68, freesound.org/s/213976 | CC0 |
+| Turbo | EwanPenman11, freesound.org/s/659544 | CC0 |
+| Rüttelstreifen | bsumusictech, freesound.org/s/62652 | CC0 |
+| Publikum | FoolBoyMedia, freesound.org/s/397434 | CC0 |
+| Boxencrew | Bobby Beck, freesound.org/s/32267 | CC0 |

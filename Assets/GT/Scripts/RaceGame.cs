@@ -145,7 +145,7 @@ namespace GT
             float t0 = Time.realtimeSinceStartup;
             if (!feld) feld = gameObject.AddComponent<Feld>(); feld.Leeren();
             int total = netRace ? net.entries.Count : mode == 0 ? 1 + Mathf.Clamp(opponents, 0, MaxGegner) : 1; TrackBuilder.StartPlaetze = total;
-            track = TrackBuilder.Build(def);
+            track = TrackBuilder.Build(def); Kulisse.Bau(track.root.transform);
             var mySpec = CarSpecs.Get(carId);
             track.UseProfile(mySpec.Profile(track));
             if (selfTest) L($"{def.name}: {track.length:0} m, {mySpec.name}, Ideallinie {Fmt(track.idealLap)}, Aufbau {Time.realtimeSinceStartup - t0:0.0} s");
@@ -917,7 +917,7 @@ namespace GT
         void CreditsPage()
         {
             Title("Modelle und Lizenzen");
-            GUILayout.Label(CarSpawner.Credits() + "\n\nBäume: \"Low Poly Forest Tree Pack\" von 99.Miles (sketchfab.com/99.Miles), CC-BY 4.0, verändert.\nSteine: \"Lowpoly Rocks - Free Download\" von Loïc Norgeot (sketchfab.com/norgeotloic), CC-BY 4.0, verändert." + "\n\nAufnahmen von freesound.org, geschnitten und bearbeitet: Porsche 911 von jerry.berumen, CC-BY 4.0. V6 am Auspuff von EvanBoyerman, CC-BY 4.0. Ferrari 355 von enginemusic, CC-BY 3.0. Gemeinfrei (CC0): Maserati von myeclecticself, Formelwagen von Ears68, Fehlzündungen von modusmogulus, Reifen von audible-edge, Kies von seth-m, Unfälle von squareal, magnuswaker und dslrguide, Leitplanke von Pól." + "\n\nVerlauf der Nordschleife: © OpenStreetMap-Mitwirkende, ODbL 1.0 (openstreetmap.org/copyright). Verlauf von Spa: bacinger/f1-circuits, © Tomislav Bacinger, MIT. Geländehöhen: EU-DEM (Copernicus, Europäische Union). Alles geglättet und vereinfacht, keine Verbindung zu den Betreibern der Rennstrecken." + "\n\nDas Porsche-Modell darf nur nicht-kommerziell verwendet werden.", label);
+            GUILayout.Label(CarSpawner.Credits() + "\n\nBäume: \"Low Poly Forest Tree Pack\" von 99.Miles (sketchfab.com/99.Miles), CC-BY 4.0, verändert.\nSteine: \"Lowpoly Rocks - Free Download\" von Loïc Norgeot (sketchfab.com/norgeotloic), CC-BY 4.0, verändert." + "\n\nAufnahmen von freesound.org, geschnitten und bearbeitet: Porsche 911 von jerry.berumen, CC-BY 4.0. V6 am Auspuff von EvanBoyerman, CC-BY 4.0. Ferrari 355 von enginemusic, CC-BY 3.0. Gemeinfrei (CC0): Maserati von myeclecticself, Formelwagen von Ears68, Fehlzündungen von modusmogulus, Reifen von audible-edge, Kies von seth-m, Unfälle von squareal, magnuswaker und dslrguide, Leitplanke von Pól. NASCAR-Motor von enginemusic, CC-BY 3.0. Rallyeauto von efksound, CC-BY 3.0. Gangwechsel von qubodup, CC-BY 4.0. Gemeinfrei (CC0): Sportwagen von florianreichelt, Lamborghini von cheesepuff, Toyota Supra von editboy23, V8 mit Kompressor von Ears68, Turbo von EwanPenman11, Rüttelstreifen von bsumusictech, Publikum von FoolBoyMedia, Boxencrew von Bobby Beck." + "\n\nVerlauf der Nordschleife: © OpenStreetMap-Mitwirkende, ODbL 1.0 (openstreetmap.org/copyright). Verlauf von Spa: bacinger/f1-circuits, © Tomislav Bacinger, MIT. Geländehöhen: EU-DEM (Copernicus, Europäische Union). Alles geglättet und vereinfacht, keine Verbindung zu den Betreibern der Rennstrecken." + "\n\nDas Porsche-Modell darf nur nicht-kommerziell verwendet werden.", label);
             GUILayout.Space(10);
             if (GUILayout.Button("Zurück", btn)) Go(Page.Help);
         }
