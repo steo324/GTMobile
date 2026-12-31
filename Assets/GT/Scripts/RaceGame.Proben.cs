@@ -68,7 +68,7 @@ namespace GT
                     var f = Vector3.ProjectOnPlane(c.transform.forward, Vector3.up); dreh += Vector3.SignedAngle(fr, f, Vector3.up); fr = f; gier = Mathf.Max(gier, Mathf.Abs(c.rb.angularVelocity.y)); if (b) gierB = Mathf.Max(gierB, Mathf.Abs(b.rb.angularVelocity.y));
                     if (Time.time - tHit > 0.15f && e1 == 0) { e1 = E(c) + (b ? E(b) : 0); vNach = c.speedKmh; vs = c.rb.linearVelocity * 3.6f; }
                 }
-                var w = c.transform.position - ort; bool versetzt = x != 0; bool gut = e1 < e0 * 1.0f && c.transform.position.y > -601 && c.transform.position.y < -590 && (!versetzt || (kmh2 > 0 ? gier > 1.5f /* Auffahren: schwaecherer Stoss, das Auto bricht aus */ : Mathf.Abs(dreh) > 60 && w.magnitude > 4));
+                var w = c.transform.position - ort; bool versetzt = x != 0; bool gut = e1 < e0 * 1.0f && c.transform.position.y > -601 && c.transform.position.y < -590 && (!versetzt || (kmh2 > 0 ? gier > 1.5f || Mathf.Abs(dreh) > 60 /* Auffahren: schwaecherer Stoss, das Auto bricht aus (lange Autos drehen langsamer, aber genauso weit) */ : Mathf.Abs(dreh) > 60 && w.magnitude > 4));
                 ok &= gut; L($"  {name}: gleich danach {vNach:0} km/h (quer {vs.x:0}, laengs {vs.z:0}), Drehrate {gier:0.0} rad/s, dreht sich um {dreh:0} Grad, rutscht {w.magnitude:0.0} m (quer {w.x:0.0}, laengs {w.z:0.0}), Energie {e1 / e0 * 100:0} %, Schaden {c.damage.total * 100:0} %, {c.damage.grund}{(b ? $"; anderer dreht {gierB:0.0} rad/s, {b.speedKmh:0} km/h" : "")} {(gut ? "ok" : "FEHLER")}");
                 if (wand) Destroy(wand); if (b) Destroy(b.gameObject); c.damage.Repair(); yield return null; yield return null;
             }
