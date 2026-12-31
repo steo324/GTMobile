@@ -34,6 +34,7 @@ half3 GTStrahlen(float3 p, float3 zurSonne)
     half4 a = k < 0 ? 0 : GTScheibe(uv, k), b = GTScheibe(uv, clamp(k + 1, 0, _GTStrahlMass.x - 1)), m = lerp(a, b, s - k);
     UNITY_BRANCH if (_GTNacht > 0.5) return m.rgb / (1 + 1.6 * m.g);          // Blendung weich begrenzen
     half c = saturate(dot(normalize(v), zurSonne) * 0.5 + 0.5); half c2 = c * c, c4 = c2 * c2, c8 = c4 * c4;
-    return m.r * (0.05 + 0.42 * c8 + 0.45 * c8 * c8 * c8 * c8) * _GTStrahlFarbe.rgb;
+    // zur Sonne hin heller, aber nie so hell, dass die Strecke dahinter verschwindet
+    half s0 = m.r * (0.05 + 0.24 * c8 + 0.16 * c8 * c8 * c8 * c8); return s0 / (1 + 1.1 * s0) * _GTStrahlFarbe.rgb;
 }
 #endif

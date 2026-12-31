@@ -13,7 +13,7 @@ namespace GT.EditorTools
     {
         public const string ScenePath = "Assets/GT/GT.unity";
         /// <summary>Handy und PC eines Releases brauchen dieselbe Nummer, sonst bietet das Spiel sein eigenes Update an: GT_STAMP=yyMMddHH fuer beide Baue setzen.</summary>
-        public static string Version => "0.39." + (System.Environment.GetEnvironmentVariable("GT_STAMP") ?? System.DateTime.Now.ToString("yyMMddHH"));
+        public static string Version => "0.40." + (System.Environment.GetEnvironmentVariable("GT_STAMP") ?? System.DateTime.Now.ToString("yyMMddHH"));
 
         [MenuItem("GT/Szene erzeugen")]
         public static void MakeScene()
@@ -56,6 +56,9 @@ namespace GT.EditorTools
             Mat("Fern", "GT/Fern"); Mat("Lack", "GT/Lack"); Mat("Anzeige", "GT/Anzeige"); Mat("Unsichtbar", "GT/Unsichtbar");
             foreach (var n in new[] { "Boden", "Strasse", "Bau", "Pflanze", "Halm", "Himmel", "Kontakt", "Schein", "Ruecklicht", "Zaun", "Teilchen", "Spur", "Haus", "Schrift", "Bremse", "Scheinwerfer", "Scheibe" }) Mat(n, "GT/" + n);
             Mat("Wolken", "Hidden/GT/Wolken"); Mat("Strahlen", "Hidden/GT/Strahlen"); Mat("Nachbild", "Hidden/GT/Nachbild");
+            // voller Helligkeitsumfang im sparsamen Format (32 Bit je Bildpunkt), auch auf dem Handy
+            foreach (var bg in new[] { BuildTargetGroup.Standalone, BuildTargetGroup.Android }) foreach (var ti in new[] { UnityEngine.Rendering.GraphicsTier.Tier1, UnityEngine.Rendering.GraphicsTier.Tier2, UnityEngine.Rendering.GraphicsTier.Tier3 })
+            { var ts = UnityEditor.Rendering.EditorGraphicsSettings.GetTierSettings(bg, ti); if (ts.hdr && ts.hdrMode == UnityEngine.Rendering.CameraHDRMode.R11G11B10) continue; ts.hdr = true; ts.hdrMode = UnityEngine.Rendering.CameraHDRMode.R11G11B10; UnityEditor.Rendering.EditorGraphicsSettings.SetTierSettings(bg, ti, ts); }
             AssetDatabase.DeleteAsset(dir + "/Terrain.mat");
             // Spiegelung (ReflectionProbe zur Laufzeit) braucht Unitys Wuerfel-Shader im Build
             var gs = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")[0]); var arr = gs.FindProperty("m_AlwaysIncludedShaders");

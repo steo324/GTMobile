@@ -125,15 +125,21 @@ namespace GT
         // Unschaerfe: auf Wunsch des Users (2026-12) standardmaessig aus
         public static bool An = true, Unschaerfe; public CarCamera cam; public float tempo; Material mat;
         void Start() { var m = Resources.Load<Material>("ShaderRefs/Nachbild"); if (m) mat = new Material(m); Pruefen(); }
-        void Pruefen() => enabled = An && mat && Grafik.Stufe > 0;
+        Camera eigene;
+        void Pruefen() { bool e = An && mat && Grafik.Stufe > 0; enabled = e; if (!eigene) eigene = GetComponent<Camera>(); if (eigene.allowHDR != e) eigene.allowHDR = e; }
+        // nur die Hauptkamera hat vollen Helligkeitsumfang; Spiegel und Vorschaubilder begrenzen den Himmel selbst
+        void OnPreRender() => Shader.SetGlobalFloat(HDR, 1);
+        void OnPostRender() => Shader.SetGlobalFloat(HDR, 0);
+        void OnDisable() => Shader.SetGlobalFloat(HDR, 0);
+        static readonly int HDR = Shader.PropertyToID("_GTHDR"); float hell = 1.25f;
         public void Stellen(float v, bool menue)
         {
             Pruefen(); if (!mat) return;
             tempo = Mathf.Clamp01((v - 22) / 55f); bool innen = cam.mode == CarCamera.Mode.Cockpit, frei = cam.yaw != 0 || cam.pitch != 0;
             // im Cockpit nur ganz wenig Unschaerfe, sonst verschwimmt der Innenraum
             float w = menue || frei || !Unschaerfe ? 0 : 0.4f * tempo * (innen ? 0.012f : cam.mode == CarCamera.Mode.Verfolger || cam.mode == CarCamera.Mode.Weit ? 0.055f : 0.045f) + (Unschaerfe && !menue && !frei ? (innen ? 0.002f : 0.005f) * cam.wackeln * tempo : 0);
-            mat.SetVector("_Werte", new Vector4(w, (0.26f + 0.06f * tempo) * (innen ? 0.6f : 1), 1.16f, Umwelt.Nacht ? 0.16f : 0.34f));
-            mat.SetVector("_Mitte", new Vector4(0.5f, innen ? 0.56f : 0.55f, Schein ? (Umwelt.Abend ? 0.40f : Umwelt.Nacht ? 0.45f : 0.32f) : 0, 0));
+            mat.SetVector("_Werte", new Vector4(w, (0.26f + 0.06f * tempo) * (innen ? 0.6f : 1), 1.13f, Umwelt.Nacht ? 0.16f : 0.40f)); hell = Mathf.Lerp(hell, innen ? 1.75f : 1.25f, Time.unscaledDeltaTime * 3);
+            mat.SetVector("_Mitte", new Vector4(0.5f, innen ? 0.56f : 0.55f, Schein ? (Umwelt.Abend ? 0.40f : Umwelt.Nacht ? 0.30f : 0.14f) : 0, hell));
         }
         /// <summary>Lichtschein um Sonne, Lampen und Glanzpunkte ab Stufe Hoch: vier kleine Bilder hinunter und wieder hinauf.</summary>
         static bool Schein => Grafik.Stufe >= 2 && Grafik.Sparen < 2;

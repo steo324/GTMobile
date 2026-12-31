@@ -14,7 +14,7 @@ Shader "GT/Himmel"
             #pragma target 3.0
             #include "UnityCG.cginc"
             #include "GTStrahl.cginc"
-            sampler2D _WolkeA, _WolkeB, _GTWetter; float _Misch, _MitWolken; float4 _GTWolke, _GTHimmel, _GTRand, _GTDunst, _GTSonne, _SonneFarbe, _GTGrund; float _GTAbend;
+            sampler2D _WolkeA, _WolkeB, _GTWetter; float _Misch, _MitWolken; float4 _GTWolke, _GTHimmel, _GTRand, _GTDunst, _GTSonne, _SonneFarbe, _GTGrund; float _GTAbend, _GTHDR;
             struct v2f { float4 pos : SV_POSITION; float3 d : TEXCOORD0; };
             v2f vert(float4 v : POSITION) { v2f o; o.pos = UnityObjectToClipPos(v); o.d = v.xyz; return o; }
             half4 frag(v2f i) : SV_Target
@@ -25,7 +25,7 @@ Shader "GT/Himmel"
                 UNITY_BRANCH if (_GTAbend > 0.5) { half s = saturate(cs * 0.5 + 0.5); s *= s; zenit = half3(0.085, 0.15, 0.32); mitte = lerp(half3(0.30, 0.34, 0.47), half3(0.95, 0.50, 0.20), s); }
                 half3 c = lerp(mitte, zenit, saturate(pow(y, 0.55) * 1.1));
                 c = lerp(_GTDunst.rgb, c, saturate(1 - pow(1 - y, 7)));
-                c += _SonneFarbe.rgb * (0.10 * pow(saturate(cs), 24) + 0.05 * pow(saturate(cs), 4));
+                c += _SonneFarbe.rgb * (0.06 * pow(saturate(cs), 24) + 0.04 * pow(saturate(cs), 4));
                 c += _GTAbend * _SonneFarbe.rgb * 0.28 * pow(saturate(cs), 12);
                 half3 scheibe = _SonneFarbe.rgb * 6 * smoothstep(0.99985, 0.99995, cs) + _SonneFarbe.rgb * 0.5 * pow(saturate(cs), 700);
                 UNITY_BRANCH if (_GTNacht > 0.5)
@@ -50,11 +50,11 @@ Shader "GT/Himmel"
                     half3 cf = _GTNacht > 0.5 ? half3(0.012, 0.015, 0.022) : _SonneFarbe.rgb * (0.50 + 0.9 * pow(saturate(cs), 12)) + _GTHimmel.rgb * 0.30;
                     c = lerp(c, cf, saturate(ci)); scheibe *= 1 - 0.6 * saturate(ci);
                 }
-                c = (c + scheibe) * w.a + w.rgb;
+                w.rgb *= lerp(1, 0.70, _GTHDR); c = (c + scheibe * (1 + 2 * _GTHDR)) * w.a + w.rgb;
                 c = lerp(c, _GTDunst.rgb, smoothstep(0.004, -0.004, d.y)); c = lerp(c, _GTGrund.rgb, smoothstep(-0.10, -0.35, d.y));
                 c += GTStrahlen(_WorldSpaceCameraPos + d * 5000, _GTSonne.xyz);
                 // weiche Schulter statt hartem Ausbrennen
-                c = c / (1 + max(0, c - 0.75) * 0.8);
+                c = lerp(c / (1 + max(0, c - 0.75) * 0.8), c, _GTHDR);      // mit Filmkurve (Nachbild) nicht noetig
                 return half4(c, 1);
             }
             ENDCG

@@ -49,7 +49,7 @@ Shader "GT/Boden"
                 a = lerp(tex2D(_WieseA, q / 3.2), tex2D(_WieseA, far), fernMix); n = tex2D(_WieseN, q / 3.2);
                 // Ton: feucht dunkel ... trocken gelblich, am Rand gemaehte Bahnen
                 half trocken = saturate(n1 * 0.9 + n2 * 0.9 - 0.62);
-                a.rgb *= lerp(half3(0.62, 0.74, 0.62), half3(1.25, 1.05, 0.72), trocken) * _Ton.rgb * 1.15;
+                a.rgb *= lerp(half3(0.80, 0.78, 0.66), half3(1.38, 1.08, 0.78), trocken) * _Ton.rgb * 1.15;
                 half bahn = smoothstep(-0.12, 0.12, sin(k.g * 1.6));
                 a.rgb *= lerp(1, 0.84 + 0.3 * bahn, saturate(1.4 - k.g / 12) * step(0, k.g));
                 half wald = smoothstep(0.12, 0.5, k.a + (n1 - 0.5) * 0.5);

@@ -34,7 +34,7 @@ Shader "GT/Strasse"
             float2 fw = fwidth(m);
             if (_Art < 1.5)
             {
-                c = c * 1.9 * (0.72 + 0.5 * g1) * (0.88 + 0.24 * g2);
+                c = lerp(dot(c, half3(0.3, 0.59, 0.11)).xxx, c, 0.45) * half3(1.05, 1.0, 0.94) * 2.5 * (0.72 + 0.5 * g1) * (0.88 + 0.24 * g2);
                 if (_Art < 0.5)
                 {
                     float x = abs(m.x);
@@ -50,7 +50,7 @@ Shader "GT/Strasse"
                     float lx = abs(IN.l.x);
                     half spur = exp(-pow((lx - 0.72) / 0.42, 2)) + 0.45 * exp(-pow(lx / 1.9, 2));
                     half streif = tex2D(_GTWetter, float2(m.x * 0.21, m.y / 260)).r;
-                    half gummi = saturate(spur * (0.30 + 0.55 * IN.l.y) * (0.55 + 0.9 * streif));
+                    half gummi = saturate(spur * (0.46 + 0.50 * IN.l.y) * (0.55 + 0.9 * streif));
                     // einzelne Bremsspuren
                     half brems = smoothstep(0.62, 0.72, tex2D(_GTWetter, float2(m.x * 0.62 + 0.13, m.y / 480 + 0.7)).r) * IN.l.y * saturate(1.6 - lx / 2.2);
                     gummi = saturate(gummi + brems * 0.6);

@@ -41,8 +41,8 @@ Shader "GT/Halm"
                 o.ort = p; o.pos = UnityWorldToClipPos(p);
                 float3 n = normalize(float3(r.x * 0.45, 1, r.y * 0.45));
                 half n1 = tex2Dlod(_GTWetter, float4(q / 95, 0, 0)).r, n2 = tex2Dlod(_GTWetter, float4(q.yx / 410 + 0.3, 0, 0)).r;
-                half3 c = lerp(half3(0.052, 0.088, 0.020), half3(0.120, 0.175, 0.045), t) * lerp(0.85, 1.2, a.w);
-                c *= lerp(half3(0.75, 0.86, 0.75), half3(1.35, 1.12, 0.80), saturate(n1 * 0.9 + n2 * 0.9 - 0.62));
+                half3 c = lerp(half3(0.058, 0.080, 0.022), half3(0.150, 0.178, 0.058), t) * lerp(0.85, 1.2, a.w);
+                c *= lerp(half3(0.88, 0.88, 0.78), half3(1.42, 1.14, 0.84), saturate(n1 * 0.9 + n2 * 0.9 - 0.62));
                 half himmel, fern; half3 amb = GTUmgebung(p, n, 0, himmel, fern);
                 float3 L = _GTSonne.xyz, V = normalize(_WorldSpaceCameraPos - p);
                 o.col = c * (amb + GTLampen(p, n) * 1.4) * lerp(0.8, 1, t);
