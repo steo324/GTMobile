@@ -60,6 +60,8 @@ Shader "GT/Lack"
             #endif
             half omr; half3 spec, diff = DiffuseAndSpecularFromMetallic(s.Albedo, s.Metallic, spec, omr);
             half f = s.Klar * (f0 + (1 - f0) * pow(1 - nv, 4));      // nachts weniger, sonst frisst der schwarze Himmel die Lackfarbe
+            // Form im Schatten: nach unten und dicht ueber der Strasse kommt weniger Himmelslicht an
+            gi.indirect.diffuse *= lerp(0.42, 1.12, smoothstep(-0.75, 0.75, N.y)) * s.Occlusion;
             half4 c = UNITY_BRDF_PBS(diff, spec, omr, s.Smoothness, N, viewDir, gi.light, gi.indirect); c.rgb *= 1 - f;
             float nh = saturate(dot(N, normalize(gi.light.dir + viewDir))); half nl = saturate(dot(N, gi.light.dir) * 5);
             #ifdef LACKART
@@ -78,7 +80,7 @@ Shader "GT/Lack"
                 #ifdef LACKART
                 ton = lerp(ton, s.Albedo * 1.05 + 0.02, _Chrom);
                 #endif
-                c.rgb += sp * ton * f * 1.15;
+                c.rgb += sp * ton * f * 1.35;
             }
             #endif
             c.a = 1; return c;
@@ -86,7 +88,7 @@ Shader "GT/Lack"
         inline void LightingLack_GI(SurfaceOutputLack s, UnityGIInput data, inout UnityGI gi)
         {
             Unity_GlossyEnvironmentData g = UnityGlossyEnvironmentSetup(s.Smoothness, data.worldViewDir, s.Normal, lerp(unity_ColorSpaceDielectricSpec.rgb, s.Albedo, s.Metallic));
-            gi = UnityGlobalIllumination(data, s.Occlusion, s.Normal, g);
+            gi = UnityGlobalIllumination(data, 1, s.Normal, g);
         }
 
         static const float3 Ref = float3(0.30, -0.90, 0.31);
@@ -227,7 +229,7 @@ Shader "GT/Lack"
                 float3 T = normalize(cross(IN.restN, Ref) + 1e-5), B = cross(normalize(IN.restN), T);
                 o.Normal = normalize(float3(-float2(dot(g, T), dot(g, B)) * crumple * 0.9, 1));
             }
-            o.Albedo = col; o.Metallic = metal; o.Smoothness = min(gloss, 0.8); o.Occlusion = 1; o.Ort = IN.worldPos;
+            o.Albedo = col; o.Metallic = metal; o.Smoothness = min(gloss, 0.8); o.Occlusion = lerp(0.55, 1, smoothstep(0.02, 0.50, IN.rest.y)); o.Ort = IN.worldPos;
             half ganz = (1 - scuff * 0.9) * (1 - primer) * (1 - bare);
             #ifdef LACKART
             o.Klar = _KlarS * ganz; o.Flocke.w = lackteil * ganz;

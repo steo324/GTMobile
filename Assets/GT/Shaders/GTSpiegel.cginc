@@ -11,6 +11,8 @@ float GTZufall(float2 p) { return frac(sin(dot(p, float2(12.9898, 78.233))) * 43
 float3 GTSpiegel(float3 p, float3 r, float rau)
 {
     float3 c = DecodeHDR(UNITY_SAMPLE_TEXCUBE_LOD(unity_SpecCube0, r, rau * 6), unity_SpecCube0_HDR);
+    // das Wuerfelbild ist nach oben begrenzt: sonnige Wolken und Himmel nahe der Sonne wieder so hell machen, wie sie sind
+    c *= 1 + 1.3 * smoothstep(0.55, 1.05, dot(c, float3(0.3, 0.59, 0.11)));
     UNITY_BRANCH if (_GTSpiegelW.y > 0.5)
     {
         // drei lange Lichtwannen ueber dem Auto, dunkle Halle, heller Boden

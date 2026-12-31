@@ -54,7 +54,7 @@ Shader "GT/Himmel"
                 c = lerp(c, _GTDunst.rgb, smoothstep(0.004, -0.004, d.y)); c = lerp(c, _GTGrund.rgb, smoothstep(-0.10, -0.35, d.y));
                 c += GTStrahlen(_WorldSpaceCameraPos + d * 5000, _GTSonne.xyz);
                 // weiche Schulter statt hartem Ausbrennen
-                c = lerp(c / (1 + max(0, c - 0.75) * 0.8), c, _GTHDR);      // mit Filmkurve (Nachbild) nicht noetig
+                c = lerp(c / (1 + max(0, c - 0.62) * 0.95), c, _GTHDR);      // mit Filmkurve (Nachbild) nicht noetig
                 return half4(c, 1);
             }
             ENDCG

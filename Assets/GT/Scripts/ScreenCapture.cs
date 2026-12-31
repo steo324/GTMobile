@@ -19,6 +19,14 @@ namespace GT
     class KameraBild : MonoBehaviour
     {
         public string pfad;
+        /// <summary>Millisekunden je vollstaendig gezeichnetem Bild in 2340x1080 (Grafikkarte abgewartet), auch ohne Fenster.</summary>
+        public static float Zeit(Camera c, int n)
+        {
+            var rt = RenderTexture.GetTemporary(2340, 1080, 24, RenderTextureFormat.ARGB32); var t = new Texture2D(1, 1, TextureFormat.RGB24, false); var alt = c.targetTexture; var akt = RenderTexture.active; float t0 = 0;
+            c.targetTexture = rt;
+            for (int i = -4; i < n; i++) { if (i == 0) t0 = Time.realtimeSinceStartup; c.Render(); RenderTexture.active = rt; t.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); }
+            float ms = (Time.realtimeSinceStartup - t0) * 1000 / n; c.targetTexture = alt; RenderTexture.active = akt; Destroy(t); RenderTexture.ReleaseTemporary(rt); return ms;
+        }
         void LateUpdate()
         {
             Destroy(gameObject); var c = Camera.main; if (!c) return;

@@ -74,6 +74,7 @@ namespace GT
                     for (int f = 0; f < 40; f++) yield return null;
                     float t0 = Time.realtimeSinceStartup; int n = 0; while (Time.realtimeSinceStartup - t0 < 1.5f) { n++; yield return null; }
                     L($"    {Grafik.Namen[s]}: {(Time.realtimeSinceStartup - t0) * 1000 / n:0.0} ms je Bild, {l.sichtbar} Pflanzen/Steine in {l.aufrufe} Aufrufen, {l.dreiecke / 1000}k Dreiecke");
+                    { var kam = Camera.main; bool h = kam.allowHDR; float mit = 99, ohne = 99; KameraBild.Zeit(kam, 60); for (int w = 0; w < 4; w++) { kam.allowHDR = h; mit = Mathf.Min(mit, KameraBild.Zeit(kam, 40)); kam.allowHDR = false; ohne = Mathf.Min(ohne, KameraBild.Zeit(kam, 40)); } kam.allowHDR = h; L($"      ganzes Bild 2340x1080: {mit:0.00} ms{(h ? $", ohne HDR {ohne:0.00} ms" : "")}"); }
                     if (s > 0) { umwelt.strahlen.an = false; for (int f = 0; f < 10; f++) yield return null; t0 = Time.realtimeSinceStartup; n = 0; while (Time.realtimeSinceStartup - t0 < 1f) { n++; yield return null; } L($"      ohne Lichtstrahlen {(Time.realtimeSinceStartup - t0) * 1000 / n:0.0} ms"); umwelt.strahlen.an = true; yield return null; yield return null; }
                     if (ti == 0 || nur >= 0) { ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"g_{id}_stufe{s}.png")); yield return null; yield return null; }
                 }
