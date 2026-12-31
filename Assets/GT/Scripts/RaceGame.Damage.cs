@@ -99,11 +99,12 @@ namespace GT
                 Put(car, cs.kind == 3 ? start + new Vector3(-0.1f, 0, 5.2f) : start, cs.kind == 3 ? 90 : 0, Vector3.forward * v); bool hart = cs.kmh >= 150 && cs.angle > 20; if (cs.kind == 3) foreach (var w in car.wheels) w.omega = 0;
                 Vector3 up0 = car.transform.up;
                 float maxLoss = 0, tEnd = Time.time + (cs.angle < 20 ? 2.2f : 1.8f) + 9f / Mathf.Abs(v);
-                bool shotMid = false;
+                bool shotMid = false, spur = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-spur") >= 0;
                 cam.enabled = shots == null;
                 while (Time.time < tEnd)
                 {
-                    maxLoss = Mathf.Max(maxLoss, dm.maxHit);
+                    maxLoss = Mathf.Max(maxLoss, dm.maxHit); if (spur && cs.angle == 30) L($"    {Time.time - tEnd:0.00} up {car.transform.up.y:0.00} rechts {car.transform.right.y:0.00} y {car.transform.position.y - origin.y:0.00} v {car.rb.linearVelocity} w {car.transform.InverseTransformDirection(car.rb.angularVelocity)} Raeder {string.Join("/", System.Array.ConvertAll(car.wheels, w => w.grounded ? $"{w.fz:0}" : "-"))}");
+                    if (spur && car.rb.linearVelocity.y > 1.5f) L("      Nah: " + string.Join(", ", System.Array.ConvertAll(Physics.OverlapBox(car.rb.worldCenterOfMass, new Vector3(1.1f, 0.7f, 2.9f), car.transform.rotation, ~0, QueryTriggerInteraction.Ignore), q => $"{q.transform.root.name}/{q.name}")));
                     if (shots != null)
                     {
                         var ct = cam.transform; var t = car.transform;
@@ -120,7 +121,7 @@ namespace GT
                 dm.Measure(out float skin, out float cabin, out float scr);
                 float speedAfter = car.speedKmh;
                 bool bad = skin > (hart ? 1.5f : 0.95f) || cabin > (hart ? 0.3f : 0.12f) || float.IsNaN(skin) || !hart && car.transform.up.y < 0.7f || car.transform.position.y < -600.5f;
-                if (cs.kmh > 15 && cs.angle > 20 && dm.total < 0.02f) bad = true;                  // schwerer Aufprall muss sichtbar sein
+                if (cs.kmh > 15 && cs.angle > 20 && (maxLoss > 6 ? dm.total < 0.02f : skin < 0.01f)) bad = true;                  // schwerer Aufprall muss sichtbar sein
                 if (cs.angle < 20 && scr < 0.001f) bad = true;                                    // Schrammen muss kratzen
                 if (cs.name.StartsWith("Rempler")) { frontal15 = dm.front; if (skin > 0.2f) bad = true; }
                 if (cs.name == "Wand frontal 50") frontal50 = dm.front;
@@ -141,6 +142,7 @@ namespace GT
                     float tf = Time.time + 1.5f; car.rb.linearVelocity = Vector3.zero; car.gear = 1; car.automatic = true; while (Time.time < tf) { car.throttleIn = 1; yield return null; }
                     car.throttleIn = 0; if (car.speedKmh > 5) { bad = true; lost += $" FAEHRT NOCH {car.speedKmh:0} km/h"; }
                 }
+                if (!hart && car.transform.up.y < 0.7f) lost += $" GEKIPPT {car.transform.up.y:0.00}";
                 if (!dm.DebrisOk(-599.5f)) { bad = true; lost += " TEIL VERSCHWUNDEN"; }
                 if (bad) ok = false;
                 L($"  Crash {carId} {cs.name}: Stoss {maxLoss:0.0} m/s, Blech max {skin * 100:0} cm, Zelle {cabin * 100:0.0} cm, Kratzer {scr * 100:0.0} %, vorn {dm.front:0.00} hinten {dm.rear:0.00} links {dm.left:0.00} rechts {dm.right:0.00} oben {dm.top:0.00} gesamt {dm.total * 100:0} %{(other ? $", Gegner {other.damage.total * 100:0} %" : "")}, Leistung {car.dmgPower * 100:0} %, Spur {car.wheels[0].toe:0.0}/{car.wheels[1].toe:0.0} Grad, danach {speedAfter:0} km/h, ab: {lost}, Rechenzeit Gitter {CarDamage.msSolve:0.00} Blech {CarDamage.msSkin:0.0} Karte {CarDamage.msTex:0.0} ms{(bad ? "  -> FEHLER" : "")}");

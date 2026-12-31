@@ -281,7 +281,7 @@ namespace GT
         public RaycastCommand Strahl(int k, QueryParameters art) => new RaycastCommand(Welt(wheels[k].mount), -hoch, art, wheels[k].ab ? 0 : suspLength + wheelRadius + 0.1f);
         public void Getroffen(int k, RaycastHit h)
         {
-            var w = wheels[k]; w.strahl = h; var c = h.collider; w.boden = c && !w.ab; if (w.boden) { w.surface = Surfaces.Of(c); w.props = Surfaces.Get(w.surface); }
+            var w = wheels[k]; w.strahl = h; var c = h.collider; w.boden = c && !w.ab; if (w.boden) { w.surface = Surfaces.Of(c); w.props = Surfaces.Get(w.surface); } Wandstrahl(w);
         }
         public void Uebergeben() { rb.AddForce(sumF); rb.AddTorque(sumM); }
 
@@ -453,6 +453,14 @@ namespace GT
                      + 0.5f * (Mathf.PerlinNoise(pos.x * s * 3.1f, pos.z * s * 3.1f + w.roughPhase) * 2f - 1f));
         }
 
+        /// <summary>Rad liegt an einer Wand an und der Strahl streift sie: das ist kein Boden. Weiter innen noch einmal tasten. Nur im Hauptthread.</summary>
+        void Wandstrahl(Wheel w)
+        {
+            Vector3 up = transform.up; if (!w.boden || Vector3.Dot(w.strahl.normal, up) >= 0.25f) return;
+            Vector3 origin = transform.TransformPoint(w.mount), innen = Vector3.ProjectOnPlane(rb.worldCenterOfMass - origin, up).normalized * 0.16f;
+            w.boden = Physics.Raycast(origin + innen, -up, out w.strahl, suspLength + wheelRadius + 0.1f, RaycastMask, QueryTriggerInteraction.Ignore) && Vector3.Dot(w.strahl.normal, up) >= 0.25f;
+            if (w.boden) { w.surface = Surfaces.Of(w.strahl.collider); w.props = Surfaces.Get(w.surface); }
+        }
         void Suspension(Wheel w, Vector3 up, float dt, bool gemeinsam = false)
         {
             Vector3 origin = Welt(w.mount);
@@ -462,6 +470,7 @@ namespace GT
             {
                 w.boden = !w.ab && Physics.Raycast(origin, -up, out w.strahl, max + 0.1f, RaycastMask, QueryTriggerInteraction.Ignore);
                 if (w.boden) { w.surface = Surfaces.Of(w.strahl.collider); w.props = Surfaces.Get(w.surface); }
+                Wandstrahl(w);
             }
             if (w.boden)
             {
