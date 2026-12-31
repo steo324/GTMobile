@@ -59,7 +59,7 @@ namespace GT
         const float Boden = -0.09f;       // Nullpunkt des Autos liegt 9 cm ueber dem Boden
 
         public static readonly List<Lichter> Alle = new List<Lichter>();
-        public RaceCar car; public Vector3 vorn, hinten; public Vector2 massV, massH; public bool kaputtL, kaputtR; public float brems, abstand;
+        public RaceCar car; public Vector3 vorn, hinten; public Vector2 massV, massH; public bool kaputtL, kaputtR, hintenWeg; public float brems, abstand;
         Light strahl; readonly List<Material> glas = new List<Material>(), klar = new List<Material>(); int klarStand = -1; float glasAn = -1, glasBr = -1;
         public int GlasDreiecke, KlarDreiecke; public bool renner;
         static readonly HashSet<string> Led = new HashSet<string> { "Citrin", "Isar", "Cinghiale", "Kea", "Prototyp", "Flauschi", "Orca", "Lynx", "Kometa", "Halcyon", "Raijin", "Nordwind", "Zenturio", "Voltaro" };
@@ -219,7 +219,7 @@ namespace GT
                     {
                         if (!l.kaputtL) Lampe(platz, t.TransformPoint(-l.vorn.x, l.vorn.y, l.vorn.z), ziel, re, 1, 1, 0);
                         if (!l.kaputtR) Lampe(platz, t.TransformPoint(l.vorn.x, l.vorn.y, l.vorn.z), ziel, re, 1, 1, 0);
-                        Lampe(platz, t.TransformPoint(0, l.hinten.y, l.hinten.z), (-vor - t.up * 0.12f).normalized, -re, 0.012f + 0.045f * l.brems, 3.2f, 1);
+                        if (!l.hintenWeg) Lampe(platz, t.TransformPoint(0, l.hinten.y, l.hinten.z), (-vor - t.up * 0.12f).normalized, -re, 0.012f + 0.045f * l.brems, 3.2f, 1);
                     }
                     else if (l.Heile > 0 && d < 260) Lampe(platz, t.TransformPoint(l.kaputtL ? l.vorn.x : l.kaputtR ? -l.vorn.x : 0, l.vorn.y, l.vorn.z), ziel, re, l.Heile, 1.1f, 0);
                 }
@@ -236,7 +236,7 @@ namespace GT
                     float rot = nacht || Umwelt.Abend ? 0.55f + 1.1f * l.brems : 0.95f * l.brems;
                     // nah leuchtet nur das Glas selbst; erst in der Ferne, wo es kaum noch Bildpunkte hat, hilft ein kleiner Lichtpunkt
                     rot *= l.GlasDreiecke > 0 && !l.car.fern ? Mathf.InverseLerp(30, 110, d) : 1;
-                    if (rot > 0.02f) Punkt(t.TransformPoint(s * l.hinten.x, l.hinten.y, l.hinten.z), -vor, l.massH * 0.6f, new Color(1f, 0.035f, 0.02f), rot, 0.3f, d);
+                    if (rot > 0.02f && !l.hintenWeg) Punkt(t.TransformPoint(s * l.hinten.x, l.hinten.y, l.hinten.z), -vor, l.massH * 0.6f, new Color(1f, 0.035f, 0.02f), rot, 0.3f, d);
                 }
             }
             if (nacht)

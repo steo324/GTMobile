@@ -6,7 +6,7 @@ namespace GT
     public class CrashFx : MonoBehaviour
     {
         static CrashFx inst;
-        ParticleSystem sparks, chips, smoke, feuer; AudioClip glas;
+        ParticleSystem sparks, chips, smoke, feuer, scherben, blech; AudioClip glas, platz;
         AudioSource[] shots = new AudioSource[4]; int next;
         AudioSource scrape; float scrapeVol;
         AudioClip crash, crash2, bump;
@@ -39,11 +39,44 @@ namespace GT
             sparks = Sys("Funken", 1f, true, 500);
             chips = Sys("Splitter", 1f, false, 200);
             smoke = Sys("Qualm", -0.05f, false, 300);
+            scherben = Stuecke("Carbonsplitter", new Color(0.035f, 0.035f, 0.04f), 0.1f, 260); blech = Stuecke("Blechsplitter", new Color(0.55f, 0.56f, 0.58f), 0.8f, 140);
             feuer = Sys("Feuer", -0.1f, false, 200); glas = Tonlager.Clip(Tonlager.G.CrashGlas);
             var size = smoke.sizeOverLifetime; size.enabled = true; size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 0.5f, 1, 3f));
             crash = Tonlager.Clip(Tonlager.G.Crash); crash2 = Tonlager.Clip(Tonlager.G.Metall); bump = Noise("Rempler", 0.28f, false);
             for (int i = 0; i < shots.Length; i++) shots[i] = Src();
             scrape = Src(); scrape.clip = Tonlager.Clip(Tonlager.G.Schrammen); scrape.loop = true; scrape.volume = 0; scrape.Play();
+        }
+
+        /// <summary>Echte Bruchstuecke mit Volumen: fliegen, springen auf dem Asphalt und bleiben eine Weile liegen.</summary>
+        ParticleSystem Stuecke(string n, Color c, float metall, int max)
+        {
+            var ps = Sys(n, 1f, false, max); var main = ps.main; main.startRotation3D = true; var col = ps.colorOverLifetime; col.enabled = false; var gr = ps.sizeOverLifetime; gr.enabled = true; gr.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 1), new Keyframe(0.92f, 1), new Keyframe(1, 0)));
+            var k = ps.collision; k.enabled = true; k.type = ParticleSystemCollisionType.World; k.quality = ParticleSystemCollisionQuality.Low; k.collidesWith = ~(1 << 2); k.bounce = 0.32f; k.dampen = 0.35f; k.radiusScale = 0.25f; k.maxCollisionShapes = 16;
+            var ro = ps.rotationOverLifetime; ro.enabled = false; var r = ps.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Mesh; r.alignment = ParticleSystemRenderSpace.World;
+            var m = new Mesh { name = "Splitter" }; Vector3[] e = { new Vector3(-0.5f, 0, -0.35f), new Vector3(0.55f, 0.04f, -0.2f), new Vector3(0.1f, 0.10f, 0.6f), new Vector3(0, -0.05f, 0) }; int[] t = { 0, 2, 1, 0, 1, 3, 1, 2, 3, 2, 0, 3 }; var v = new Vector3[12]; for (int i = 0; i < 12; i++) { v[i] = e[t[i]]; t[i] = i; }
+            m.vertices = v; m.triangles = t; m.RecalculateNormals(); r.mesh = m; var mat = new Material(Resources.Load<Material>("ShaderRefs/Standard")) { color = c }; mat.SetFloat("_Metallic", metall); mat.SetFloat("_Glossiness", 0.5f); r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; return ps;
+        }
+        static void Werfen(ParticleSystem s, Vector3 p, Vector3 v, float streu, float gross, int n)
+        {
+            for (int i = 0; i < n; i++) s.Emit(new ParticleSystem.EmitParams { position = p + Random.insideUnitSphere * 0.35f, velocity = v * Random.Range(0.3f, 0.95f) + Random.insideUnitSphere * streu + Vector3.up * Random.Range(0.5f, streu * 0.7f), rotation3D = new Vector3(Random.Range(0, 360), Random.Range(0, 360), Random.Range(0, 360)), angularVelocity3D = Random.insideUnitSphere * 700, startSize = gross * Random.Range(0.35f, 1.3f), startLifetime = Random.Range(5f, 11f) }, 1);
+        }
+        static void Knall(AudioClip c, Vector3 p, float laut, float ton) { var x = I; var a = x.shots[x.next++ % x.shots.Length]; a.transform.position = p; a.pitch = ton; a.PlayOneShot(c, Vol * laut); }
+
+        /// <summary>Das Auto reisst durch: Funkenregen, Bruchstuecke, Staub und bei Verbrennern ein Feuerstoss aus der Kraftstoffleitung.</summary>
+        public static void Zerreissen(CarDamage car, Vector3 p, Vector3 v, bool sprit)
+        {
+            if (Still) return; var x = I; Werfen(x.scherben, p, v, 7f, 0.16f, 60); Werfen(x.blech, p, v, 6f, 0.15f, 34); Knall(x.crash, p, 1f, 0.72f); Knall(x.crash2, p, 1f, 0.8f); Knall(x.glas, p, 0.8f, 0.9f);
+            for (int i = 0; i < 130; i++) Aus(x.sparks, new ParticleSystem.EmitParams { position = p + Random.insideUnitSphere * 0.6f, velocity = v * Random.Range(0.2f, 0.9f) + Random.insideUnitSphere * 9f + Vector3.up * 3f, startColor = new Color(1f, Random.Range(0.55f, 0.9f), 0.35f), startSize = Random.Range(0.02f, 0.055f), startLifetime = Random.Range(0.3f, 1.1f) }, 1);
+            Staub(p, v, 16); if (sprit) for (int i = 0; i < 46; i++) Aus(x.feuer, new ParticleSystem.EmitParams { position = p + Random.insideUnitSphere * 0.7f, velocity = v * 0.35f + Random.insideUnitSphere * 2.6f + Vector3.up * Random.Range(0.8f, 3f), startColor = Color.Lerp(new Color(1f, 0.42f, 0.07f, 0.85f), new Color(1f, 0.78f, 0.28f, 0.9f), Random.value), startSize = Random.Range(0.35f, 0.95f), startLifetime = Random.Range(0.3f, 0.9f) }, 1);
+        }
+        public static void Staub(Vector3 p, Vector3 v, int n)
+        {
+            for (int i = 0; i < n; i++) Aus(I.smoke, new ParticleSystem.EmitParams { position = p + Random.insideUnitSphere * 0.5f, velocity = v * Random.Range(0.1f, 0.45f) + Random.insideUnitSphere * 2f + Vector3.up * 0.6f, startColor = new Color(0.46f, 0.43f, 0.39f, 0.30f), startSize = Random.Range(0.6f, 1.5f), startLifetime = Random.Range(0.8f, 2.2f) }, 1);
+        }
+        public static void Gummi(Vector3 p, Vector3 v, int n) { if (!Still) Werfen(I.scherben, p + Vector3.up * 0.1f, v, 2.5f, n > 3 ? 0.15f : 0.08f, n); }
+        public static void Reifenplatzer(Vector3 p, Vector3 v, Vector3 aus)
+        {
+            Knall(I.platz ??= Tonlager.Clip(Tonlager.G.Knall), p, 1f, 0.7f); Gummi(p, v + aus * 2, 10); Staub(p, v + aus * 2, 6);
         }
 
         AudioSource Src()
@@ -79,7 +112,7 @@ namespace GT
         /// <summary>Alles anlegen und je Art ein unsichtbares Teilchen zeichnen, damit die Shader schon beim Laden fertig werden.</summary>
         public static void Warm(Vector3 p)
         {
-            foreach (var s in new[] { I.sparks, I.chips, I.smoke, I.feuer }) s.Emit(new ParticleSystem.EmitParams { position = p + Vector3.up, startColor = new Color(1, 1, 1, 0.004f), startSize = 0.02f, startLifetime = 1f }, 1);
+            foreach (var s in new[] { I.sparks, I.chips, I.smoke, I.feuer, I.scherben, I.blech }) s.Emit(new ParticleSystem.EmitParams { position = p + Vector3.up, startColor = new Color(1, 1, 1, 0.004f), startSize = 0.02f, startLifetime = 1f }, 1);
         }
 
         static float Vol => PlayerPrefs.GetFloat("audio.vol", 0.6f);
@@ -96,7 +129,7 @@ namespace GT
                 a.transform.position = p; a.pitch = Random.Range(0.85f, 1.15f);
                 a.PlayOneShot(x.bump, Vol * Mathf.Clamp01(0.25f + dv / 12f)); if (dv > 3.5f) a.PlayOneShot(x.crash2, Vol * Mathf.Clamp01(dv / 11f)); if (dv > 6f) a.PlayOneShot(x.crash, Vol * Mathf.Clamp01(dv / 14f));
             }
-            Vector3 v0 = car.car.rb.linearVelocity * 0.5f;
+            Vector3 v0 = car.car.rb.linearVelocity * 0.5f; if (dv > 6f) { Werfen(x.scherben, p, v0 * 1.6f, 4.5f, 0.11f, Mathf.Min(26, (int)((dv - 5) * 1.6f))); Werfen(x.blech, p, v0 * 1.6f, 4f, 0.09f, Mathf.Min(14, (int)((dv - 6) * 0.9f))); Staub(p, v0, Mathf.Min(10, (int)(dv * 0.5f))); }
             int n = Mathf.Min(40, (int)(dv * 4));
             for (int i = 0; i < n; i++)
                 Aus(x.sparks, new ParticleSystem.EmitParams { position = p + Random.insideUnitSphere * 0.25f, velocity = v0 + (inward + Random.insideUnitSphere * 1.6f) * Random.Range(1f, 6f) + Vector3.up * 1.5f,

@@ -64,7 +64,7 @@ namespace GT
         {
             foreach (var l in loose)
             {
-                if (l.off || l.breakAt > 0) continue;
+                if (l.off || l.breakAt > 0 || gebrochen && l.zone != null) continue;
                 float dist = Vector3.Distance(lp, l.b.ClosestPoint(lp));
                 float w = Mathf.Max(l.name == "GlasV" || l.name == "GlasH" ? 0.45f : l.mass <= 0 ? 0.35f : 0.22f,      // Scheiben springen auch durch die Erschuetterung
                     1f - Mathf.Max(0, dist - 0.35f) / 0.8f);
@@ -95,7 +95,7 @@ namespace GT
         void PartsFixed()
         {
             // hoechstens ein Teil je Physikschritt: bei einem schweren Unfall verteilt sich die Arbeit auf mehrere Bilder
-            foreach (var l in loose) if (l.breakAt > 0 && Time.time >= l.breakAt) { double t0 = Time.realtimeSinceStartupAsDouble; TearOff(l); msTear = System.Math.Max(msTear, (Time.realtimeSinceStartupAsDouble - t0) * 1000); break; }
+            if (schneiden != null) return; foreach (var l in loose) if (l.breakAt > 0 && Time.time >= l.breakAt) { double t0 = Time.realtimeSinceStartupAsDouble; TearOff(l); msTear = System.Math.Max(msTear, (Time.realtimeSinceStartupAsDouble - t0) * 1000); break; }
         }
 
         void TearOff(Loose l)
@@ -182,8 +182,8 @@ namespace GT
     /// <summary>Teil auf der Strecke: verschwindet nach einer Weile.</summary>
     public class Debris : MonoBehaviour
     {
-        public Mesh mesh; float age;
-        void Update() { age += Time.deltaTime; if (age > 45f) Destroy(gameObject); }
+        public Mesh mesh; public bool gross; float age;      // gross: halbes Auto, wird geborgen, sobald niemand hinsieht
+        void Update() { age += Time.deltaTime; if (age > 45f || gross && age > 14f && CarCamera.Haupt && (CarCamera.Haupt.transform.position - transform.position).sqrMagnitude > 90 * 90) Destroy(gameObject); }
         void OnDestroy() { if (mesh) Destroy(mesh); }
     }
 }

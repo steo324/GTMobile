@@ -63,7 +63,8 @@ namespace GT
             var cases = new (string name, float angle, float kmh, int kind)[]
             {
                 ("Rempler frontal 15", 90, 15, 0), ("Wand frontal 50", 90, 50, 0), ("Wand frontal 120", 90, 120, 0), ("Wand schraeg 45 Grad 80", 45, 80, 0),
-                ("Leitplanke 6 Grad 150", 6, 150, 0), ("Pfosten 60", 90, 60, 1), ("Auto in die Seite 60", 90, 60, 2), ("Heck gegen Wand 50", 90, -50, 0)
+                ("Leitplanke 6 Grad 150", 6, 150, 0), ("Wand schraeg 30 Grad 70", 30, 70, 0), ("Pfosten 60", 90, 60, 1), ("Auto in die Seite 60", 90, 60, 2), ("Heck gegen Wand 50", 90, -50, 0),
+                ("Mast seitlich 50", 90, 50, 3), ("Mast seitlich 150", 90, 150, 3), ("Wand frontal 260", 90, 260, 0)
             };
             float frontal50 = 0, frontal15 = 0;
             foreach (var cs in cases)
@@ -84,7 +85,8 @@ namespace GT
                 {
                     wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     wall.GetComponent<Renderer>().sharedMaterial = Mats.Paint(new Color(0.75f, 0.75f, 0.72f), 0.1f);
-                    if (cs.kind == 1) { wall.transform.localScale = new Vector3(0.35f, 2.5f, 0.35f); wall.transform.position = origin + new Vector3(0.35f, 1f, 9); }
+                    if (cs.kind == 3) { wall.transform.localScale = new Vector3(0.45f, 3.5f, 0.45f); wall.transform.position = origin + new Vector3(0, 1.4f, 9); }
+                    else if (cs.kind == 1) { wall.transform.localScale = new Vector3(0.35f, 2.5f, 0.35f); wall.transform.position = origin + new Vector3(0.35f, 1f, 9); }
                     else
                     {
                         // Wandflaeche geht durch den Punkt vor dem Auto, gedreht um den Aufprallwinkel
@@ -94,7 +96,7 @@ namespace GT
                     }
                 }
                 Physics.SyncTransforms();
-                Put(car, start, 0, Vector3.forward * v);
+                Put(car, cs.kind == 3 ? start + new Vector3(-0.1f, 0, 5.2f) : start, cs.kind == 3 ? 90 : 0, Vector3.forward * v); bool hart = cs.kmh >= 150 && cs.angle > 20; if (cs.kind == 3) foreach (var w in car.wheels) w.omega = 0;
                 Vector3 up0 = car.transform.up;
                 float maxLoss = 0, tEnd = Time.time + (cs.angle < 20 ? 2.2f : 1.8f) + 9f / Mathf.Abs(v);
                 bool shotMid = false;
@@ -117,7 +119,7 @@ namespace GT
                 crashDelay = 0;
                 dm.Measure(out float skin, out float cabin, out float scr);
                 float speedAfter = car.speedKmh;
-                bool bad = skin > 0.95f || cabin > 0.12f || float.IsNaN(skin) || car.transform.up.y < 0.7f || car.transform.position.y < -600.5f;
+                bool bad = skin > (hart ? 1.5f : 0.95f) || cabin > (hart ? 0.3f : 0.12f) || float.IsNaN(skin) || !hart && car.transform.up.y < 0.7f || car.transform.position.y < -600.5f;
                 if (cs.kmh > 15 && cs.angle > 20 && dm.total < 0.02f) bad = true;                  // schwerer Aufprall muss sichtbar sein
                 if (cs.angle < 20 && scr < 0.001f) bad = true;                                    // Schrammen muss kratzen
                 if (cs.name.StartsWith("Rempler")) { frontal15 = dm.front; if (skin > 0.2f) bad = true; }
@@ -130,6 +132,9 @@ namespace GT
                 // Totalschaden: harter Aufprall ja, Rempler und Schrammen nein; danach darf Vollgas das Auto nicht mehr bewegen
                 if (cs.name == "Wand frontal 120" && !dm.kaputt || (cs.kmh == 15 || cs.angle < 20) && dm.kaputt) { bad = true; lost += " TOTALSCHADEN FALSCH"; }
                 if (cs.name == "Wand frontal 120" && dm.IsOff("GlasV") == false && dm.Has("GlasV")) { bad = true; lost += " SCHEIBE HEIL"; }
+                if (dm.gebrochen != hart) { bad = true; lost += hart ? " NICHT DURCHGERISSEN" : " ZU FRUEH DURCHGERISSEN"; }
+                if (dm.gebrochen) lost += dm.haelfte ? $" | Haelften {(dm.haelfte.GetComponent<Rigidbody>().worldCenterOfMass - car.rb.worldCenterOfMass).magnitude:0.0} m auseinander, Schnitt {CarDamage.msBruch:0} ms, nebenher {CarDamage.msSchnitt:0} ms" : " HAELFTE FEHLT";
+                lost += $" | platt {dm.Platte}, Felge {dm.Felgenschlag:0.00}, Rahmen {dm.lattice.Verzogen * 100:0} cm";
                 if (dm.kaputt) lost += $" | Totalschaden ({dm.grund})";
                 if (dm.kaputt && cs.kmh == 120)
                 {
@@ -146,7 +151,7 @@ namespace GT
                     for (int k = 0; k < 2; k++)
                     {
                         var t = car.transform; var ct = cam.transform;
-                        float sgn = dm.left > dm.right ? -1 : 1;
+                        float sgn = dm.left > dm.right ? -1 : 1; if (dm.gebrochen && dm.haelfte) { var o1 = car.rb.worldCenterOfMass; var o2 = dm.haelfte.GetComponent<Rigidbody>().worldCenterOfMass; dm.haelfte.GetComponent<Rigidbody>().isKinematic = true; var mi = (o1 + o2) / 2; var quer = Vector3.Cross(Vector3.up, (o1 - o2).normalized); ct.position = k == 0 ? mi + quer * Mathf.Clamp((o1 - o2).magnitude, 5.5f, 14) + Vector3.up * 2.2f : car.transform.TransformPoint(new Vector3(1.6f, 1.3f, dm.schnitt - 2.6f)); ct.LookAt(k == 0 ? mi : car.transform.TransformPoint(new Vector3(0, 0.45f, dm.schnitt))); for (int f = 0; f < 3; f++) yield return null; ScreenCapture.CaptureScreenshot(Path.Combine(shots, $"crash_{carId}_{System.Array.IndexOf(cases, cs)}{(k == 0 ? "b" : "c")}.png")); yield return null; if (k == 1) dm.haelfte.GetComponent<Rigidbody>().isKinematic = false; continue; }
                         Vector3 dir = (cs.kmh < 0 ? -t.forward * 4f : t.forward * (cs.angle < 20 ? 1.2f : 4f)) + t.right * (k == 0 ? sgn : -sgn) * 3.4f;
                         ct.position = t.position + dir + Vector3.up * 1.5f; ct.LookAt(t.position + Vector3.up * 0.3f + t.forward * (cs.kmh < 0 ? -0.6f : 0.6f));
                         for (int f = 0; f < 3; f++) yield return null;
@@ -163,6 +168,7 @@ namespace GT
                 Put(car, origin, 0, Vector3.zero); car.gear = 1; car.automatic = true; float tf = Time.time + 2.5f; while (Time.time < tf) { car.throttleIn = 1; yield return null; }
                 car.throttleIn = 0; bool gut = !dm.kaputt && dm.RaederAb == 0 && car.speedKmh > 20; ok &= gut; L($"  {carId}: {dm.Abreissbar} Teile koennen abfallen, dazu 4 Raeder; nach der Reparatur {car.speedKmh:0} km/h {(gut ? "ok" : "FEHLER")}");
             }
+            if (!dm.NetzeGanz() || dm.gebrochen || dm.haelfte) { ok = false; L("  Reparatur: Netze nach dem Durchreissen unvollstaendig"); }
             if (dm.Lost > 0) { ok = false; L("  Teile nach Reparatur noch ab"); }
             if (dm.PaintedParts == 0) { ok = false; L("  Lack ohne Schadens-Shader"); }
             Destroy(pad);

@@ -64,7 +64,7 @@ namespace GT
                 // die genaue Kollisionssuche ist teuer; bei 120 Hz und 4,5 m langen Autos reicht sie im grossen Feld fuer den Spieler
                 if (w.car.rb) { var art = gross && !w.ich ? CollisionDetectionMode.Discrete : CollisionDetectionMode.ContinuousDynamic; if (w.car.rb.collisionDetectionMode != art) w.car.rb.collisionDetectionMode = art; }
                 bool laut = w.ich || i <= MaxTon; if (laut != w.laut && w.ton) { w.laut = laut; w.ton.enabled = laut; if (w.quelle) w.quelle.mute = !laut; }
-                int s = w.bild == null || w.ich || i <= max && w.d < (gross ? Voll : 110f) ? 0 : w.d < 60f ? 1 : 2; if (s == 0) volle++;
+                int s = w.bild == null || w.ich || w.car.damage && w.car.damage.gebrochen || i <= max && w.d < (gross ? Voll : 110f) ? 0 : w.d < 60f ? 1 : 2; if (s == 0) volle++;
                 // Schatten: heile Autos werfen ihn mit dem groben Netz, verbeulte mit dem echten Blech; im Cockpit braucht der Innenraum offene Scheiben
                 bool ersatz = s == 0 && w.bild != null && !(w.ich && innen) && !(w.car.damage && (w.car.damage.total > 0.02f || w.car.damage.LostMask != 0));
                 if (w.bild != null && ersatz != w.ersatz)

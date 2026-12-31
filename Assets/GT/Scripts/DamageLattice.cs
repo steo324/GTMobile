@@ -26,6 +26,8 @@ namespace GT
         NativeArray<Press> presses;
         int pressCount;
         public readonly float3 min, size;
+        float4 verzugZiel, verzug;             // Rahmen: Banane quer, Durchhang, Verdrehung, Schiebung
+        public float Verzogen => math.cmax(math.abs(verzug));
         public float awake;                    // Restzeit, in der gerechnet wird
 
         public static int Index(int x, int y, int z) => (z * NY + y) * NX + x;
@@ -74,7 +76,7 @@ namespace GT
 
         public void Repair()
         {
-            pressCount = 0; awake = 0;
+            pressCount = 0; awake = 0; verzug = verzugZiel = 0;
             for (int i = 0; i < Count; i++) { pos[i] = rest[i]; vel[i] = disp[i] = 0; }
             for (int i = 0; i < beams.Length; i++) { var b = beams[i]; b.rest = b.rest0; beams[i] = b; }
         }
@@ -90,19 +92,29 @@ namespace GT
         public void Hit(float3 point, float3 inward, float depth, float radius)
         {
             awake = 0.5f;
+            // Der ganze Rahmen gibt nach: seitlich wird er krumm, frontal knickt der Boden, ein Treffer an der Ecke verdreht ihn
+            {
+                float hart = depth / 0.028f - 7f; if (hart > 0)
+                {
+                    float3 mit = min + size * 0.5f; float zn = math.clamp((point.z - mit.z) / (size.z * 0.5f), -1, 1), rand = math.abs(zn), xn = math.clamp((point.x - mit.x) / (size.x * 0.5f), -1, 1), laengs = math.abs(inward.z), quer = inward.x;
+                    verzugZiel += new float4(-quer * 0.013f * hart * (1 - rand), laengs * 0.0045f * hart, laengs * xn * 0.0045f * hart * math.sign(point.z - mit.z), quer * 0.009f * hart * rand * math.sign(zn));
+                    float4 g = new float4(0.30f, 0.12f, 0.15f, 0.20f); verzugZiel = math.clamp(verzugZiel, -g, g);
+                }
+            }
+            float tief = math.lerp(0.6f, 0.95f, math.saturate((depth - 0.95f) / 0.7f));      // weit jenseits von 120 km/h gibt auch der Vorbau vor der Zelle nach
             // laufender Aufprall aus derselben Richtung: tiefer druecken statt neu ansetzen
             for (int i = 0; i < pressCount; i++)
             {
                 var o = presses[i];
                 if (o.age < 0.25f && math.dot(o.n, inward) > 0.9f && (radius > 3f || math.distance(o.c, point) < 0.8f))
-                { o.depth = math.min(0.6f, o.depth + depth); o.age = 0; presses[i] = o; return; }
+                { o.depth = math.min(math.max(tief, o.depth), o.depth + depth); o.age = 0; presses[i] = o; return; }
             }
             if (pressCount >= presses.Length) return;
-            var q = new Press { n = inward, c = point, radius = radius, depth = math.min(0.6f, depth), support = -1e9f };
+            var q = new Press { n = inward, c = point, radius = radius, depth = math.min(tief, depth), support = -1e9f };
             for (int i = 0; i < Count; i++) q.support = math.max(q.support, math.dot(pos[i], -inward) - Falloff(pos[i], q));
             // weiter als bis hier gibt die Karosserie nie nach
             float3 ctr = min + size * 0.5f, a = math.abs(inward);
-            q.minSupport = math.dot(ctr, -inward) + math.dot(a, size * 0.5f * new float3(0.72f, 0.72f, 0.74f));
+            q.minSupport = math.dot(ctr, -inward) + math.dot(a, size * 0.5f * new float3(0.72f, 0.72f, math.lerp(0.74f, 0.58f, (tief - 0.6f) / 0.35f)));
             presses[pressCount++] = q;
         }
 
@@ -113,6 +125,14 @@ namespace GT
             awake -= dt;
             int teile = Mathf.CeilToInt(dt / 0.0085f);      // im Replay im Zeitraffer sind die Physikschritte laenger
             for (int k = 0; k < teile; k++) new Solve { rest = rest, pos = pos, vel = vel, disp = disp, anchored = anchored, beams = beams, presses = presses, pressCount = pressCount, dt = dt / teile }.Run();
+            verzug = awake <= 0 ? verzugZiel : verzug + (verzugZiel - verzug) * math.min(1, dt * 14f);
+            if (math.any(verzug != 0))
+            {
+                float3 mit = min + size * 0.5f; for (int i = 0; i < Count; i++)
+                {
+                    float3 r = rest[i] - mit; float z = r.z / (size.z * 0.5f), c = z * z - 0.33f; disp[i] += new float3(verzug.x * c + verzug.w * z * math.abs(z) - verzug.z * z * r.y, verzug.y * c + verzug.z * z * r.x, 0);
+                }
+            }
             int n = 0;
             for (int i = 0; i < pressCount; i++) if (presses[i].age < 0.25f) presses[n++] = presses[i];
             pressCount = n;

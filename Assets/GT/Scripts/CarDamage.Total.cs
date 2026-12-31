@@ -36,8 +36,8 @@ namespace GT
                 Vector3 zu = model.wheelCenters[i] - lp; float dist = wide ? Mathf.Abs(Vector3.Dot(zu, ln)) - 0.15f : zu.magnitude;
                 if (wide && Mathf.Abs(ln.x) > 0.5f && Mathf.Sign(lp.x - body.center.x) != Mathf.Sign(model.wheelCenters[i].x)) continue;     // andere Seite
                 if (wide && Mathf.Abs(ln.x) > 0.5f && Mathf.Abs(zu.z) > 1.6f) continue;                                                      // andere Achse
-                float n = Mathf.Clamp01(1f - Mathf.Max(0, dist - 0.45f) / 0.75f); radHp[i] -= Mathf.Max(0, dv * n - 4f) / (11f * Robust);
-                if (radHp[i] <= 0) RadAbreissen(i);
+                float n = Mathf.Clamp01(1f - Mathf.Max(0, dist - 0.45f) / 0.75f); float hpVor = radHp[i]; radHp[i] -= Mathf.Max(0, dv * n - 4f) / (11f * Robust);
+                if (radHp[i] <= 0) RadAbreissen(i); else RadSchaden(i, hpVor);
             }
             if (kaputt) return;
             if (RaederAb > 0) Totalschaden(RaederAb > 1 ? RaederAb + " Räder abgerissen" : "Rad abgerissen"); else if (motor <= 0) Totalschaden("Motor zerstört"); else if (rahmen <= 0) Totalschaden("Rahmen verzogen");
@@ -62,7 +62,7 @@ namespace GT
         void RadAbreissen(int i)
         {
             var w = car.wheels[i]; if (w.ab) return;
-            w.ab = true; Rohbau(); if (!w.visual) return;
+            w.ab = true; Achse(i, false); Rohbau(); if (!w.visual) return;
             var go = new GameObject("Rad ab") { layer = 2 }; go.transform.SetPositionAndRotation(w.visual.position, w.visual.rotation);
             var bild = Instantiate(w.visual.gameObject, go.transform, true); foreach (var t in bild.GetComponentsInChildren<Transform>()) t.gameObject.layer = 2; foreach (var r in bild.GetComponentsInChildren<Renderer>()) r.forceRenderingOff = false;
             foreach (var r in w.visual.GetComponentsInChildren<Renderer>()) r.enabled = false;
@@ -76,6 +76,8 @@ namespace GT
             CrashFx.Hit(this, go.transform.position, aus, 6f, Color.gray);
         }
         static PhysicsMaterial gummi;
+        /// <summary>Bremssattel usw., der nicht am drehenden Rad haengt, geht mit dem Rad.</summary>
+        void Achse(int i, bool da) { var k = car.wheels[i].knuckle; if (k) foreach (var r in k.GetComponentsInChildren<Renderer>()) r.enabled = da; }
 
         static void Hinlegen(GameObject go)
         {
@@ -106,7 +108,7 @@ namespace GT
         void Ausblenden(CarModel.Zone z) => Umschalten(z, false);
         void Umschalten(CarModel.Zone z, bool da)
         {
-            if (huelle == null) return;
+            if (huelle == null || gebrochen) return;
             if (huelle.mesh.indexFormat != UnityEngine.Rendering.IndexFormat.UInt32) { foreach (int e in z.tris) Weg(e >> CarModel.Bit)[(e & ((1 << CarModel.Bit) - 1)) / 3] = !da; for (int s = 0; s < weg.Length; s++) if (weg[s] != null) CarModel.Ausschneiden(huelle.mesh, huelle.orig, s, weg[s]); return; }
             const UnityEngine.Rendering.MeshUpdateFlags F = UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds | UnityEngine.Rendering.MeshUpdateFlags.DontValidateIndices;
             const int M = (1 << CarModel.Bit) - 1; var t = z.tris;
@@ -157,11 +159,12 @@ namespace GT
 
         void MechanikReparieren()
         {
+            BruchHeilen(); ReifenHeilen(); EffekteHeilen();
             kaputt = false; if (car) car.kaputt = false; grund = ""; motor = rahmen = 1; feuerAcc = 0;
             for (int i = 0; i < 4; i++)
             {
                 radHp[i] = 1; if (radTeil[i]) Destroy(radTeil[i]); radTeil[i] = null; if (!car) continue;
-                var w = car.wheels[i]; if (!w.ab) continue; w.ab = false; if (w.visual) foreach (var r in w.visual.GetComponentsInChildren<Renderer>()) r.enabled = true;
+                var w = car.wheels[i]; if (!w.ab) continue; w.ab = false; Achse(i, true); if (w.visual) foreach (var r in w.visual.GetComponentsInChildren<Renderer>()) r.enabled = true;
             }
             if (model.rohbau) model.rohbau.enabled = false;
             if (weg != null && huelle != null) { foreach (var z in model.zonen) Umschalten(z, true); weg = null; }
@@ -170,11 +173,12 @@ namespace GT
         /// <summary>Nach dem Totalschaden: erst Flammen, lange dunkler Qualm.</summary>
         void Brennen()
         {
-            if (!kaputt || Level < 2 || Time.timeScale == 0) return;
-            float t = Time.time - kaputtZeit; if (t > 40) return;
-            bool brennt = motor <= 0.15f && t < 9; feuerAcc += Time.deltaTime * (brennt ? 75f : 9f * (1 - t / 40));
+            Auslaufen(); if (!kaputt || Level < 2 || Time.timeScale == 0) { Schein(false, default); return; }
+            float t = Time.time - kaputtZeit; if (t > 40) { Schein(false, default); return; }
+            bool brennt = (motor <= 0.15f || gebrochen && !car.strom) && t < 9; feuerAcc += Time.deltaTime * (brennt ? 75f : 9f * (1 - t / 40));
             var ort = new Vector3(0, body.min.y + body.size.y * 0.55f, model.motorVorn ? model.wheelCenters[0].z : Mathf.Lerp(model.wheelCenters[2].z, 0, 0.2f));
-            while (feuerAcc > 1) { feuerAcc -= 1; var p = transform.TransformPoint(ort + new Vector3(Random.Range(-0.45f, 0.45f), 0, Random.Range(-0.4f, 0.4f))); if (brennt && Random.value < 0.85f) CrashFx.Flamme(p, car.rb.linearVelocity); else CrashFx.Smoke(p, car.rb.linearVelocity, true); }
+            if (gebrochen && !model.motorVorn && haelfte) ort.z = Mathf.Lerp(model.wheelCenters[2].z, schnitt, 0.6f); var woran = gebrochen && !model.motorVorn && haelfte ? haelfte.transform : transform; Schein(brennt, woran.TransformPoint(ort) + Vector3.up * 0.5f);
+            while (feuerAcc > 1) { feuerAcc -= 1; var p = woran.TransformPoint(ort + new Vector3(Random.Range(-0.45f, 0.45f), 0, Random.Range(-0.4f, 0.4f))); if (brennt && Random.value < 0.85f) CrashFx.Flamme(p, car.rb.linearVelocity); else CrashFx.Smoke(p, car.rb.linearVelocity, true); }
         }
 
         Vector3 vorStoss; float schleifAcc;

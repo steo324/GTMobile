@@ -210,8 +210,8 @@ namespace GT
             int fehler = 0; Application.LogCallback cb = (m, s, t) => { if ((t == LogType.Error || t == LogType.Exception) && fehler++ < 5) L("    Meldung: " + m + " " + s); }; Application.logMessageReceived += cb;
             replayAn = true; mode = karte < 0 ? 0 : 2; if (karte >= 0) freiKarte = karte; trackIdx = int.TryParse(Arg(args, "-track"), out int ti) ? ti : 0; opponents = 9; laps = 2; mapMin = mapMax = Vector2.zero; autopilot = true; BuildSession(); while (state != State.Racing) yield return null; yield return new WaitForSeconds(6);
             // Spuren zum Vergleich mitschreiben, dazwischen ein Unfall
-            var ort = new List<(float t, Vector3 p, Quaternion q)>(); var d = me.car.damage; float t0 = Time.time; bool schlag = false; float dvor = 0;
-            while (Time.time - t0 < 14) { yield return new WaitForFixedUpdate(); ort.Add((rZeit, me.car.rb.position, me.car.rb.rotation)); if (!schlag && Time.time - t0 > 5) { schlag = true; d.Impact(new Vector3(0.3f, 0.5f, 2.1f), Vector3.back, 13, false); } if (Time.time - t0 < 5) dvor = d.total; }
+            var ort = new List<(float t, Vector3 p, Quaternion q)>(); var d = me.car.damage; float t0 = Time.time; bool schlag = false, bruch = System.Array.IndexOf(args, "-bruch") >= 0; float dvor = 0, masse = me.car.rb.mass;
+            while (Time.time - t0 < 14) { yield return new WaitForFixedUpdate(); ort.Add((rZeit, me.car.rb.position, me.car.rb.rotation)); if (!schlag && Time.time - t0 > 5) { schlag = true; d.Impact(new Vector3(0.3f, 0.5f, 2.1f), Vector3.back, 13, false); if (bruch) d.Verlieren(3u << 30); } if (Time.time - t0 < 5) dvor = d.total; }
             L($"    Vorher: {me.car.speedKmh:0} km/h bei {me.idx * track.spacing:0} m, seitlich {track.Lateral(me.car.transform.position, me.idx):0.0} m, Sollinie {track.lineSpeed[me.idx] * 3.6f:0} km/h"); T("Aufnahme", ReplayDa && rEreignisse.Count > 0, $"{REnde - RStart:0.0} s, {rAutos.Count} Autos, {rBloecke.Count} Bloecke, {rEreignisse.Count} Ereignisse, {rAutos.Count * 20 * 40 / 1024f:0} KB/s");
             var vp = me.car.rb.position; var vv = me.car.rb.linearVelocity; yield return new WaitForSeconds(0.6f); vp = me.car.rb.position; vv = me.car.rb.linearVelocity; float schaden = d.total, rund = Time.time - me.lapStart, motor = d.motor; uint weg = d.LostMask; byte heil = d.repairs; d.Measure(out float blech, out _, out float kratz);
             IEnumerator Weg() { for (int k = 0; k < 10; k++) { var c = me.car; L($"      t {k * 0.8f + 1.5f:0.0}: {c.speedKmh:0} km/h bei {me.idx * track.spacing:0} m, seitlich {track.Lateral(c.transform.position, me.idx):0.0} m, Gas {c.throttleIn:0.00} Bremse {c.brakeIn:0.00} Gang {c.gear} Lenkung {c.steerIn:0.00}, Zuruecksetzen {me.ai.resets}"); yield return new WaitForSeconds(0.8f); } }
@@ -233,7 +233,7 @@ namespace GT
             yield return new WaitForSeconds(1.5f); T("Schaden danach", Mathf.Abs(d.total - schaden) < 0.12f && d.LostMask == weg, $"{d.total:0.00}/{schaden:0.00}, Blech {blech2:0.00}/{blech:0.00} m ({(Mathf.Abs(blech2 - blech) < 0.05f ? "gleich" : "anders")}), Kratzer {kratz2:0.000}/{kratz:0.000}, fehlt {d.LostMask}/{weg}");
             if (System.Array.IndexOf(args, "-weg") >= 0) { yield return Weg(); Application.logMessageReceived -= cb; mode = 0; done(ok); yield break; }
             // nach dem Unfall steckt das Auto manchmal im Kies und befreit sich erst (auch ohne Replay, siehe "-ohne"): bis zu 12 s Zeit
-            var w0 = me.car.rb.position; float wt = Time.time; while (Time.time - wt < 12 && (me.car.rb.position - w0).magnitude < 15) yield return null; T("Faehrt weiter", (me.car.rb.position - w0).magnitude >= 15 || me.car.kaputt, $"{(me.car.rb.position - w0).magnitude:0} m in {Time.time - wt:0.0} s"); PlaceGrid(); T("Neustart leert", rBloecke.Count == 0, $"{rBloecke.Count} Bloecke");
+            var w0 = me.car.rb.position; float wt = Time.time; while (Time.time - wt < 12 && (me.car.rb.position - w0).magnitude < 15) yield return null; T("Faehrt weiter", (me.car.rb.position - w0).magnitude >= 15 || me.car.kaputt, $"{(me.car.rb.position - w0).magnitude:0} m in {Time.time - wt:0.0} s"); PlaceGrid(); T("Neustart ganz", !d.gebrochen && !d.haelfte && d.NetzeGanz() && Mathf.Abs(me.car.rb.mass - masse) < 0.1f, $"Masse {me.car.rb.mass:0}/{masse:0} kg"); T("Neustart leert", rBloecke.Count == 0, $"{rBloecke.Count} Bloecke");
             Application.logMessageReceived -= cb; T("Meldungen", fehler == 0, fehler + " Fehler"); mode = 0; freiKarte = 0; done(ok);
         }
     }
@@ -258,12 +258,12 @@ namespace GT
         /// <summary>Verformung und Abrisse jetzt zu Ende rechnen statt ueber die naechsten Zehntelsekunden (Springen im Replay, auch in der Pause).</summary>
         public void Sofort()
         {
-            if (lattice == null) return; for (int k = 0; k < 90 && lattice.awake > 0; k++) lattice.Step(0.0085f); Settle(); foreach (var l in loose) if (l.breakAt > 0) TearOff(l); meshDirty = false; SkinNow(true);
+            if (lattice == null) return; Fertig(true); for (int k = 0; k < 90 && lattice.awake > 0; k++) lattice.Step(0.0085f); Settle(); foreach (var l in loose) if (l.breakAt > 0) TearOff(l); meshDirty = false; SkinNow(true);
         }
         /// <summary>Fehlende Teile nach LostMask abfallen lassen.</summary>
         public void Verlieren(uint weg)
         {
-            if (Level == 0) return; Prepare(); foreach (var l in loose) if (!l.off && l.breakAt < 0 && l.bit < 26 && (weg >> l.bit & 1) == 1) l.breakAt = Time.time + 0.02f;
+            if (Level == 0) return; Prepare(); if (weg >> 31 == 1 && !gebrochen) { bruchN = Vector3.zero; if (remote || CrashFx.Still || bruchZeit <= 0) Brechen(); } foreach (var l in loose) if (!l.off && l.breakAt < 0 && l.bit < 26 && (weg >> l.bit & 1) == 1) l.breakAt = Time.time + 0.02f;
             for (int i = 0; i < 4; i++) if ((weg >> 26 + i & 1) == 1) RadAbreissen(i); if ((weg >> 30 & 1) == 1) Totalschaden("");
         }
     }

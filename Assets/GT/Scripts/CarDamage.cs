@@ -181,7 +181,7 @@ namespace GT
             car.letzterStoss = dv;
             if (dv > 1f && !remote)                       // fremde Autos melden ihre Treffer selbst
             {
-                Impact(lp, ln, dv, !c.rigidbody);
+                Bruchlast(lp, ln, dv, hi.z - lo.z); var gr = c.collider ? c.collider.bounds.size : Vector3.one * 9; Impact(lp, ln, dv, !c.rigidbody && Mathf.Max(gr.x, gr.z) > 1.6f);      // Mast oder Baum drueckt eine Kerbe, eine Mauer die ganze Seite
                 Schleudern(lp, ln, dv);
             }
             if (dv > 0.25f && !remote) slipAcc += slip.magnitude * 0.18f * Mathf.Clamp01(dv / 1.8f);   // ein Anprall mit Fahrt reisst sofort lange Striche, auch ein leichter
@@ -218,8 +218,8 @@ namespace GT
             CrashFx.Hit(this, transform.TransformPoint(lp), transform.TransformDirection(ln), dv, model.paintMaterial == null ? Color.gray : PaintColor);
         }
 
-        /// <summary>Was fehlt: Bit 0-11 Teile, 12-25 Zonen, 26-29 Raeder, 30 Totalschaden.</summary>
-        public uint LostMask { get { uint m = kaputt ? 1u << 30 : 0; foreach (var l in loose) if (l.off && l.bit < 26) m |= 1u << l.bit; for (int i = 0; i < 4; i++) if (car.wheels[i].ab) m |= 1u << 26 + i; return m; } }
+        /// <summary>Was fehlt: Bit 0-11 Teile, 12-25 Zonen, 26-29 Raeder, 30 Totalschaden, 31 durchgerissen.</summary>
+        public uint LostMask { get { uint m = (kaputt ? 1u << 30 : 0) | (gebrochen ? 1u << 31 : 0); foreach (var l in loose) if (l.off && l.bit < 26) m |= 1u << l.bit; for (int i = 0; i < 4; i++) if (car.wheels[i].ab) m |= 1u << 26 + i; return m; } }
 
         bool synced;
         /// <summary>Schaden eines fremden Autos aus den Netzdaten uebernehmen.</summary>
@@ -340,7 +340,7 @@ namespace GT
         void FixedUpdate() { if (lattice == null) return; long t = System.Diagnostics.Stopwatch.GetTimestamp(); Schritt(); Zeiten.schaden += System.Diagnostics.Stopwatch.GetTimestamp() - t; }
         void Schritt()
         {
-            PartsFixed(); MechanikSchritt();
+            PartsFixed(); MechanikSchritt(); BruchSchritt();
             double t0 = Time.realtimeSinceStartupAsDouble;
             bool was = lattice.awake > 0;
             if (lattice.Step(Time.fixedDeltaTime))
@@ -370,7 +370,7 @@ namespace GT
 
             // Stossflaechen schrumpfen mit (nur kleiner werden, das schiebt nie jemanden weg)
             SetBox(lower, lowC, lowS, cl, cri, 0, cr, cf);
-            SetBox(roof, roofC, roofS, cl * 0.5f, cri * 0.5f, ct, 0, 0);
+            SetBox(roof, roofC, roofS, cl * 0.5f, cri * 0.5f, ct, 0, 0); if (gebrochen) KastenKuerzen();
 
             // Folgen fuers Fahren
             float mech = Level <= 1 ? 0 : Level == 3 ? 1f : 0.4f;
@@ -397,8 +397,8 @@ namespace GT
         void LateUpdate()
         {
             if (lattice == null) return;
-            PartsLate(); Brennen();
-            if (hoch >= 0) Hochladen();
+            Fertig(false); PartsLate(); Brennen(); ReifenLate();
+            if (schneiden != null) { } else if (hoch >= 0) Hochladen();
             else if (meshDirty && (Time.time - meshTime > (verts > 100000 ? (Application.isMobilePlatform ? 0.2f : 0.1f) : 0.03f) || meshTime > Time.time))
             {
                 meshTime = Time.time; meshDirty = false;
@@ -503,7 +503,8 @@ namespace GT
 
         void OnDestroy()
         {
-            skinJob.Complete(); if (dispKopie.IsCreated) dispKopie.Dispose();
+            Abbrechen();
+            skinJob.Complete(); if (dispKopie.IsCreated) dispKopie.Dispose(); ReifenHeilen(); if (haelfte) Destroy(haelfte); if (pfuetze) Destroy(pfuetze.gameObject); if (feuerschein) Destroy(feuerschein.gameObject);
             foreach (var g in radTeil) if (g) Destroy(g);
             foreach (var l in loose) { if (l.debris) Destroy(l.debris); if (l.reserve) Destroy(l.reserve); }
             foreach (var pn in panels) { pn.p.Dispose(); pn.n.Dispose(); pn.op.Dispose(); pn.on.Dispose(); pn.rest.Dispose(); Destroy(pn.mesh); }

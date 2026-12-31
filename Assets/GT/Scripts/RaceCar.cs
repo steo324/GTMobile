@@ -26,6 +26,7 @@ namespace GT
             public float roughPhase;
             public float toe, camber;      // verbogenes Fahrwerk (Grad)
             public Vector3 offset;         // verschobenes Rad (nur Optik)
+            public float platt;            // geplatzter Reifen: 0 heil .. 1 platt, darueber faehrt es auf der Felge
             public bool ab;                // abgerissen: traegt, lenkt und treibt nicht mehr
             public bool boden; public RaycastHit strahl;      // Federungsstrahl dieses Schritts
         }
@@ -455,7 +456,7 @@ namespace GT
         void Suspension(Wheel w, Vector3 up, float dt, bool gemeinsam = false)
         {
             Vector3 origin = Welt(w.mount);
-            float max = suspLength + wheelRadius;
+            float max = suspLength + wheelRadius - 0.045f * w.platt;
             w.prevCompression = w.compression;
             if (!gemeinsam)
             {
@@ -472,6 +473,7 @@ namespace GT
                     float v = vel0.magnitude; w.rippe += v * dt / Mathf.Max(1f, v * dt * 5f); if (w.rippe > 1) w.rippe -= 1;
                     bump += 0.006f * Mathf.Sin(w.rippe * 6.2832f) * Mathf.Clamp01(v / 8f);
                 }
+                if (w.platt > 0) bump += 0.007f * w.platt * Mathf.Sin(w.spin * Mathf.Deg2Rad) * Mathf.Clamp01(vel0.magnitude / 6f);      // schlaegt bei jeder Umdrehung
                 float comp = max - hit.distance + bump;
                 w.grounded = comp > 0;
                 w.compression = Mathf.Clamp(comp, 0, suspLength);
@@ -533,7 +535,7 @@ namespace GT
             float den = Mathf.Max(Mathf.Abs(vx), 2.5f);
             w.sy = vy / den;
             float syN = w.sy / (p.peakAngle * (w.front ? 1.1f : 0.9f));   // hinten seitensteifer (breitere Reifen): Heck folgt schneller, bricht nicht aus
-            float muFz = p.mu * (1f - 0.5f * Mathf.Clamp01(schleuder * 1.5f)) * gripScale * GripBonus(w) * DriftGrip(w) * (w.front ? 1f : 1.07f) * w.fz * (1f - 0.12f * Mathf.Clamp01(w.fz / 5000f - 0.5f));   // Lastempfindlichkeit (Slicks)
+            float muFz = p.mu * (1f - 0.5f * Mathf.Clamp01(schleuder * 1.5f)) * gripScale * GripBonus(w) * DriftGrip(w) * (w.front ? 1f : 1.07f) * w.fz * (1f - 0.12f * Mathf.Clamp01(w.fz / 5000f - 0.5f)) * (1f - 0.42f * w.platt);   // Lastempfindlichkeit (Slicks)
 
             float sumFx = 0, sumFy = 0;
             for (int k = 0; k < SubSteps; k++)
@@ -567,7 +569,7 @@ namespace GT
                 w.sNorm = s;
             }
             float Fx = sumFx / SubSteps, Fy = sumFy / SubSteps;
-            float roll = -p.rolling * RollFactor(w) * w.fz * Mathf.Clamp(vx / 0.5f, -1f, 1f);
+            float roll = -(p.rolling * RollFactor(w) + 0.07f * w.platt) * w.fz * Mathf.Clamp(vx / 0.5f, -1f, 1f);
             w.fx = Fx; w.fy = Fy;
             Kraft(fwd * (Fx + roll) + right * Fy, w.contact);
 
