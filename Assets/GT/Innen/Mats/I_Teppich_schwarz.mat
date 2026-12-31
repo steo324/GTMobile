@@ -30,6 +30,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Flausch: 0.5
+    - _Haut: 0
     - _Kachel: 12
     - _Leucht: 0
     - _Metallic: 0

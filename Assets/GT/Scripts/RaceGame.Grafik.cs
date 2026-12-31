@@ -67,6 +67,9 @@ namespace GT
                 ct.position = track.center[gl] + Vector3.up * 1.6f; ct.rotation = Quaternion.LookRotation(new Vector3(Umwelt.ZurSonne.x, 0.18f, Umwelt.ZurSonne.z));
                 umwelt.strahlen.an = false; yield return Bild("ohnestrahlen"); umwelt.strahlen.an = true; yield return Bild("strahlen");
                 var sp = umwelt.strahlen.Spanne(); T("Lichtstrahlen", sp.x >= 0 && sp.y > 0.05f && sp.y < 5 && sp.y > sp.x * 1.15f, $"Raster {sp.x:0.000} bis {sp.y:0.000}, Sonnenkarte {umwelt.strahlen.kartenNeu}x gezeichnet");
+                // Nahaufnahmen: Waldrand und Curb
+                { int s = l.Wald(track.center[gl] + track.right[gl] * 40) > l.Wald(track.center[gl] - track.right[gl] * 40) ? 1 : -1; ct.position = track.center[gl] + track.right[gl] * (s * 6) + Vector3.up * 2; ct.LookAt(track.center[gl] + track.right[gl] * (s * 40) + Vector3.up * 5); yield return Bild("wald"); }
+                for (int i = 20; i < track.N; i++) { int s = track.kerb[0][i] ? 0 : track.kerb[1][i] ? 1 : -1; if (s < 0 || !track.kerb[s][track.Wrap(i + 8)]) continue; float q = (s == 0 ? -1 : 1) * track.halfWidth; ct.position = track.center[i] + track.right[i] * (q * 0.62f) + Vector3.up * 1.1f; ct.LookAt(track.center[track.Wrap(i + 4)] + track.right[track.Wrap(i + 4)] * (q * 1.1f)); yield return Bild("curb"); break; }
                 // Bildzeit je Stufe an derselben Stelle
                 for (int s = 0; s < 4; s++)
                 {

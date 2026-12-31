@@ -128,6 +128,31 @@ def kaefig(T,C,XM,zb,ak,R,P0):
         o.append(tube('kh',[P[1][1],(P[1][1]+P[-1][1])/2,P[-1][1]],r*.9,m,12))
     return o
 
+def kaefig_gt3(T,C,ak):
+    "Kaefig der eigenen GT3: Streben an den A-Saeulen, unter der Dachkante nach hinten, Buegel und Kreuz hinter dem Sitz (Kopf bei etwa C.y+.55)"
+    o=[]; m='I_Glanz_'+{'rot':'weiss'}.get(ak,'grau'); r=.017; H={}
+    for s in (1,-1):
+        q=[]
+        for i in range(26):      # Dachkante von vorn nach hinten: so weit aussen, wie ueber der Strebe noch Platz ist
+            y=C.y-.40+i*.055; b=None
+            for x in (.56,.53,.50,.47,.44,.41,.38,.35):
+                h=treffer(T,(s*x,y,C.z+.06),(0,0,1),.8)
+                if h and h.z>C.z+.17: b=Vector((s*(x-.01),y,h.z-.034)); break
+            if b is None:
+                if q: break
+                continue
+            q.append(b)
+        if len(q)<8: print('KAEFIG kurz',s,len(q)); continue
+        for _ in range(6): q=[q[0]]+[(a+2*b+c)/4 for a,b,c in zip(q,q[1:],q[2:])]+[q[-1]]
+        f=q[0]; fuss=Vector((s*.585,f.y-.10,C.z-.14)); o.append(tube('ka',[Vector((s*.585,f.y-.10,.16)),fuss,fuss+(f-fuss)*.6]+q[::3]+[q[-1]],r,m,40))
+        k=min(q,key=lambda p:abs(p.y-C.y-.92)); H[s]=k if k.y>C.y+.80 else None
+        if H[s]:
+            u=Vector((s*.56,k.y+.03,.16)); o.append(tube('kb',[k,k+Vector((s*.03,.01,-.16)),u],r,m,16)); o.append(tube('kp',[p for p in q if C.y+.50<p.y<C.y+.90][::2],r*1.25,'I_Alcantara_schwarz',24))
+    if H.get(1) and H.get(-1):
+        a,b=H[1],H[-1]; o.append(tube('kh',[a,(a+b)/2,b],r,m,12))
+        for p,q in ((a,-1),(b,1)): z=Vector((q*.54,a.y+.03,.45)); o.append(tube('kd',[p,(p+z)/2,z],r*.9,m,12))
+    return [q for q in o if q]
+
 def detail(id,art,ak,C,R,T,zhab,P,TG,sitze):
     "Alle Zusatzteile eines Autos"
     o=[]; vorn=lambda x,z:((x,C.y+.10,z),(0,-1,0)); lic='I_Licht_'+(ak if ak in('rot','blau','orange','gruen','rosa','gelb') else 'eis')
@@ -236,6 +261,8 @@ def detail(id,art,ak,C,R,T,zhab,P,TG,sitze):
                 w=mesh('br',v,[(i*3+j,i*3+3+j,i*3+4+j,i*3+1+j) for i in range(len(b)-1) for j in (0,1)],'I_Alcantara_schwarz',60)
                 if sum(p.normal.z*p.area for p in w.data.polygons)<0: w.data.flip_normals()
                 o.append(w)
+        if id in GT3NEU:
+            o+=kaefig_gt3(T,C,ak)
         if id=='Prototyp':
             e=schmieg(T,(C.y-.14,C.y+.60),(-.40,.40),lambda y,x:((x,y,C.z-.13),(0,0,-1)),'I_Carbon_anthrazit',.012,.004,.12)
             if e: o.append(e)

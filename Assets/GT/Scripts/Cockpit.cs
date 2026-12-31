@@ -18,7 +18,7 @@ namespace GT
         Transform lenk; Quaternion lenk0; float temp = 40, tank = 0.85f;
         static readonly int Fahrt = Shader.PropertyToID("_GTFahrt"), Runde = Shader.PropertyToID("_GTRunde"), PlatzId = Shader.PropertyToID("_GTPlatz"), Lampe = Shader.PropertyToID("_GTLampe");
 
-        Transform glimm; readonly List<(Renderer r, Material[] an, Material[] aus)> helm = new List<(Renderer, Material[], Material[])>(); bool helmWeg;
+        static Material haut; Transform glimm; readonly List<(Renderer r, Material[] an, Material[] aus)> helm = new List<(Renderer, Material[], Material[])>(); bool helmWeg;
         static readonly int Ambi = Shader.PropertyToID("_GTAmbi"), Glimm = Shader.PropertyToID("_GTGlimm"), GlimmF = Shader.PropertyToID("_GTGlimmF");
 
         public bool Lesbar => displays > 0 || zeiger.Count > 0;
@@ -45,6 +45,18 @@ namespace GT
             }
             if (model.steeringWheel) foreach (var r in model.steeringWheel.GetComponentsInChildren<Renderer>()) r.enabled = false;
             var g = Instantiate(pf, model.transform, false); g.name = "Innenraum"; var t = g.transform; t.localPosition = model.innenOrt; t.localRotation = model.innenDreh; t.localScale = Vector3.one * model.innenMass;
+            // Innenhaut der eigenen Autos (Dach, Saeulen): Stoff mit Spanten statt einfarbig schwarz
+            Material stoff = null; foreach (var r in g.GetComponentsInChildren<Renderer>()) foreach (var m in r.sharedMaterials) if (!stoff && m && m.name.StartsWith("I_Alcantara")) stoff = m;
+            if (stoff)
+            {
+                if (!haut) { haut = new Material(stoff) { name = "Innenhaut" }; haut.SetColor("_Color", new Color(0.30f, 0.30f, 0.32f)); haut.SetFloat("_Haut", 1); haut.SetFloat("_Flausch", 0.25f); }
+                foreach (var r in model.GetComponentsInChildren<Renderer>())
+                {
+                    if (r.transform.IsChildOf(t)) continue; var ms = r.sharedMaterials; bool neu = false;
+                    for (int i = 0; i < ms.Length; i++) if (ms[i] && ms[i].name.StartsWith("Innen")) { ms[i] = haut; neu = true; }
+                    if (neu) r.sharedMaterials = ms;
+                }
+            }
             foreach (var tr in g.GetComponentsInChildren<Transform>()) c.lenkDisplay |= tr.name == "DISPLAY_LENK";
             foreach (var tr in g.GetComponentsInChildren<Transform>())
             {

@@ -50,10 +50,13 @@ namespace GT
             return m;
         }
         /// <summary>aussen: Lage der Mauer auf dem Oval (mit Vorzeichen); dort liegt die weisse Linie am Mauerfuss. 0 = Linie am Fahrbahnrand.</summary>
-        public static Material Strasse(int art, float halb, float aussen = 0)
+        /// <summary>Lackfarben der Curbs, je Strecke ein Paar.</summary>
+        static readonly (Color a, Color b)[] CurbFarben = { (new Color(0.74f, 0.17f, 0.15f), new Color(0.89f, 0.88f, 0.86f)), (new Color(0.12f, 0.30f, 0.62f), new Color(0.89f, 0.88f, 0.86f)), (new Color(0.74f, 0.17f, 0.15f), new Color(0.90f, 0.72f, 0.16f)), (new Color(0.13f, 0.44f, 0.27f), new Color(0.89f, 0.88f, 0.86f)) };
+        public static Material Strasse(int art, float halb, float aussen = 0, int farben = 0)
         {
-            var m = Mat("Strasse", "Strasse" + art + "_" + halb + "_" + aussen); m.SetFloat("_Aussen", aussen); string t = art < 2 ? "Asphalt" : "Beton";
+            var m = Mat("Strasse", "Strasse" + art + "_" + halb + "_" + aussen + "_" + farben); m.SetFloat("_Aussen", aussen); string t = art < 2 ? "Asphalt" : "Beton";
             m.SetTexture("_A", Bild(t + "_a")); m.SetTexture("_N", Bild(t + "_n")); m.SetFloat("_Art", art); m.SetFloat("_Halb", halb);
+            if (art == 2) { var f = CurbFarben[farben % CurbFarben.Length]; m.SetColor("_F1", f.a); m.SetColor("_F2", f.b); }
             return m;
         }
 
@@ -189,7 +192,11 @@ namespace GT
                     ms.Add(te.mesh);
                     if (te.textur == "Stein") { var m = Mat("Bau", "Stein"); m.SetTexture("_MainTex", Bild2("Stein_a")); m.SetTexture("_N", Bild2("Stein_n")); m.SetFloat("_Relief", 1); m.SetFloat("_Glossiness", 0.2f); m.SetColor("_Color", new Color(0.72f, 0.72f, 0.70f)); mm.Add(m); }
                     else if (te.textur.StartsWith("Stamm")) mm.Add(Pf(te.textur + "_a", Color.white, 0, te.textur));
-                    else mm.Add(Pf(te.textur + "_a", c, durch, te.textur + n));
+                    else
+                    {
+                        var pf = Pf(te.textur + "_a", c, durch, te.textur + n); var b = te.mesh.bounds; bool rund = n == "Birke" || n == "Buche" || n == "NahC" || n == "Busch"; float hh = b.size.y;
+                        pf.SetVector("_Krone", new Vector4(Mathf.Min(b.extents.x, b.extents.z), b.min.y + hh * (n == "Busch" ? -0.3f : rund ? 0.22f : n == "Kiefer" || n == "Hochkiefer" ? 0.35f : 0.08f), b.max.y, rund ? 0 : 1)); mm.Add(pf);
+                    }
                 }
                 return arten[n] = new Art { netz = ms.ToArray(), mat = mm.ToArray(), von = von, bis = bis };
             }
@@ -206,11 +213,11 @@ namespace GT
             var sammeln = new Dictionary<(int, string), List<Matrix4x4>>();
             void Setzen(string art, float x, float z, float versenkt, bool kippen)
             {
-                var a = arten[art]; float s = Mathf.Lerp(a.von, a.bis, Rand01(rnd)); float y = Lies(karte, x, z).x;
+                var a = arten[art]; float s = Mathf.Lerp(a.von * 0.82f, a.bis * 1.12f, Mathf.Pow(Rand01(rnd), 1.25f)); float y = Lies(karte, x, z).x;
                 var q = kippen ? Quaternion.Euler(Rand01(rnd) * 40 - 20, Rand01(rnd) * 360, Rand01(rnd) * 40 - 20) : Quaternion.Euler(Rand01(rnd) * 3 - 1.5f, Rand01(rnd) * 360, Rand01(rnd) * 3 - 1.5f);
                 var key = ((int)((z - ecke.y) / Parzelle) * pn + (int)((x - ecke.x) / Parzelle), art);
                 if (!sammeln.TryGetValue(key, out var l)) sammeln[key] = l = new List<Matrix4x4>();
-                l.Add(Matrix4x4.TRS(new Vector3(x, y - versenkt * s, z), q, new Vector3(s, s * (0.92f + 0.16f * Rand01(rnd)), s)));
+                l.Add(Matrix4x4.TRS(new Vector3(x, y - versenkt * s, z), q, new Vector3(s, s * (0.86f + 0.30f * Rand01(rnd)), s)));
             }
             float forst = t.def.forest;
             void Bestand(float x, float z, float rad, float menge)
@@ -241,7 +248,7 @@ namespace GT
                         if (hinter < 18 && wahl < 0.35f) art = wahl < 0.15f ? "Jungtanne" : typ[2];
                         Setzen(art, x, z, 0.35f, false); Bestand(x, z, 4.6f, 0.75f); baeume++;
                     }
-                    else if (wurf > 1 - 0.05f - 0.16f * wald) { Setzen(wahl < 0.6f ? "Busch" : wahl < 0.85f ? "Jungtanne" : "Setzling", x, z, 0.06f, false); Bestand(x, z, 2.2f, 0.2f); buesche++; }
+                    else if (wurf > 1 - 0.05f - 0.16f * wald - (hinter < 16 ? 0.14f * wald : 0)) { Setzen(wahl < 0.6f ? "Busch" : wahl < 0.85f ? "Jungtanne" : "Setzling", x, z, 0.06f, false); Bestand(x, z, 2.2f, 0.2f); buesche++; }
                     else if (wurf > 0.72f && wurf < 0.735f)
                     {
                         int n = 1 + (int)(wahl * 5);

@@ -13,7 +13,7 @@ namespace GT.EditorTools
     {
         public const string ScenePath = "Assets/GT/GT.unity";
         /// <summary>Handy und PC eines Releases brauchen dieselbe Nummer, sonst bietet das Spiel sein eigenes Update an: GT_STAMP=yyMMddHH fuer beide Baue setzen.</summary>
-        public static string Version => "0.40." + (System.Environment.GetEnvironmentVariable("GT_STAMP") ?? System.DateTime.Now.ToString("yyMMddHH"));
+        public static string Version => "0.41." + (System.Environment.GetEnvironmentVariable("GT_STAMP") ?? System.DateTime.Now.ToString("yyMMddHH"));
 
         [MenuItem("GT/Szene erzeugen")]
         public static void MakeScene()

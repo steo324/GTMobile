@@ -183,7 +183,7 @@ namespace GT
         static void BuildEdges(Track t)
         {
             float hw = t.halfWidth;
-            var kerbMat = Landschaft.Strasse(2, hw);
+            var kerbMat = Landschaft.Strasse(2, hw, 0, Mathf.Max(0, System.Array.IndexOf(Tracks.All, t.def)));
             var apronMat = Landschaft.Strasse(1, hw);
             var grassMat = Landschaft.Boden(false, Ton(t));
             var gravMat = Landschaft.Boden(true, Color.white);

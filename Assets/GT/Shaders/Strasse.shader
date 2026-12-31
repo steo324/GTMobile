@@ -8,6 +8,7 @@ Shader "GT/Strasse"
         _Art ("Art", Float) = 0
         _Halb ("halbe Breite", Float) = 6
         _Aussen ("Mauer am Oval", Float) = 0
+        _F1 ("Curb Farbe 1", Color) = (0.74,0.17,0.15,1) _F2 ("Curb Farbe 2", Color) = (0.89,0.88,0.86,1)
     }
     SubShader
     {
@@ -16,7 +17,7 @@ Shader "GT/Strasse"
         #pragma surface surf GT vertex:vert finalcolor:dunst nofog noforwardadd nolightmap nodynlightmap nometa nolppv
         #pragma target 3.5
         #include "GTLicht.cginc"
-        sampler2D _A, _N; half _Art; float _Halb, _Aussen;
+        sampler2D _A, _N; half _Art; half4 _F1, _F2; float _Halb, _Aussen;
         struct Input { float3 worldPos; float2 m; float2 l; float3 viewDir; };
         void vert(inout appdata_full v, out Input o) { UNITY_INITIALIZE_OUTPUT(Input, o); o.m = v.texcoord.xy; o.l = v.texcoord1.xy; }
         void dunst(Input IN, SurfaceOutputGT o, inout fixed4 c) { c.rgb = GTDunst(c.rgb, IN.worldPos); }
@@ -65,13 +66,21 @@ Shader "GT/Strasse"
             }
             else if (_Art < 2.5)
             {
-                // Curb: lackierter Beton, rot-weiss, ueberfahren und verschmutzt
-                float s = frac(m.y / 2.4); half rot = smoothstep(0.5 - fw.y / 2.4, 0.5 + fw.y / 2.4, s) * (1 - smoothstep(1 - fw.y / 2.4, 1, s));
-                half3 lack = lerp(half3(0.76, 0.75, 0.72), half3(0.50, 0.025, 0.02), rot);
-                half ab = saturate((g2 - 0.42) * 1.8 + (0.5 - n.a) * 0.5);
-                c = lerp(lack, c * 0.8, ab * 0.75) * (0.78 + 0.35 * g1); r = lerp(0.48, 0.85, ab);
-                c = lerp(c, 0.02, saturate(tex2D(_GTWetter, float2(m.x * 0.9, m.y / 60)).r * 1.6 - 0.75) * 0.6);
-                { float rp = cos(m.y * 11.4); xy += float2(0, 0.75) * rp * nah * saturate(m.x * 2); c *= lerp(1, 0.80 + 0.26 * sin(m.y * 11.4), nah); }      // Rippen
+                // Curb: Betonelemente von 1,2 m, abwechselnd lackiert, mit Querrippen; Lack an den Rippenkanten abgefahren
+                float el = m.y / 1.2, fe = fwidth(el), kante = (n.a - 0.5) * 0.030 * nah;
+                half wahl = smoothstep(-fe, fe, abs(frac(el * 0.5 + 0.25 + kante) - 0.5) * 2 - 0.5);
+                half3 lack = lerp(_F2.rgb, _F1.rgb, wahl);
+                // Rippen alle 20 cm: flacher Ruecken, steile Flanken
+                float ri = m.y * 5, fr = fwidth(ri), t = frac(ri) - 0.5; half fein = nah * saturate(1.3 - fr * 1.6) * smoothstep(0.10, 0.28, m.x);
+                half hoehe = 1 - smoothstep(0.20, 0.40, abs(t)), flanke = smoothstep(0.17, 0.25, abs(t)) * (1 - smoothstep(0.36, 0.44, abs(t))) * sign(t);
+                half korn = tex2D(_GTWetter, m * 1.7).r, breit = tex2D(_GTWetter, m / float2(5, 11) + 0.2).r;
+                half ab = saturate((0.60 - n.a) * 1.1 + (korn - 0.60) * 2.2 + (breit - 0.55) * 1.2 + 0.18 * hoehe * fein);
+                c = lerp(lack, c * half3(1.0, 0.98, 0.94) * 0.95, ab * 0.70); r = lerp(0.42, 0.85, ab);
+                c *= lerp(1, 0.62 + 0.42 * hoehe, fein); c *= 0.86 + 0.24 * g1; xy += float2(0, 0.85 * flanke) * fein;
+                // Gummi auf der Streckenseite, Erde an der Aussenkante, Fugen zwischen den Elementen
+                half gum = saturate(tex2D(_GTWetter, float2(m.x * 1.3, m.y / 9)).r * 2.2 - 0.95) * saturate(1.25 - m.x); c = lerp(c, 0.022, gum * 0.62); r = lerp(r, 0.62, gum);
+                c = lerp(c, half3(0.085, 0.068, 0.042), saturate((m.x - 1.12) * 3.2 + (korn - 0.5) * 1.4) * 0.75);
+                float fu = abs(frac(el + 0.5) - 0.5) * 1.2; c *= 1 - 0.75 * (1 - smoothstep(0.006, 0.010 + fw.y, fu)) * saturate(1.2 - fw.y * 14);
             }
             else
             {

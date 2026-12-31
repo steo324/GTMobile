@@ -34,5 +34,6 @@ Material:
     - _Rau: 0.85
     m_Colors:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _Krone: {r: 0, g: 0, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
