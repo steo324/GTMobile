@@ -68,14 +68,14 @@ namespace GT.EditorTools
             Zhab("Boxer", 4.17f, 0.314f, "Stinger '96", 0.05f), Zhab("Phoenix", 4.90f, 0.316f, "Phoenix '93", 0.05f), Zhab("Rallye", 4.36f, 0.303f, "Thunderbolt '96", 0.05f),
             Zhab("Drift", 4.17f, 0.276f, "Tiara GT '83 Tuned", 0.05f), Zhab("Knirps", 3.12f, 0.236f, "Lasley '67", 0.05f),
             Own("Hyper", 4.36f, 0.38f, "\"Car Concept\" © 2024 Darmstadt Graphics Group GmbH, Modell und Texturen Eric Chadwick, CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht und verändert", 0.09f),
-            Own("Prototyp", 5.02f, 0.350f, "eigenes Modell"), Own("Formel", 5.29f, 0.345f, "eigenes Modell"), Own("Maunz", 3.39f, 0.330f, "eigenes Modell"),
+            Own("Prototyp", 4.75f, 0.346f, "eigenes Modell"), Own("Formel", 5.57f, 0.360f, "eigenes Modell"), Own("Maunz", 3.39f, 0.330f, "eigenes Modell"),
             // Id nicht mit "Porsche" beginnen lassen: FindPieces behandelt diese Namen gesondert
             Own("P963", 5.07f, 0.353f, "\"Porsche 963 LMDh Hypercar\" von kilianhoffmann13 (sketchfab.com/kilianhoffmann13), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht und verändert"),
             // Le-Mans-Hypercars und LMP2: eigene Entwuerfe
-            Own("Flauschi", 5.11f, 0.352f, "eigenes Modell"), Own("Kometa", 5.13f, 0.352f, "eigenes Modell"), Own("Halcyon", 5.08f, 0.352f, "eigenes Modell"), Own("Raijin", 5.10f, 0.352f, "eigenes Modell"), Own("Nordwind", 5.10f, 0.352f, "eigenes Modell"),
-            Own("Orca", 4.85f, 0.345f, "eigenes Modell"), Own("Lynx", 4.82f, 0.345f, "eigenes Modell"),
+            Own("Flauschi", 5.11f, 0.352f, "eigenes Modell"), Own("Kometa", 5.01f, 0.352f, "eigenes Modell"), Own("Halcyon", 4.95f, 0.352f, "eigenes Modell"), Own("Raijin", 5.03f, 0.352f, "eigenes Modell"), Own("Nordwind", 4.92f, 0.352f, "eigenes Modell"),
+            Own("Orca", 4.80f, 0.341f, "eigenes Modell"), Own("Lynx", 4.89f, 0.341f, "eigenes Modell"),
             // Hypercar und GT3: eigene Entwuerfe aus Formeln (Tools/formauto)
-            Own("Citrin", 4.54f, 0.345f, "eigenes Modell"), Own("Isar", 4.98f, 0.350f, "eigenes Modell"), Own("Cinghiale", 4.80f, 0.350f, "eigenes Modell"), Own("Neckar", 4.72f, 0.340f, "eigenes Modell"), Own("Kea", 4.71f, 0.350f, "eigenes Modell"),
+            Own("Citrin", 4.54f, 0.345f, "eigenes Modell"), Own("Isar", 5.13f, 0.340f, "eigenes Modell"), Own("Cinghiale", 4.70f, 0.340f, "eigenes Modell"), Own("Neckar", 4.72f, 0.340f, "eigenes Modell"), Own("Kea", 4.85f, 0.340f, "eigenes Modell"),
             // GT3 und GT4: Rennumbauten (gt() in build_cars.py)
             Zhab("Titan", 5.13f, 0.342f, "Phoenix '93", 0.05f), Zhab("Zenit", 4.72f, 0.346f, "Saba V12 '95", 0.04f), Zhab("Kaiju", 4.99f, 0.348f, "JDM Sport '99", 0.05f), Zhab("Falke", 4.78f, 0.340f, "NFR '90", 0.05f),
             Own("Nova", 4.49f, 0.354f, "\"Car Concept\" © 2024 Darmstadt Graphics Group GmbH, Modell und Texturen Eric Chadwick, CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht und zum Rennwagen umgebaut", 0.09f),

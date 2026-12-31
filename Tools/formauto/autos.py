@@ -26,7 +26,7 @@ def citrin():      # Hypercar: Augen in den Kotfluegeln, Hohlkehle in der Tuer, 
       ('Ruecklicht','h',bogen([(.80,.525),(.815,.60),(.78,.655),(.55,.683),(.25,.692),(0,.694)],5),.0075,.0)],
      fugen=[('s',bogen([(.92,.70),(.86,.50),(.78,.30),(.70,.215),(.40,.20),(-.10,.205),(-.22,.26)],5)),('s',bogen([(-.40,.60),(-.55,.80),(-.62,.90)],4)),('o',bogen([(1.02,.70),(1.35,.60),(1.65,.56),(1.88,.38),(1.99,0)],8)),('o',bogen([(-.95,.60),(-1.3,.605),(-1.75,.60),(-2.0,.585)],6))],
      splitter=dict(vor=.065,z=.092),schweller=dict(b=.985,ein=.05),fluegel=dict(x=-1.94,z=.965,t=.34,b=.86,w=.10,klappe=0,art='stuetze',sa=.42,fuss=-1.86,platte=[(.05,-.07),(-1.05,-.08),(-1.05,.075),(.0,.045)]),finnen=dict(a=(.12,.33,.54),z=.33),
-     spiegel=dict(ort=(.545,.965,.83)),auspuff=[(.085,.44,.055,-2.12)],zelle=(-.72,.90,.60,.17,.42,.60),schwelle=[(-2.4,.36),(-2.0,.34),(-1.8,.27),(-1.0,.20),(-.4,.175),(.6,.165),(1.0,.18),(1.7,.17),(2.4,.165)],radlauf=.010,stoss=(1.75,.42,-1.80,.48),lenk=(.36,.20,.70),felge=dict(n=5,art='doppel',dreh=.2))
+     spiegel=dict(ort=(.545,.965,.83)),auspuff=[(.085,.44,.055,-2.12)],zelle=(-.72,.90,.60,.17,.42,.60),schwelle=[(-2.4,.36),(-2.0,.34),(-1.8,.27),(-1.0,.20),(-.4,.175),(.6,.165),(1.0,.18),(1.7,.17),(2.4,.165)],radlauf=.010,stoss=(1.75,.42,-1.80,.48),lenk=(.36,.20,.70),felge=dict(n=5,art='doppel',dreh=.2),bremsfein=900,ledfein=.0024,paneele=[('Tuer*','s',[(.92,.695),(.86,.50),(.78,.30),(.70,.215),(.40,.20),(-.10,.205),(-.22,.26),(-.235,.48),(-.215,.685),(.20,.655),(.66,.690)],.34),('Haube','o',[(1.05,-.1),(1.05,.66),(1.35,.59),(1.65,.55),(1.86,.38),(1.96,-.1)],.40)])
     return w
 def dreh(L): return sorted([(-y,v) for y,v in L])
 def klinke(x,z): return dict(p='s',P=kasten(x-.09,x+.09,z-.016,z+.016,.014),t=.014,r=.006,k=.004,g=.5)
@@ -142,7 +142,7 @@ def kea():         # Tropfenkabine. Masse und Linien aus Fotos berechnet; Lichtb
     return w
 def lmp(**k):
     """Langstrecken-Prototyp: spitze Mittelnase, offene Kanaele zu den Kotfluegeln, schmale Kanzel, Finne, hoher Fluegel mit grossen Endplatten"""
-    f=k.pop('fluegel'); fin=k.pop('finne',(1.02,-1.15)); hut=k.pop('hutze',True); kh=k.pop('kh',1.05); kw=k.pop('kw',.50); mehr=k.pop('mehr',[]); al=k.pop('auslass',(.98,.30)); L=k.pop('laenge',(2.50,2.46)); zi=k.pop('spiegelort',(.86,.80,.815)); lf=k.pop('luft',True); eig=k.pop('grund',False); lam=k.pop('lam',True); fug=k.pop('fug',True)
+    f=k.pop('fluegel'); fin=k.pop('finne',(1.02,-1.15)); hut=k.pop('hutze',True); kh=k.pop('kh',1.05); kw=k.pop('kw',.50); mehr=k.pop('mehr',[]); al=k.pop('auslass',(.98,.30)); L=k.pop('laenge',(2.50,2.46)); zi=k.pop('spiegelort',(.86,.80,.815)); lf=k.pop('luft',True); eig=k.pop('grund',False); lam=k.pop('lam',True); fug=k.pop('fug',True); sitz=k.pop('sitz',0)
     d=dict(rv=.352,rh=.355,bv=.31,bh=.33,xv=1.56,xh=-1.56,yv=.825,yh=.825,rille=False,rim=.71,sv=.028,sh=.030,art='proto',
       basis=[(-2.5,.50),(-1.9,.56),(-1.2,.58),(-.5,.55),(.3,.52),(.9,.50),(1.5,.44),(2.0,.345),(2.35,.25),(2.7,.18)],kot=[(-2.5,.60),(-2.1,.73),(-1.7,.785),(-1.35,.77),(-.95,.66),(-.4,.50),(.2,.47),(.7,.54),(1.1,.68),(1.45,.755),(1.75,.735),(2.05,.62),(2.3,.44),(2.55,.24)],
       tal=[(-2.5,.0),(-2.0,.05),(-1.5,.09),(-1.0,.06),(-.6,.0),(.5,.0),(.9,.13),(1.3,.21),(1.8,.17),(2.15,.09),(2.45,.02),(2.6,0)],talb=(.465,.105),innen=.012,ky=.815,ki=.255,kp=3.2,ka=.5,kab=.25,kt=.075,rund=.16,einzug=.35,
@@ -152,6 +152,7 @@ def lmp(**k):
       scheiben=[('o',ecke([(1.12,-.05),(1.07,.24),(.86,.43),(.52,.485),(.34,.40),(.27,.25),(.26,-.05)],.06),.60),('s',ecke([(.34,.65),(-.12,.655),(-.12,.90),(.08,.955),(.25,.90)],.04),.28)],
       fluegel=dict(dict(x=-2.13,z=1.02,t=.32,b=.93,w=.12,sa=.24,platte=[(.16,-.30),(-.05,-.42),(-1.06,-.36),(-1.42,-.02),(-1.34,.13),(-.02,.09)]),**f),finnen=dict(a=(.12,.36,.60,.80),z=.26,l=.60),
       splitter=dict(vor=.055,z=.062,b=1.0,bis=1.35),schweller=dict(b=1.0,ein=.03,z=.065,hoch=.11),spiegel=dict(ort=zi,m=(.085,.055,.11)),zelle=(-.62,1.02,.43,.105,.70,.56),lenk=(.20,.33,.66),stoss=(1.95,.38,-1.98,.44),felgenfarbe='FelgeDunkel',felge=dict(n=10,art='y',br=.015,tel=.05))
+    d['zelle']=(-.62+sitz,min(1.02+sitz,1.28),.43,.105,min(.70+sitz,1.02),.56); d['lenk']=(.20,.33+sitz,.66)      # Sitz und Lenkrad wandern mit der Kanzel
     d.update(k); d['fluegel'].setdefault('fuss',d['fluegel']['x']+.22)
     d['beulen']=d.get('beulen',[])+([(-.22,0,kh-.005,.34,.115,.085,2.8,.035)] if hut else [])
     if fin: zf,xa=fin; hx=-d['heck']['x']; d['platten']=d.get('platten',[])+[(0,[(xa,.80),(xa+.35,.93),(xa-.05,zf-.01),(hx+.42,zf),(hx+.10,zf-.05),(hx+.02,.50),(-1.6,.55)],.011,.022)]
@@ -168,7 +169,7 @@ def matrix(a0,z0,da,dz,n=2,m=3,w=.0105,t=.026):
     return [('Licht','v',[(a0+i*da,z0+j*dz),(a0+i*da+.004,z0+j*dz)],w,t) for i in range(m) for j in range(n)]
 @auto
 def kometa():      # weiche spitze Nase, hoher Luftkasten mit Finne, Heckblatt. Masse und Linien aus Fotos berechnet; Lichtgrafik eigener Entwurf
-    w=lmp(laenge=(2.515,2.45),xv=1.575,xh=-1.575,grund=True,lam=False,fug=False,luft=False,hutze=False,finne=None,kh=1.07,kw=.49,kp=3.0,ki=.25,kt=.07,rund=.12,
+    w=lmp(sitz=0.30,laenge=(2.515,2.45),xv=1.575,xh=-1.575,grund=True,lam=False,fug=False,luft=False,hutze=False,finne=None,kh=1.07,kw=.49,kp=3.0,ki=.25,kt=.07,rund=.12,
      basis=[(-2.5,.46),(-2.0,.50),(-1.6,.56),(-1.2,.60),(-.7,.575),(.0,.565),(.5,.56),(1.0,.60),(1.34,.635),(1.73,.620),(2.02,.575),(2.30,.485),(2.46,.385),(2.6,.28)],
      kot=[(-2.5,.665),(-2.29,.665),(-2.01,.690),(-1.72,.790),(-1.47,.820),(-1.28,.800),(-1.03,.700),(-.72,.590),(-.53,.570),(.4,.555),(.9,.570),(1.12,.620),(1.29,.715),(1.48,.755),(1.70,.745),(1.89,.690),(2.05,.600),(2.28,.475),(2.55,.33)],
      tal=[(-2.5,.10),(-2.0,.22),(-1.6,.20),(-1.2,.10),(-.8,.02),(-.5,0),(.8,0),(1.1,.05),(1.4,.09),(1.8,.06),(2.2,.0),(2.6,0)],talb=(.50,.16),
@@ -194,7 +195,7 @@ def kometa():      # weiche spitze Nase, hoher Luftkasten mit Finne, Heckblatt. 
     w.leds+=[('Ruecklicht','h',[(.40+.19*i,.628),(.55+.19*i,.640)],.010,.0) for i in range(3)]+[('Ruecklicht','h',[(.955,.60),(.965,.36)],.009,.0)]; return w
 @auto
 def halcyon():     # kantig, flache Keilnase, Finne ueber die ganze Laenge. Masse und Linien aus Fotos berechnet; Lichtgrafik eigener Entwurf
-    w=lmp(laenge=(2.465,2.36),xv=1.575,xh=-1.575,grund=True,lam=False,fug=False,luft=False,hutze=False,finne=None,kh=1.0,kp=3.6,ki=.25,kt=.040,rund=.10,ky=.81,yv=.805,yh=.805,
+    w=lmp(sitz=0.36,laenge=(2.465,2.36),xv=1.575,xh=-1.575,grund=True,lam=False,fug=False,luft=False,hutze=False,finne=None,kh=1.0,kp=3.6,ki=.25,kt=.040,rund=.10,ky=.81,yv=.805,yh=.805,
      basis=[(-2.4,.45),(-2.0,.49),(-1.6,.54),(-1.2,.57),(-.7,.56),(.0,.54),(.5,.55),(.9,.60),(1.25,.635),(1.6,.605),(1.95,.555),(2.25,.485),(2.42,.410),(2.6,.31)],
      kot=[(-2.4,.700),(-2.30,.715),(-1.86,.770),(-1.40,.792),(-1.05,.765),(-.59,.685),(-.21,.610),(.19,.525),(.65,.470),(.95,.52),(1.12,.64),(1.39,.725),(1.58,.735),(1.80,.710),(2.02,.650),(2.21,.555),(2.39,.440),(2.6,.31)],
      breit=[(-2.6,.955),(-2.0,.975),(-1.5,.985),(-.9,.965),(-.3,.955),(.4,.950),(1.0,.970),(1.5,.985),(2.1,.970),(2.6,.93)],tal=[(-2.5,.03),(-2.0,.10),(-1.6,.12),(-1.2,.08),(-.8,.03),(-.3,0),(.7,0),(1.0,.08),(1.3,.11),(1.7,.07),(2.1,.01),(2.6,0)],talb=(.50,.14),taille=[(.15,.25,.42,.33,.15,.10)],
@@ -217,7 +218,7 @@ def halcyon():     # kantig, flache Keilnase, Finne ueber die ganze Laenge. Mass
     return w
 @auto
 def raijin():      # vorgezogene Keilnase zwischen aufrechten Lampen, runde Kanzel, tief eingezogene Flanken. Masse und Linien aus Fotos berechnet; Krallenlicht eigener Entwurf
-    w=lmp(laenge=(2.52,2.45),xv=1.575,xh=-1.575,grund=True,lam=False,fug=False,luft=False,hutze=False,finne=None,kh=1.02,kp=4.0,ki=.23,kt=.085,rund=.14,ky=.80,
+    w=lmp(sitz=0.34,laenge=(2.52,2.45),xv=1.575,xh=-1.575,grund=True,lam=False,fug=False,luft=False,hutze=False,finne=None,kh=1.02,kp=4.0,ki=.23,kt=.085,rund=.14,ky=.80,
      basis=[(-2.5,.545),(-2.2,.555),(-1.7,.57),(-1.2,.60),(-.7,.585),(.0,.565),(.5,.565),(.95,.62),(1.33,.665),(1.7,.640),(2.0,.585),(2.3,.495),(2.50,.420),(2.65,.34)],
      kot=[(-2.5,.590),(-2.25,.620),(-2.10,.690),(-1.86,.745),(-1.58,.815),(-1.2,.835),(-.82,.825),(-.64,.780),(-.51,.700),(-.36,.590),(-.1,.570),(.4,.545),(.70,.60),(.85,.695),(1.33,.750),(1.77,.750),(2.05,.700),(2.18,.640),(2.31,.52),(2.40,.40),(2.6,.25)],
      breit=[(-2.6,.955),(-2.0,.985),(-1.5,1.0),(-.9,.975),(-.3,.950),(.4,.945),(1.0,.985),(1.5,1.0),(2.1,.985),(2.6,.94)],tal=[(-2.5,.03),(-2.0,.09),(-1.6,.10),(-1.0,.06),(-.6,0),(.7,0),(1.0,.07),(1.4,.10),(1.9,.05),(2.2,.0),(2.6,0)],talb=(.47,.13),taille=[(.24,.12,.60,.34,.17,.02)],
@@ -239,7 +240,7 @@ def raijin():      # vorgezogene Keilnase zwischen aufrechten Lampen, runde Kanz
     return w
 @auto
 def nordwind():    # breite Kotfluegel mit steiler Innenseite, V-Lippe, ein durchgehendes Maul. Masse und Linien aus Fotos berechnet; Maul und Licht eigener Entwurf
-    w=lmp(laenge=(2.455,2.37),xv=1.56,xh=-1.56,yv=.815,yh=.815,grund=True,lam=False,fug=False,luft=False,hutze=False,finne=None,kh=1.0,kp=4.2,ki=.23,kt=.060,rund=.12,ky=.775,
+    w=lmp(sitz=0.35,laenge=(2.455,2.37),xv=1.56,xh=-1.56,yv=.815,yh=.815,grund=True,lam=False,fug=False,luft=False,hutze=False,finne=None,kh=1.0,kp=4.2,ki=.23,kt=.060,rund=.12,ky=.775,
      basis=[(-2.5,.455),(-2.2,.480),(-1.7,.53),(-1.2,.57),(-.7,.565),(.0,.555),(.6,.565),(1.0,.615),(1.3,.635),(1.7,.610),(2.0,.565),(2.3,.480),(2.46,.400),(2.6,.32)],
      kot=[(-2.5,.545),(-2.34,.570),(-1.99,.655),(-1.74,.735),(-1.36,.765),(-1.04,.745),(-.82,.700),(-.66,.580),(-.2,.560),(.3,.555),(.85,.560),(1.00,.605),(1.12,.665),(1.28,.705),(1.50,.712),(1.68,.690),(1.85,.645),(2.05,.585),(2.25,.495),(2.42,.40),(2.6,.28)],
      breit=[(-2.6,.950),(-2.0,.975),(-1.5,.985),(-.9,.965),(-.3,.945),(.4,.940),(1.0,.965),(1.5,.975),(1.85,.950),(2.1,.905),(2.45,.83)],tal=[(-2.5,.0),(-2.0,.06),(-1.6,.08),(-1.0,.05),(-.6,0),(.8,0),(1.05,.05),(1.4,.08),(1.8,.05),(2.2,.0),(2.6,0)],talb=(.46,.12),taille=[(.16,.10,.60,.36,.17,-.02)],
@@ -265,7 +266,7 @@ KURZ=dict(rv=.345,rh=.348,xv=1.50,xh=-1.50,yv=.785,yh=.785,bv=.30,bh=.32,ky=.775
 def p2(**k): d=dict(KURZ); d.update(k); return lmp(**d)
 @auto
 def orca():        # LMP2: schmaler Nasenkegel zwischen stumpfen Kotfluegeln, lange Finne. Masse und Linien aus Fotos berechnet; Doppelstrich-Leuchten eigener Entwurf
-    w=p2(laenge=(2.50,2.26),rv=.341,rh=.351,grund=True,lam=False,fug=False,luft=False,hutze=False,finne=None,kh=1.0,kp=4.6,ki=.205,kt=.060,rund=.10,ky=.735,
+    w=p2(sitz=0.35,laenge=(2.50,2.26),rv=.341,rh=.351,grund=True,lam=False,fug=False,luft=False,hutze=False,finne=None,kh=1.0,kp=4.6,ki=.205,kt=.060,rund=.10,ky=.735,
      basis=[(-2.4,.44),(-2.1,.46),(-1.7,.50),(-1.2,.55),(-.7,.545),(.0,.535),(.6,.540),(1.0,.590),(1.33,.610),(1.7,.550),(2.0,.465),(2.25,.375),(2.42,.275),(2.55,.19)],
      kot=[(-2.4,.600),(-2.23,.610),(-2.08,.605),(-1.88,.645),(-1.67,.720),(-1.45,.750),(-1.20,.740),(-.89,.700),(-.45,.620),(-.26,.570),(-.12,.480),(.45,.490),(.88,.510),(1.13,.605),(1.29,.665),(1.48,.712),(1.67,.725),(1.90,.715),(2.05,.700),(2.15,.655),(2.22,.56),(2.27,.43),(2.35,.25)],
      breit=[(-2.6,.905),(-2.0,.935),(-1.5,.945),(-.9,.930),(-.3,.905),(.4,.900),(1.0,.930),(1.5,.945),(1.9,.935),(2.2,.905),(2.5,.87)],tal=[(-2.5,.0),(-2.0,.05),(-1.5,.07),(-.9,.04),(-.5,0),(.7,0),(1.0,.06),(1.4,.13),(1.8,.19),(2.1,.17),(2.35,.08),(2.6,0)],talb=(.445,.11),taille=[(.20,.13,.62,.36,.17,-.02)],
@@ -287,7 +288,7 @@ def orca():        # LMP2: schmaler Nasenkegel zwischen stumpfen Kotfluegeln, la
     return w
 @auto
 def lynx():        # LMP2: breite hohe Schnauze, spitze Kotfluegel, sichelfoermige Endplatten. Masse und Linien aus Fotos berechnet; Ohrenlicht eigener Entwurf
-    w=p2(laenge=(2.555,2.27),rv=.341,rh=.351,grund=True,lam=False,fug=False,luft=False,hutze=False,finne=None,kh=1.0,kp=3.7,ki=.215,kt=.065,rund=.11,ky=.745,
+    w=p2(sitz=0.36,laenge=(2.555,2.27),rv=.341,rh=.351,grund=True,lam=False,fug=False,luft=False,hutze=False,finne=None,kh=1.0,kp=3.7,ki=.215,kt=.065,rund=.11,ky=.745,
      basis=[(-2.4,.46),(-2.1,.48),(-1.7,.52),(-1.2,.56),(-.7,.555),(.0,.545),(.6,.550),(1.0,.605),(1.37,.655),(1.7,.635),(2.04,.590),(2.3,.510),(2.50,.415),(2.62,.32)],
      kot=[(-2.4,.590),(-2.19,.610),(-1.96,.660),(-1.73,.720),(-1.39,.750),(-1.05,.740),(-.71,.680),(-.35,.620),(.07,.560),(.55,.540),(.80,.590),(.92,.660),(1.17,.710),(1.45,.750),(1.72,.765),(1.93,.755),(2.13,.705),(2.27,.620),(2.36,.46),(2.41,.32),(2.5,.2)],
      breit=[(-2.6,.905),(-2.0,.935),(-1.5,.945),(-.9,.925),(-.3,.900),(.4,.900),(1.0,.930),(1.5,.950),(1.9,.945),(2.15,.915),(2.35,.85),(2.6,.80)],tal=[(-2.5,.0),(-2.0,.05),(-1.5,.07),(-.9,.04),(-.5,0),(.7,.02),(1.0,.10),(1.4,.17),(1.8,.22),(2.15,.19),(2.4,.09),(2.6,0)],talb=(.475,.095),taille=[(.12,.12,.62,.36,.17,-.02)],
@@ -309,7 +310,7 @@ def lynx():        # LMP2: breite hohe Schnauze, spitze Kotfluegel, sichelfoermi
     return w
 @auto
 def prototyp():    # aelterer Aero-Prototyp: Pfeilnase zwischen langen schraegen Kotfluegeln, grosse Glaskanzel, zwei Hutzen, Fluegel auf Schwertern. Masse und Linien aus Fotos berechnet; Lampen und Heck eigener Entwurf
-    w=p2(laenge=(2.36,2.33),kh=1.0,xv=1.475,xh=-1.475,rv=.346,rh=.355,yv=.82,yh=.82,grund=True,lam=False,fug=False,luft=False,hutze=False,finne=None,kp=2.7,ki=.23,kt=.075,rund=.14,ky=.775,
+    w=p2(sitz=0.42,laenge=(2.36,2.33),kh=1.0,xv=1.475,xh=-1.475,rv=.346,rh=.355,yv=.82,yh=.82,grund=True,lam=False,fug=False,luft=False,hutze=False,finne=None,kp=2.7,ki=.23,kt=.075,rund=.14,ky=.775,
      basis=[(-2.5,.40),(-2.2,.43),(-1.7,.50),(-1.2,.56),(-.7,.585),(.0,.575),(.5,.575),(1.0,.570),(1.43,.565),(1.67,.545),(2.0,.455),(2.2,.360),(2.34,.265),(2.5,.17)],
      kot=[(-2.5,.610),(-2.33,.600),(-2.19,.575),(-2.03,.640),(-1.84,.715),(-1.55,.760),(-1.30,.735),(-1.12,.650),(-1.00,.580),(-.45,.580),(.20,.560),(.49,.555),(.91,.630),(1.14,.695),(1.38,.715),(1.58,.680),(1.77,.555),(1.97,.390),(2.13,.215),(2.25,.12)],
      breit=[(-2.6,.985),(-2.0,1.0),(-1.5,1.0),(-.9,.990),(-.3,.985),(.4,.985),(1.0,1.0),(1.5,1.0),(1.9,.975),(2.2,.93),(2.5,.88)],tal=[(-2.5,.0),(-2.0,.05),(-1.5,.06),(-1.0,.02),(-.5,0),(.8,0),(1.1,.08),(1.4,.17),(1.7,.22),(2.0,.20),(2.25,.10),(2.5,0)],talb=(.46,.13),taille=[(.20,.03,.50,.36,.17,-.02)],
@@ -381,6 +382,14 @@ def formel():      # Bodeneffekt-Einsitzer: Nase laeuft in den Fluegel, untersch
         w.rohre+=[('Koerper','Kante',[(xc+.02,.14,.49 if xc>0 else .46),(xc+.01,.38,.36),(xc,x1,.24)],.011,8)]
     w.leds=[('Ruecklicht','h',[(0,.235),(.028,.235)],.016,.0),('Ruecklicht','h',[(0,.275),(.028,.275)],.016,.0)]+[('Ruecklicht','h',[(.516,.46),(.516,.78)],.006,.0)]; w.auspuff=[(0,.40,.042,-2.24)]; w.rohre+=[('Koerper','Schwarz',[(-.12,.0,.98),(-.13,0,1.06)],.012,6),('Koerper','Schwarz',[(-.14,-.10,1.055),(-.13,0,1.062),(-.14,.10,1.055)],.014,6)]
     return w
+class Katzenkopf(Wagen):
+    def haupt(s,x,y,z):
+        a=np.abs(y); u=(np.abs(x/1.26)**2.5+np.abs(a/.95)**2.5+np.abs((z-.97)/.83)**2.5+1e-9)**.4; f=(u-1)*.83; f=smin(f,ell(x,a,z,(.42,.60,.78),(.62,.46,.40)),.22)       # Kopf, Pausbacken
+        f=smin(f,ell(x,a,z,(1.16,.155,.74),(.30,.25,.20)),.07); f=smin(f,ell(x,a,z,(1.12,0,.58),(.24,.19,.12)),.06); f=smin(f,ell(x,a,z,(.93,.44,1.36),(.26,.30,.07)),.12); f=smax(f,-ell(x,a,z,(1.36,.455,1.13),(.25,.19,.17)),.06); f=smin(f,ell(x,a,z,(1.00,.445,1.13),(.20,.205,.185)),.02)
+        for A,B,ra in (((.30,.80,1.18),(.02,1.20,.94),.15),((.30,.82,.98),(.05,1.32,.66),.17),((.30,.78,.80),(.12,1.24,.44),.16),((.02,.84,1.08),(-.28,1.22,.82),.14),((.0,.84,.88),(-.26,1.26,.56),.15)): f=smin(f,kegel(x,a,z,A,B,ra,.012),.05)
+        for xc in (.99,-.99): f=smin(f,ell(x,a,z,(xc,.79,.40),(.52,.245,.44)),.045)
+        for da in (-.10,0,.10): f=smin(f,ell(x,a,z,(1.45,.79+da,.17),(.12,.062,.085)),.018)
+        return smax(f,.10-z,.03)
 @auto
 def maunz():      # eigene Figur: Kopf eines orangen Tigerkaters auf vier Pfoten
     st=lambda L,b: [(x+0*b,z) for x,z in L]
@@ -390,7 +399,7 @@ def maunz():      # eigene Figur: Kopf eines orangen Tigerkaters auf vier Pfoten
     tig=[('Tiger','o',streif([(.98,0),(.62,0),(.20,0)],.050),1.2),('Tiger','o',streif([(.92,.15),(.62,.17),(.30,.22)],.044),1.2),('Tiger','o',streif([(.80,.33),(.55,.38),(.26,.46)],.042),1.2)]+[('Tiger','s',streif([(x+.05,1.62),(x,1.36),(x-.06,1.12)],.055),.3) for x in (-.12,-.44,-.76)]+[('Tiger','s',streif([(.86,z),(.62,z+.06),(.36,z+.03)],.034),.62) for z in (1.16,1.00)]
     pf=[('Creme','s',[(xc+.60*np.cos(t),.40+.52*np.sin(t)) for t in np.linspace(0,2*np.pi,30,endpoint=False)],.60) for xc in (.99,-.99)]
     w=Katzenkopf(art='katze',rv=.33,rh=.33,bv=.24,bh=.24,xv=.99,xh=-.99,yv=.80,yh=.80,sv=.045,sh=.045,rim=.66,innen=.03,rille=True,budget=34000,h=.0072,nase=dict(x=1.62,s=0,e=2,o=0,zo=0,u=0,zu=0,k=.1),heck=dict(x=1.60,s=0,e=2,n=0,zn=0,u=0,zu=0,k=.1),breit=[(-3,1.34),(3,1.34)],dachz=[(-3,1.86),(3,1.86)],basis=[(-3,.5),(3,.5)],kot=[(-3,.5),(3,.5)],unten=[(-3,.1),(3,.1)],dachb=[(-3,.3),(3,.3)],schwelle=[(-3,.02),(3,.02)],
-      zelle=(-1.05,1.15,.86,.21,.62,.86),dach_innen=.05,zonen=ov+tig+pf,felge=dict(n=5,art='gerade',br=.034,tel=.02),felgenfarbe='Felge',lenk=(.32,.36,.95))
+      zelle=(-1.05,1.15,.86,.21,.62,.86),dach_innen=.05,zonen=ov+tig+pf,felge=dict(n=5,art='gerade',br=.034,tel=.02),felgenfarbe='Felge',lenk=(.32,.36,.95),bremsfein=900,ledfein=.0024)
     w.fenster=lambda x,a,z: np.minimum(np.maximum(.45-x,np.maximum(.92-z,z-1.50)),np.maximum(np.maximum(x-.14,-.55-x),np.maximum(np.maximum(1.17-z,z-1.44),.5-a)))
     def ohr(k):
         def f(x,y,z):
@@ -412,7 +421,7 @@ def flauschi():   # Katzen-Hypercar, eigene Figur: Gesicht im Bug, Ohren auf dem
     w=lmp(stoss=None,laenge=(2.50,2.46),kh=1.05,kp=2.2,ki=.30,kt=.15,kk=.08,rund=.20,tal=[(-2.5,.0),(-2.0,.05),(-1.5,.08),(-1.0,.05),(-.6,.0),(2.6,0)],basis=[(-2.5,.50),(-1.9,.57),(-1.2,.59),(-.5,.56),(.3,.54),(.9,.54),(1.5,.53),(2.0,.49),(2.35,.42),(2.7,.34)],kot=[(-2.5,.60),(-2.1,.73),(-1.7,.785),(-1.35,.77),(-.95,.66),(-.4,.52),(.2,.51),(.7,.58),(1.1,.71),(1.45,.78),(1.75,.775),(2.05,.71),(2.3,.58),(2.55,.42)],
       nase=dict(x=2.46,s=.40,e=2.5,o=1.1,zo=.34,u=.8,zu=.22,k=.16),taille=[(.12,.05,.55,.38,.17,-.06)],auslass=(.96,.50),hutze=False,finne=None,beulen=[(2.36,.095,.265,.16,.125,.085,2.2,.045),(1.98,.665,.515,.17,.19,.17,2.2,.07)],
       zonen=au+[('Schwarz','v',band([(-.04,.275),(0,.275),(.05,.222),(.13,.205),(.21,.24)],.009,spitz=.35),1.2)]+[('Schwarz','v',band([(u-.03,v-.03),(u,v+.005),(u+.045,v+.028)],.011),1.2) for u,v in ((.835,.60),(.80,.655),(.745,.70))]+[('Wange','v',oval(.40,.355,.075,.048),1.2)]+pf('s',.12,.50,.10,.5)+pf('o',-1.62,.80,.13,.55)+pf('o',1.42,.0,.16,.3),
-      leds=[('Licht','v',[(.55,.255),(.80,.265)],.011,.0),('Ruecklicht','h',[(.60,.47),(.72,.52),(.84,.47)],.013,.0)],glaeser=[],fluegel=dict(z=1.03,b=.92),felge=dict(n=5,art='gerade',br=.034,tel=.03),felgenfarbe='Weiss')
+      leds=[('Licht','v',[(.55,.255),(.80,.265)],.011,.0),('Ruecklicht','h',[(.60,.47),(.72,.52),(.84,.47)],.013,.0)],glaeser=[],fluegel=dict(z=1.03,b=.92),felge=dict(n=5,art='gerade',br=.034,tel=.03),felgenfarbe='Weiss',bremsfein=900,ledfein=.0024,paneele=[('Tuer*','s',[(.48,.95),(.60,.70),(.50,.56),(.40,.43),(-.02,.42),(-.14,.52),(-.17,.75),(-.15,.985)],.28),('Haube','o',[(1.62,-.1),(1.60,.38),(1.88,.38),(2.12,.28),(2.17,-.1)],.44)])
     w.taschen=[t for t in w.taschen if t['p']!='v']; w.fugen=[f for f in w.fugen if f[0]!='o' or f[1][0][0]<1.5]
     z0=w.ob(-.02,.27)-.05
     def ohr(f_,dx):

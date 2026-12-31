@@ -30,7 +30,7 @@ namespace GT
                 float schlimm = 0; string wo = ""; float gelenkt = 0;
                 for (float t0 = Time.time; Time.time - t0 < 2.5f;)
                 {
-                    yield return new WaitForEndOfFrame(); gelenkt = Mathf.Max(gelenkt, c.LenkWinkel);
+                    yield return Application.isBatchMode ? null : new WaitForEndOfFrame(); gelenkt = Mathf.Max(gelenkt, c.LenkWinkel);
                     foreach (var z in c.zeiger)
                     {
                         if (z.art > 3) continue; float soll = z.art == 2 ? Mathf.Abs(a.speedKmh) / c.tempoMax : a.rpm / 1000 / c.drehMax; float w = Vector3.SignedAngle(Vector3.up, Quaternion.Inverse(z.null0) * z.t.localRotation * Vector3.up, Vector3.forward);
