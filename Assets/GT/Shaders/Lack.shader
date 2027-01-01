@@ -27,6 +27,8 @@ Shader "GT/Lack"
         _Chrom ("Spiegelbild in Lackfarbe", Range(0,1)) = 0
         _Tief ("Farbtiefe am Rand", Range(0,1)) = 0
         _Carbon ("Sichtcarbon", Range(0,1)) = 0
+        _Schmutz ("Staub", Range(0,1)) = 0
+        _Steinschlag ("Steinschlag", Range(0,1)) = 0
     }
     SubShader
     {
@@ -38,12 +40,13 @@ Shader "GT/Lack"
         #pragma multi_compile_local _ LACKART
         #pragma target 3.0
         #include "GTSpiegel.cginc"
-        sampler2D _DamageTex, _Aufkleber;
+        sampler2D _DamageTex, _Aufkleber, _GTAbnutzung, _GTStoffe;      // Materialbilder: Tools/material/auftrag.md
+        half _Schmutz, _Steinschlag;
         fixed4 _Color, _Farbe2, _Farbe3; half _Metallic, _Glossiness, _Heil, _Muster; float4 _BodySize, _BodyMin, _Achsen;
 
         half _Metall, _Perl, _KlarS, _KlarF0, _KlarRau, _Chrom, _Tief, _Carbon; fixed4 _PerlFarbe;      // Lackwahl.cs
 
-        struct Input { float4 rest; float3 restN; float3 worldPos; };
+        struct Input { float4 rest; float4 restN; float3 worldPos; };
         struct SurfaceOutputLack { fixed3 Albedo; float3 Normal; half3 Emission; half Metallic; half Smoothness; half Occlusion; fixed Alpha; half Klar; float3 Ort; half4 Flocke; };      // Flocke: xyz Neigung der Flocke, w heiler Lack
 
         /// Grundlack wie Unitys Standard, darueber eine glatte Klarlackschicht mit eigener Spiegelung und scharfem Sonnenglanz
@@ -97,7 +100,7 @@ Shader "GT/Lack"
         {
             UNITY_INITIALIZE_OUTPUT(Input, o);
             o.rest = _Heil > 0.5 ? float4((v.vertex.xyz - _BodyMin.xyz) / _BodySize.xyz, 0) : v.texcoord3;
-            o.restN = _Heil > 0.5 ? v.normal : v.texcoord2.xyz;
+            o.restN = float4(_Heil > 0.5 ? v.normal : v.texcoord2.xyz, v.texcoord1.x);      // w: Maske aus MaskenBau, + Kante, - Ecke
             v.tangent = float4(normalize(cross(v.normal, Ref) + 1e-5), 1);
         }
 
@@ -189,34 +192,52 @@ Shader "GT/Lack"
             half3 col = _Color.rgb; half metal = _Metallic, gloss = _Glossiness;
             #ifdef SPONSOR
             col = Muster(col, IN.rest.xyz);
-            half4 kl = Aufkleber(IN.rest.xyz, IN.restN); col = lerp(col, kl.rgb, kl.a); metal *= 0.4 * (1 - kl.a);
+            half4 kl = Aufkleber(IN.rest.xyz, IN.restN.xyz); col = lerp(col, kl.rgb, kl.a); metal *= 0.4 * (1 - kl.a);
             #endif
             #ifdef LACKART
             half lackteil = 1;
             #ifdef SPONSOR
             lackteil = 1 - kl.a;
             #endif
-            UNITY_BRANCH if (_Carbon > 0.5) col = lerp(col, (col * 0.55 + 0.012) * Gewebe(pos, IN.restN), lackteil);
+            UNITY_BRANCH if (_Carbon > 0.5) col = lerp(col, (col * 0.55 + 0.012) * Gewebe(pos, IN.restN.xyz), lackteil);
             #endif
-            float2 uv = MapUV(IN.rest.xyz, IN.restN);
+            float2 uv = MapUV(IN.rest.xyz, IN.restN.xyz);
             half2 d = tex2Dlod(_DamageTex, float4(uv, 0, 0)).rg;
             d *= IN.restN.y > -0.5;
 
             // matt gescheuert, dann Grundierung, dann blankes Blech
-            float chip = crumple > 0.02 ? noise(pos * 38) * 0.6 + noise(pos * 90) * 0.4 : 0;
-            // Lack platzt fleckenweise ab: grosse Inseln (niedrige Frequenz), Raender fein ausgefranst
-            float flake = crumple > 0.25 ? noise(pos * 4.5 + 3) * 0.75 + chip * 0.35 + (crumple - 1) * 0.35 : 0;
-            half bare = max(smoothstep(0.55, 0.75, d.r), smoothstep(0.79, 0.81, flake));
-            half primer = max(smoothstep(0.22, 0.42, d.r), smoothstep(0.75, 0.765, flake));
-            half scuff = saturate(d.g + crumple * 0.22);
+            half bare = 0, primer = 0, scuff = 0, staub = 0, stahl = 0.6, stahlGlanz = 0.5;
+            float3 px = ddx(pos), py = ddy(pos), an = abs(IN.restN.xyz);
+            UNITY_BRANCH if (crumple > 0.02 || d.r + d.g > 0.01 || _Schmutz + _Steinschlag > 0.005)
+            {
+                // Materialbilder in echter Groesse, von der Seite gelegt, in die das Blech zeigt; v laeuft an den Flanken nach oben
+                float2 q, qx, qy; if (an.y > max(an.x, an.z)) { q = pos.xz; qx = px.xz; qy = py.xz; } else if (an.x > an.z) { q = pos.zy; qx = px.zy; qy = py.zy; } else { q = pos.xy; qx = px.xy; qy = py.xy; }
+                half2 a1 = tex2Dgrad(_GTAbnutzung, q * 2, qx * 2, qy * 2).rg; half2 a2 = tex2Dgrad(_GTAbnutzung, q * 0.8 + 0.37, qx * 0.8, qy * 0.8).ba;
+                half kante = saturate(IN.restN.w), ecke = saturate(-IN.restN.w);
+                // Lack platzt fleckenweise ab: grosse Inseln, Raender fein ausgefranst
+                half flake = crumple > 0.25 ? (0.5 + (a2.x - 0.5) * 0.62) * 0.75 + a1.x * 0.33 + (crumple - 1) * 0.35 + kante * 0.05 : 0;
+                half riss = d.r > 0.05 ? d.r + (a1.x - 0.45) * 0.30 : 0;
+                // Steinschlag: Nase, Haubenkante und Radlaeufe zuerst, einzelne Kanten bleiben heil
+                half vorn = saturate(IN.restN.z * 1.3) * smoothstep(0.85, 0.25, IN.rest.y), grenze = max(0.805, 1.0 - _Steinschlag * (0.03 + 0.48 * vorn + 0.26 * kante * a2.x));      // unter 0,8 kaemen ganze Flecken statt einzelner Treffer
+                half stein = _Steinschlag > 0.005 ? smoothstep(grenze, grenze + 0.02, a1.x) : 0, tief = _Steinschlag > 0.005 ? smoothstep(grenze + 0.07, grenze + 0.09, a1.x) : 0;
+                bare = max(max(smoothstep(0.55, 0.75, riss), smoothstep(0.79, 0.81, flake)), tief);
+                primer = max(max(smoothstep(0.22, 0.42, riss), smoothstep(0.75, 0.765, flake)), stein);
+                scuff = saturate(d.g + crumple * 0.22 + a1.y * (_Steinschlag * 0.45 + d.g * 0.5));
+                UNITY_BRANCH if (bare > 0.01) { half2 s = tex2Dgrad(_GTStoffe, q * 2, qx * 2, qy * 2).rg; stahl = s.x; stahlGlanz = s.y; }
+                // Staub: unten, hinten und in Ecken, in Flecken; hoechstens drei Viertel deckend, der Lack scheint durch
+                half unten = smoothstep(0.62, 0.02, IN.rest.y), hinten = saturate(-IN.restN.z) * smoothstep(1.0, 0.3, IN.rest.y), seite = 1 - an.y;
+                half menge = _Schmutz * (0.10 + 0.72 * unten * (0.35 + 0.65 * seite) + 0.40 * hinten + 0.45 * ecke);
+                staub = menge * (0.42 + 0.62 * smoothstep(0.05, 0.95, a2.x)) * (0.80 + 0.45 * a1.x) * lerp(1, 0.80 + 0.55 * a2.y, seite * 0.8); staub = min(staub, 0.74);      // weicher Verlauf, Flecken nur als Wolken darin
+            }
             col = lerp(col, col * 0.62 + 0.05, scuff * 0.8);
             gloss = lerp(gloss, 0.22, scuff * 0.85);
             col = lerp(col, half3(0.50, 0.49, 0.47), primer * 0.85);
             metal = lerp(metal, 0, primer);
             gloss = lerp(gloss, 0.2, primer);
-            col = lerp(col, half3(0.42, 0.42, 0.43), bare);
+            col = lerp(col, half3(0.70, 0.70, 0.72) * stahl, bare);
             metal = lerp(metal, 0.75, bare);
-            gloss = lerp(gloss, 0.5, bare);
+            gloss = lerp(gloss, stahlGlanz, bare);
+            col = lerp(col, half3(0.235, 0.175, 0.108), staub); metal *= 1 - staub; gloss = lerp(gloss, 0.12, staub);
 
             // Knitterfalten
             o.Normal = float3(0, 0, 1);
@@ -226,11 +247,11 @@ Shader "GT/Lack"
                 #define CR(p) (noise((p) * 7) * 0.07 + abs(noise((p) * 15 + 7) - 0.5) * 0.05)
                 float h = CR(q);
                 float3 g = float3(CR(q + float3(e,0,0)) - h, CR(q + float3(0,e,0)) - h, CR(q + float3(0,0,e)) - h) / e;
-                float3 T = normalize(cross(IN.restN, Ref) + 1e-5), B = cross(normalize(IN.restN), T);
+                float3 T = normalize(cross(IN.restN.xyz, Ref) + 1e-5), B = cross(normalize(IN.restN.xyz), T);
                 o.Normal = normalize(float3(-float2(dot(g, T), dot(g, B)) * crumple * 0.9, 1));
             }
             o.Albedo = col; o.Metallic = metal; o.Smoothness = min(gloss, 0.8); o.Occlusion = lerp(0.55, 1, smoothstep(0.02, 0.50, IN.rest.y)); o.Ort = IN.worldPos;
-            half ganz = (1 - scuff * 0.9) * (1 - primer) * (1 - bare);
+            half ganz = (1 - scuff * 0.9) * (1 - primer) * (1 - bare) * (1 - staub);
             #ifdef LACKART
             o.Klar = _KlarS * ganz; o.Flocke.w = lackteil * ganz;
             UNITY_BRANCH if (_Metall + _Perl > 0.01) o.Flocke.xyz = Flocken(pos);

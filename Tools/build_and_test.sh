@@ -44,7 +44,7 @@ if [ "${T:-feld}" = feld ]; then
   go highway -part highway -car Porsche992; go bodenhighway -part boden -car Porsche992 -highway
   for t in 0 3 5; do go replay_$t -part replay -track $t; done; for k in 0 1 2; do go replay_karte$k -part replay -karte $k; done; go replay_bruch -part replay -bruch -track 0
 fi
-if [ -z "$T" ] || [ "$T" = kamera ]; then go kamera -part kamera; go drift -part drift; go eingabe -part eingabe; go serie -part serie; go ton -part ton; fi
+if [ -z "$T" ] || [ "$T" = kamera ]; then go kamera -part kamera; go drift -part drift; go eingabe -part eingabe; go serie -part serie; go ton -part ton; go schmutz -part schmutz -car Citrin; fi
 if [ -z "$T" ] || [ "$T" = ki ]; then for x in Prototyp:6:12 Porsche992:0:12 Kompakt:1:20 Formel:2:12 Porsche992:5:25 Porsche992:6:20 P963:0:12; do IFS=: read c t g <<< "$x"; go wild_${c}_$t -part wild -car $c -track $t -gegner $g -stil 1; done; fi      # Fahrstil und Lernen
 # Mehrspieler: drei Spiele in Echtzeit auf einem PC (nur 127.0.0.1)
 if [ -z "$T" ] || [ "$T" = netz ]; then

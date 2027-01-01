@@ -124,6 +124,7 @@ namespace GT
         }
 
         /// <summary>Netz und Punktliste einer Zone (nur ihre Dreiecke, beidseitig sichtbar).</summary>
+        Vector2[] maskeUv;
         Mesh ZonenNetz(Loose l, out int[] punkte, out List<Material> mats)
         {
             var o = l.pn.orig; var nr = new Dictionary<int, int>(); var ord = new List<int>(); var teile = new SortedDictionary<int, List<int>>(); var idx = new Dictionary<int, int[]>();
@@ -136,6 +137,7 @@ namespace GT
             punkte = ord.ToArray(); int N = punkte.Length; var m = new Mesh { name = "Truemmerteil" }; if (N > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             var v = new Vector3[N]; var no = new Vector3[N]; for (int i = 0; i < N; i++) { v[i] = l.pn.p[punkte[i]]; no[i] = l.pn.n[punkte[i]]; }
             m.vertices = v; m.normals = no; m.SetUVs(2, no); var uv = huelleUv ??= o.uv; if (uv.Length > 0) { var u = new Vector2[N]; for (int i = 0; i < N; i++) u[i] = uv[punkte[i]]; m.uv = u; }
+            var ma = maskeUv ??= o.uv2; if (ma.Length > 0) { var u = new Vector2[N]; for (int i = 0; i < N; i++) u[i] = ma[punkte[i]]; m.uv2 = u; }
             m.subMeshCount = teile.Count; mats = new List<Material>(); var alle = l.pn.mf.GetComponent<Renderer>().sharedMaterials; int q = 0; foreach (var kv in teile) { m.SetTriangles(kv.Value, q++); mats.Add(alle[kv.Key]); }
             return m;
         }

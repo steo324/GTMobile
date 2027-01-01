@@ -34,7 +34,7 @@ namespace GT
         /// <summary>Lackmaterial des Modells als GT/Lack (gleiche Farbe, gleicher Glanz); ohne Schaden rechnet der Shader mit der Lage im Modell.</summary>
         public static Material Lack(Material m, Bounds body)
         {
-            if (m.shader.name == "GT/Lack") return new Material(m);
+            Schmutz.Laden(); if (m.shader.name == "GT/Lack") return new Material(m);
             var k = new Material(Resources.Load<Material>("ShaderRefs/Lack")) { name = m.name };
             k.SetColor("_Color", m.GetColor("baseColorFactor"));
             k.SetFloat("_Metallic", m.HasProperty("metallicFactor") ? m.GetFloat("metallicFactor") : 0);

@@ -28,7 +28,7 @@ VOR=dict(xv=1.36,xh=-1.36,rv=.345,rh=.36,bv=.265,bh=.32,yv=.815,yh=.80,sv=.030,s
  nase=dict(x=2.27,s=.60,e=3.4,o=1.9,zo=.24,u=1.2,zu=.20,k=.13),heck=dict(x=2.17,s=.20,e=4,n=.26,zn=.62,u=.9,zu=.38,k=.05),
  kpe=2.5,kzb=.42,kvh=(1.42,-2.05),kk=.055,ebenen=[],sicken=[],platten=[],beulen=[],taschen=[],leds=[],glaeser=[],scheiben=[],zonen=[],fugen=[],canards=[],rohre=[],
  zelle=None,schwelle=[(-2.6,.16),(2.6,.16)],splitter=None,schweller=None,fluegel=None,finnen=None,spiegel=None,auspuff=[],lack=[],stoss=None,lenk=None,art='gt',
- felge=dict(n=5,art='doppel',dreh=.2),felgenfarbe='FelgeDunkel',rille=True,rohr_seite=[],ledv=None,h=.007,budget=34000,radkasten=True,dach_innen=.030)
+ felge=dict(n=5,art='doppel',dreh=.2),felgenfarbe='FelgeDunkel',rille=True,rohr_seite=[],ledv=None,h=.007,budget=34000,radkasten=True,dach_innen=.030,haut=.030)
 class Wagen:
     def __init__(s,**k):
         s.__dict__.update(copy.deepcopy(VOR)); s.__dict__.update(k)
@@ -84,6 +84,16 @@ class Wagen:
         return smax(np.maximum(d,w),-(k+T),max(t.get('r',.012),.012))
     def raeder(s,x,a,z,o=0):
         rv=s.rund_(x-s.xv,z-s.rv)-s.rv-s.sv-o; rh=s.rund_(x-s.xh,z-s.rh)-s.rh-s.sh-o; i=s.innen; return np.minimum(np.maximum(rv,s.yv-s.bv/2-i-a),np.maximum(rh,s.yh-s.bh/2-i-a))
+    def schwenk(s,x,a,z,k):
+        "Platz fuer das gelenkte Vorderrad (+-28 Grad, 2,5 cm eingefedert) innen im Radkasten; oben bleibt Blech stehen (haut), der Boden ist dort offen"
+        f=np.full(x.shape,9,F); m=(np.abs(x-s.xv)<s.rv+.25)&(z<2*s.rv+.15)&(a>.15)&(k<.02-min(s.haut,0))
+        if m.any():
+            X,A,Z,g=x[m]-s.xv,a[m]-s.yv,z[m]-s.rv,np.full(int(m.sum()),9,F)
+            for w in np.radians((-28,-19,-10,10,19,28)):
+                c,i=np.cos(w),np.sin(w); u,v=X*c+A*i,np.abs(A*c-X*i)-s.bv/2-.012
+                for h in (0,.025): g=np.minimum(g,np.maximum(np.sqrt(u*u+(Z-h)**2)-s.rv-.012,v))
+            f[m]=np.maximum(g,np.where(z[m]<.20,-9,k[m]+s.haut))
+        return f
     def rund_(s,u,v):
         r=np.sqrt(u*u+v*v)
         if not s.eckig: return r
@@ -99,7 +109,7 @@ class Wagen:
         bo=np.maximum(zb-z,np.minimum(x-xc,zc-z)); return smax(np.maximum(k+s.dach_innen,bo),np.maximum(np.maximum(x0-x,x-x1),a-b),.02)
     def aussen(s,x,y,z,k=None):
         a=np.abs(y); k=s.haupt(x,y,z) if k is None else k; f=k
-        if s.radkasten: f=smax(f,-s.raeder(x,a,z),.016)
+        if s.radkasten: f=smax(smax(f,-s.raeder(x,a,z),.016),-s.schwenk(x,a,z,k),.006)
         for t in s.taschen: f=smax(f,-s.tasche(t,x,a,z,k),max(t.get('k',.012),.010 if t.get('fein') else .014))
         for p,P,g in s.scheiben: f=smax(f,-np.maximum(np.maximum(poly(*s.proj(p,x,a,z),P),s.wache(p,x,a,z,g)),-(k+.075)),.014)
         for p,P,g,T in s.glaeser: f=smax(f,-np.maximum(np.maximum(poly(*s.proj(p,x,a,z),P),s.wache(p,x,a,z,g)),-(k+T)),.014)

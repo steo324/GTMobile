@@ -136,6 +136,7 @@ namespace GT
                 }
                 if (ch) { painted.Add((r, old)); r.sharedMaterials = ms; }
             }
+            if (schmutz) schmutz.Zeige();
             if (painted.Count == 0)
                 foreach (var pn in panels) foreach (var m in pn.mf.GetComponent<Renderer>().sharedMaterials)
                     Debug.LogWarning($"Schaden: kein Lack ({model.paintMaterial}) - {pn.mf.name}: {(m ? m.name + " / " + m.shader.name : "-")}");
@@ -197,7 +198,7 @@ namespace GT
 
         // Mehrspieler: Treffer des eigenen Autos zaehlen und merken, fremde nachspielen
         public bool remote;
-        public byte hitCount, repairs;
+        public byte hitCount, repairs; [System.NonSerialized] public Schmutz schmutz;
         public readonly NetSession.Hit[] lastHits = new NetSession.Hit[3];    // neuester zuerst
 
         /// <summary>Aufprall in Autokoordinaten: Blech, Halterungen, Kratzer, Funken.</summary>
@@ -474,7 +475,7 @@ namespace GT
         public void Repair()
         {
             front = rear = left = right = top = total = maxHit = 0; seed = 7;
-            repairs++; if (lichter) lichter.Heil();
+            repairs++; if (lichter) lichter.Heil(); if (schmutz) schmutz.Sauber();
             if (car)
             {
                 car.dmgPower = car.dmgAero = 1f;

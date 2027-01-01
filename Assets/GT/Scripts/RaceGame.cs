@@ -967,6 +967,7 @@ namespace GT
             if (part == "selbst") yield return SelbstTest(args, r => fail |= !r);
             if (part == "wild") yield return WildTest(args, r => fail |= !r);
             if (part == "kamera") yield return CameraTest(r => fail |= !r);
+            if (part == "schmutz") yield return SchmutzTest(carId, r => fail |= !r);
             if (part == "lack") yield return LackBilder(carId, r => fail |= !r);
             if (part == "zaun") yield return ZaunBilder(r => fail |= !r);
             if (part == "motor") yield return MotorBilder(r => fail |= !r);

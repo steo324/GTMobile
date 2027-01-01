@@ -52,6 +52,12 @@ def plan(n,q=1.):
         Rr=R*w.__dict__.get('rim',.735); b=B/2+.02
         dazu('reifen_'+k,w.f_reifen(R,B,Rr),(-R-.02,-b,-R-.02),(R+.02,b,R+.02),.0055*q,1000,'Reifen','RAD_'+k); dazu('felge_'+k,w.f_felge(Rr,B),(-Rr-.03,-b,-Rr-.03),(Rr+.03,b,Rr+.03),.0036*q,2300,w.felgenfarbe,'RAD_'+k)
         dazu('scheibe_'+k,w.f_scheibe(Rr),(-Rr,-.04,-Rr),(Rr,.04,Rr),.0045 if not w.__dict__.get('bremsfein') else .0034,w.__dict__.get('bremsfein',220),'Bremse','RAD_'+k); dazu('sattel_'+k,w.f_sattel(Rr),(-.05,-.08,-Rr*.7),(Rr,.08,Rr*.7),.0045,360 if w.__dict__.get('bremsfein') else 160,'Zange','SATTEL_'+k)
+    if w.radkasten:      # Anbauteile lassen dem Rad Platz, auch gelenkt
+        def frei(fn):
+            def f(x,y,z): a=np.abs(y); return np.maximum(fn(x,y,z),-np.minimum(w.raeder(x,a,z),w.schwenk(x,a,z,np.full(x.shape,-1.,np.float32))))
+            return f
+        for k in ('splitter','schweller','finnen','gitter','canards'):
+            if k in T: T[k]=(frei(T[k][0]),*T[k][1:])
     return T
 _p={}
 def hol(n,q,k):

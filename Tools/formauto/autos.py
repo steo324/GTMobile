@@ -362,7 +362,7 @@ def formel():      # Bodeneffekt-Einsitzer: Nase laeuft in den Fluegel, untersch
     def ep(x,y,z): a=np.abs(y); q=a-.955+.05*np.clip((2.80-x)/.5,0,1)**2*np.clip((z-.1)/.4,0,1); return smax(poly(x,z,ecke([(2.80,.045),(2.76,.14),(2.57,.44),(2.50,.495),(2.31,.500),(2.28,.045)],.03),.4),np.abs(q)-.007,.005)
     def eh(x,y,z): a=np.abs(y); q=a-.515+.10*np.clip((.52-z)/.2,0,1)**2; return smax(poly(x,z,ecke([(-2.04,.76),(-2.05,.88),(-2.16,.945),(-2.43,.985),(-2.50,.86),(-2.50,.44),(-2.45,.32),(-2.20,.32),(-2.20,.56)],.05),.4),np.abs(q)-.007,.005)
     def st(x,y,z): a=np.abs(y); f=smax(poly(x,z,[(-2.0,.40),(-2.06,.82),(-2.18,.82),(-2.24,.36)],.3),a-.010,.005); return np.minimum.reduce([f]+[smax(poly(x,z,ecke([(1.40,.05),(1.38,.25-.03*i),(1.20,.27-.03*i),(.92,.14),(.86,.05)],.03),.3),np.abs(a-.33-.12*i-.08*(1.4-x))-.006,.004) for i in range(4)])
-    def radbogen(x,y,z): a=np.abs(y); q=np.sqrt((x-1.8)**2+(z-.36)**2); return smax(smax(np.abs(q-.388)-.0055,np.abs(a-.735+.10*np.clip((1.8-x)/.4,-1,1))-.058,.004),np.maximum(.60-z,1.62-x-.0*z),.01)
+    def radbogen(x,y,z): a=np.abs(y); q=np.sqrt((x-1.8)**2+(z-.36)**2); return smax(smax(np.abs(q-.420)-.0055,np.abs(a-.735+.10*np.clip((1.8-x)/.4,-1,1))-.058,.004),np.maximum(.60-z,1.62-x-.0*z),.01)
     H=bogen([(-.06,.27,.640),(.02,.29,.770),(.22,.315,.855),(.58,.265,.905),(.83,.11,.910),(.90,0,.905)],6)
     def halo(x,y,z):
         a=np.abs(y); r=np.full(x.shape,9,F)
@@ -398,7 +398,7 @@ def maunz():      # eigene Figur: Kopf eines orangen Tigerkaters auf vier Pfoten
       ('Creme','v',oval(.16,.735,.27,.205,24),1.10),('Creme','v',oval(0,.55,.23,.115,24),1.0),('Licht','v',oval(.79,.56,.075,.055),.8),('Ruecklicht','h',oval(.42,.86,.085,.060),.8)]
     tig=[('Tiger','o',streif([(.98,0),(.62,0),(.20,0)],.050),1.2),('Tiger','o',streif([(.92,.15),(.62,.17),(.30,.22)],.044),1.2),('Tiger','o',streif([(.80,.33),(.55,.38),(.26,.46)],.042),1.2)]+[('Tiger','s',streif([(x+.05,1.62),(x,1.36),(x-.06,1.12)],.055),.3) for x in (-.12,-.44,-.76)]+[('Tiger','s',streif([(.86,z),(.62,z+.06),(.36,z+.03)],.034),.62) for z in (1.16,1.00)]
     pf=[('Creme','s',[(xc+.60*np.cos(t),.40+.52*np.sin(t)) for t in np.linspace(0,2*np.pi,30,endpoint=False)],.60) for xc in (.99,-.99)]
-    w=Katzenkopf(art='katze',rv=.33,rh=.33,bv=.24,bh=.24,xv=.99,xh=-.99,yv=.80,yh=.80,sv=.045,sh=.045,rim=.66,innen=.03,rille=True,budget=34000,h=.0072,nase=dict(x=1.62,s=0,e=2,o=0,zo=0,u=0,zu=0,k=.1),heck=dict(x=1.60,s=0,e=2,n=0,zn=0,u=0,zu=0,k=.1),breit=[(-3,1.34),(3,1.34)],dachz=[(-3,1.86),(3,1.86)],basis=[(-3,.5),(3,.5)],kot=[(-3,.5),(3,.5)],unten=[(-3,.1),(3,.1)],dachb=[(-3,.3),(3,.3)],schwelle=[(-3,.02),(3,.02)],
+    w=Katzenkopf(art='katze',haut=-.05,rv=.33,rh=.33,bv=.24,bh=.24,xv=.99,xh=-.99,yv=.80,yh=.80,sv=.045,sh=.045,rim=.66,innen=.03,rille=True,budget=34000,h=.0072,nase=dict(x=1.62,s=0,e=2,o=0,zo=0,u=0,zu=0,k=.1),heck=dict(x=1.60,s=0,e=2,n=0,zn=0,u=0,zu=0,k=.1),breit=[(-3,1.34),(3,1.34)],dachz=[(-3,1.86),(3,1.86)],basis=[(-3,.5),(3,.5)],kot=[(-3,.5),(3,.5)],unten=[(-3,.1),(3,.1)],dachb=[(-3,.3),(3,.3)],schwelle=[(-3,.02),(3,.02)],
       zelle=(-1.05,1.15,.86,.21,.62,.86),dach_innen=.05,zonen=ov+tig+pf,felge=dict(n=5,art='gerade',br=.034,tel=.02),felgenfarbe='Felge',lenk=(.32,.36,.95),bremsfein=900,ledfein=.0024)
     w.fenster=lambda x,a,z: np.minimum(np.maximum(.45-x,np.maximum(.92-z,z-1.50)),np.maximum(np.maximum(x-.14,-.55-x),np.maximum(np.maximum(1.17-z,z-1.44),.5-a)))
     def ohr(k):
