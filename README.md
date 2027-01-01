@@ -81,6 +81,12 @@ Gebäude und Bepflanzung sind vereinfacht und nicht nachgebaut. Das Spiel hat ke
 | Steine | [Lowpoly Rocks - Free Download](https://sketchfab.com/3d-models/lowpoly-rocks-free-download-c5da5675001f4bec9ecfbc8343453417) von Loïc Norgeot, verändert (vereinfacht) | CC-BY 4.0 |
 | Straße, Wiese, Waldboden, Kies, Fels, Beton, Gras, Wolken | selbst erzeugt (`Assets/GT/Editor/NaturBuild.cs`, Shader) | – |
 
+## Lack, Schmutz und Prüfung der eigenen Autos (0.45)
+
+- `Tools/material/material.py` erzeugt die nahtlosen Materialbilder (Abplatzer, Kratzer, Staub, Streifen, Stahl, Gummi, Kunststoff) nach der Liste in `Tools/material/auftrag.md` und prüft sie auf Nähte.
+- `MaskenBau.cs` misst beim Bauen die Kanten und Ecken jedes Autos. Der Lack platzt zuerst an Kanten ab, Staub sammelt sich in Ecken. `Schmutz.cs` lässt beides beim Fahren wachsen.
+- Ablauf nach dem Formen eines eigenen Autos (`Tools/formauto`): `serie.py`, `halten.py`, `pruefen.py` (schwebende, schneidende und flackernde Teile, Maße, Seitengleichheit; `-selbsttest` prüft das Skript selbst), `streifen.py` (Spiegelstreifen zeigen Dellen).
+
 ## Innenräume
 
 | Teil | Quelle | Lizenz |

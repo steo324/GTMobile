@@ -45,6 +45,8 @@ Material:
     - _Metallic: 0
     - _Muster: 0
     - _Perl: 0
+    - _Schmutz: 0
+    - _Steinschlag: 0
     - _Tief: 0
     m_Colors:
     - _Achsen: {r: 0.2, g: 0.8, b: 0, a: 0}
