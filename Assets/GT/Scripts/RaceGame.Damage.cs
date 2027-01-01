@@ -133,7 +133,8 @@ namespace GT
                 // Totalschaden: harter Aufprall ja, Rempler und Schrammen nein; danach darf Vollgas das Auto nicht mehr bewegen
                 if (cs.name == "Wand frontal 120" && !dm.kaputt || (cs.kmh == 15 || cs.angle < 20) && dm.kaputt) { bad = true; lost += " TOTALSCHADEN FALSCH"; }
                 if (cs.name == "Wand frontal 120" && dm.IsOff("GlasV") == false && dm.Has("GlasV")) { bad = true; lost += " SCHEIBE HEIL"; }
-                if (dm.gebrochen != hart) { bad = true; lost += hart ? " NICHT DURCHGERISSEN" : " ZU FRUEH DURCHGERISSEN"; }
+                if (dm.gebrochen != (hart && CarDamage.Durchreissen)) { bad = true; lost += hart ? " NICHT DURCHGERISSEN" : " ZU FRUEH DURCHGERISSEN"; }
+                if (hart && !dm.kaputt) { bad = true; lost += " FAEHRT NACH EXTREMEM AUFPRALL WEITER"; }
                 if (dm.gebrochen) lost += dm.haelfte ? $" | Haelften {(dm.haelfte.GetComponent<Rigidbody>().worldCenterOfMass - car.rb.worldCenterOfMass).magnitude:0.0} m auseinander, Schnitt {CarDamage.msBruch:0} ms, nebenher {CarDamage.msSchnitt:0} ms" : " HAELFTE FEHLT";
                 lost += $" | platt {dm.Platte}, Felge {dm.Felgenschlag:0.00}, Rahmen {dm.lattice.Verzogen * 100:0} cm";
                 if (dm.kaputt) lost += $" | Totalschaden ({dm.grund})";

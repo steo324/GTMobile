@@ -264,7 +264,7 @@ namespace GT
         /// <summary>Fehlende Teile nach LostMask abfallen lassen.</summary>
         public void Verlieren(uint weg)
         {
-            if (Level == 0) return; Prepare(); if (weg >> 31 == 1 && !gebrochen) { bruchN = Vector3.zero; if (remote || CrashFx.Still || bruchZeit <= 0) Brechen(); } foreach (var l in loose) if (!l.off && l.breakAt < 0 && l.bit < 26 && (weg >> l.bit & 1) == 1) l.breakAt = Time.time + 0.02f;
+            if (Level == 0) return; Prepare(); if (Durchreissen && weg >> 31 == 1 && !gebrochen) { bruchN = Vector3.zero; if (remote || CrashFx.Still || bruchZeit <= 0) Brechen(); } foreach (var l in loose) if (!l.off && l.breakAt < 0 && l.bit < 26 && (weg >> l.bit & 1) == 1) l.breakAt = Time.time + 0.02f;
             for (int i = 0; i < 4; i++) if ((weg >> 26 + i & 1) == 1) RadAbreissen(i); if ((weg >> 30 & 1) == 1) Totalschaden("");
         }
     }

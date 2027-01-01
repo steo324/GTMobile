@@ -10,6 +10,8 @@ namespace GT
     /// </summary>
     public partial class CarDamage
     {
+        /// <summary>Seit 0.44 aus: das Auto bleibt auch bei extremem Aufprall ganz und wird nur krumm (Wunsch des Spielers). Der Schnitt bleibt zum Wiedereinschalten.</summary>
+        public static readonly bool Durchreissen = false;
         public bool gebrochen; public float schnitt; public GameObject haelfte; GameObject rand; float bruchHp = 1, bruchZeit = -1, trennZeit;
         Vector3 bruchN, bruchP, comAlt, tensorAlt; float bruchDv, masseAlt; public static double msBruch, msSchnitt;
         readonly List<Renderer> mitHinten = new List<Renderer>(); readonly List<Collider> haelfteCol = new List<Collider>(); readonly List<Panel> geschnitten = new List<Panel>();
@@ -20,7 +22,7 @@ namespace GT
             if (Level < 2 || remote || gebrochen || bruchZeit > 0 || schneiden != null || !player && !Bereit()) return;
             bool seite = Mathf.Abs(ln.x) > 0.6f, mitte = lp.z > model.wheelCenters[2].z + 0.15f && lp.z < model.wheelCenters[0].z - 0.15f;
             float f = seite ? mitte && breite < 2.1f ? 1.6f : 1f : 0.8f; bruchHp -= Mathf.Max(0, dv * f - 14f) / (Level == 3 ? 24f : 28f);
-            if (bruchHp > 0) return;
+            if (bruchHp > 0) return; if (!Durchreissen) { bruchHp = 0; Totalschaden("Rahmen gebrochen"); return; }
             bruchZeit = Time.time + 0.07f; bruchN = ln; bruchP = lp; bruchDv = dv; Totalschaden("Auto durchgerissen");
         }
 
