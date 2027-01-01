@@ -68,7 +68,7 @@ namespace GT.EditorTools
             Zhab("Boxer", 4.17f, 0.314f, "Stinger '96", 0.05f), Zhab("Phoenix", 4.90f, 0.316f, "Phoenix '93", 0.05f), Zhab("Rallye", 4.36f, 0.303f, "Thunderbolt '96", 0.05f),
             Zhab("Drift", 4.17f, 0.276f, "Tiara GT '83 Tuned", 0.05f), Zhab("Knirps", 3.12f, 0.236f, "Lasley '67", 0.05f),
             Own("Hyper", 4.36f, 0.38f, "\"Car Concept\" © 2024 Darmstadt Graphics Group GmbH, Modell und Texturen Eric Chadwick, CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht und verändert", 0.09f),
-            Own("Prototyp", 4.75f, 0.346f, "eigenes Modell"), Own("Formel", 5.57f, 0.360f, "eigenes Modell"), Own("Maunz", 3.39f, 0.330f, "eigenes Modell"),
+            Own("Prototyp", 4.75f, 0.346f, "eigenes Modell", -0.02f), Own("Formel", 5.57f, 0.360f, "eigenes Modell"), Own("Maunz", 3.39f, 0.330f, "eigenes Modell"),
             // Id nicht mit "Porsche" beginnen lassen: FindPieces behandelt diese Namen gesondert
             Own("P963", 5.07f, 0.353f, "\"Porsche 963 LMDh Hypercar\" von kilianhoffmann13 (sketchfab.com/kilianhoffmann13), CC-BY 4.0 (creativecommons.org/licenses/by/4.0), vereinfacht und verändert"),
             // Le-Mans-Hypercars und LMP2: eigene Entwuerfe
